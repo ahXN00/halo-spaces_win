@@ -2,8 +2,8 @@
 
 Aufgabenliste (GitHub-Project „halo.spaces Aufgaben“), Bilder und Apple-Vorlagen: Einzelheiten, aus
 `AGENTS.md` „Aufgabenliste“ ausgelagert (Stufe 5 des Stufenplans, 6.11.2026). Die Pflichtregeln
-(Board nie öffentlich, Reihenfolge eines Laufs, Status-Pflege, höchstens drei in Arbeit, Zitate erst nach
-Zustimmung) stehen weiter in `AGENTS.md`. Wortlaute: `ENTSCHEIDUNGEN.md`.
+(Board nie öffentlich, Reihenfolge eines Laufs, Status-Pflege, höchstens drei in Arbeit, Grenze von fünf
+begonnenen Einträgen, Zitate erst nach Zustimmung) stehen weiter in `AGENTS.md`. Wortlaute: `ENTSCHEIDUNGEN.md`.
 
 ## Neue Bugs und Wünsche, Bilder
 
@@ -126,7 +126,47 @@ gh project item-edit --project-id PVT_kwHODEPpks4BoBQw --id <id> \
 | Feld | Feld-ID | Optionen |
 |---|---|---|
 | Typ | `PVTSSF_lAHODEPpks4BoBQwzhmjN8Y` | Feature `39bb4253`, Bug `ff678ae2` |
-| Status | `PVTSSF_lAHODEPpks4BoBQwzhmjN5E` | Todo `f75ad846`, In Progress `47fc9ee4`, Wartet auf OK `2327eecc`, Done `98236657` |
+| Status | `PVTSSF_lAHODEPpks4BoBQwzhmjN5E` | Todo `f75ad846`, In Progress `47fc9ee4`, Wartet auf OK `2327eecc`, Pausiert `63db51ef` (seit 22.11.2026, grau: bewusst zurückgestellt, Grund in der Notiz; nicht planen, nicht bearbeiten, nicht schließen; `board.sh status <id> pausiert`; `board.sh neu` mit dem Titel eines pausierten Eintrags legt nichts an und nennt dessen id), Done `98236657` |
+
+**Abfragelimit von GitHub** (Wochenprüfung W46, Freigabe des Maintainers 15.11.2026: „ja“): `board.sh`,
+`ci-waechter.sh` und `ci-runde.zsh` rufen `gh` über `tests/gh-wdh.zsh` auf. Meldet GitHub ein Abfragelimit,
+warten sie bis zum Reset (höchstens 15 Minuten je Pause) und versuchen es bis zu dreimal. Kommt eine Notiz oder
+ein Status von `board.sh` trotzdem nicht an, landet er in `~/halo-nacht/board-warteschlange.txt` (Warnung, Exitcode
+0 – nicht selbst wiederholen, sonst steht die Notiz doppelt da). Der nächste `board.sh`-Aufruf, der das Board lesen
+kann, trägt ihn nach; `board.sh nachtragen` tut das gezielt und zeigt, was offen bleibt.
+
+**Einträge bearbeiten** (laut neon-board erlaubte der Maintainer am 20.11.2026: „du darfst ab sofort für jetzt und
+später immer vorhandene board-einträge bearbeiten“; Wortlaut nicht selbst geprüft): `board.sh titel <id|Muster>
+<neuer Titel>` ersetzt den Titel, `board.sh text <id|Muster> <neuer Text>` den ganzen Text, nur bei genau einem
+offenen Eintrag (nicht Done, nicht archiviert); Typ und Status bleiben. Titel nicht leer, einzeilig, höchstens 256
+Zeichen; Text nicht leer. Der alte Wert steht vorher einzeilig in `~/halo-nacht/board-aenderungen.log` (Zeit, Befehl,
+id, alter Wert, neuer Wert gekürzt auf 200 Zeichen; Umbrüche als `\n`), damit sich ein Versehen rückgängig machen
+lässt. Scheitert das Schreiben, gilt die Warteschlange wie bei `notiz`; steht der Wert schon, tut der Befehl nichts.
+
+## Fertigmachen vor Neuanfangen
+
+Entscheidung des Maintainers vom 2.12.2026 („alles ja“, Gespräch director; Wortlaut der drei Fragen in
+`ENTSCHEIDUNGEN.md`, Bewertung `~/halo-director/2026-12-02-fable-fertigmachen.md` Abschnitt 2).
+
+- **Gleichstand:** Bei gleicher Wichtigkeit kommt ein begonnener Eintrag vor einem neuen, innerhalb derselben
+  Stufe (Bugs, einfache Features, Reihen). Regel 0 (rote Prüfung), Testzeit-Einträge (nicht im Nachtlauf, Maintainer 8.12.2026), Schwere und ausdrückliche
+  Wünsche des Maintainers gehen weiter vor; es ist keine neue Stufe.
+- **Grenze von fünf:** Insgesamt (alle Sitzungen und Läufe) sind höchstens fünf begonnene Einträge offen.
+  Gezählt wird, was auf In Progress steht und dessen Arbeit noch nicht auf `main` ist (begonnen oder
+  committet, nicht übernommen; Zählung nach Möglichkeit wie in `tests/board.sh` bzw. `tests/haeufung.py`, damit
+  jede Sitzung gleich zählt). Einträge auf Todo, auch mit „Rest: …“, zählen nicht: ihr veröffentlichter Teil ist
+  auf `main`. Veröffentlichtes, das nur auf Abnahme wartet, zählt nicht. Ausnahmen: Regel 0 und ausdrückliche
+  Wünsche des Maintainers. Die Grenze von drei je Sitzung (`AGENTS.md` „Status“) bleibt daneben bestehen.
+- **Teil-Erledigtes mit veröffentlichtem ersten Teil** geht mit Notiz „Rest: …“ zurück auf Todo (z. B. „Teil in
+  vX.Y.Z veröffentlicht, Rest: …“) statt auf In Progress zu bleiben; damit ist der Rest wieder planbar. Das ersetzt
+  für diesen Fall den Satz „Teilweise Erledigtes bleibt In Progress mit Notiz, was fehlt“ im Wortlaut-Abschnitt
+  unten (der Abschnitt bleibt als Stand vom 9.11.2026 stehen, mit Verweis hierher). Ist noch nichts
+  veröffentlicht, gilt weiter „Offen: …“ (Abschnitt „Archiv“); `tests/board-nach-release.zsh` erkennt „Rest“ wie
+  „offen“ und lässt den Eintrag offen.
+- **Alte Abnahme-Notiz:** Mit der Notiz „Rest: …“ gilt ein früheres „zur Abnahme“ als erledigt; ein neues „zur
+  Abnahme“ schreibt der designer erst, wenn der Rest fertig ist. Ob `tests/abnahme-nach-release.zsh` (Z. 154,
+  158 bis 178) das so liest, bestätigt oder passt der designer als Halter der Abnahme an (Ablauf-Datei,
+  Ablauf-Ruhe bis 14./15.12.).
 
 ## Archiv und „War das schon einmal da?“
 
@@ -134,6 +174,15 @@ gh project item-edit --project-id PVT_kwHODEPpks4BoBQw --id <id> \
 setzt den Status und archiviert gleich mit (der Hash kommt ins Archivverzeichnis); ein Eintrag mit Status Done
 und ohne Archivierung bleibt sonst im Board sichtbar. Wer den Status von Hand oder über den Cloud-Weg setzt,
 archiviert im selben Zug.
+
+**Done durch den Release-Weg** (Maintainer 18.11.2026, `docs/release.md` „Board nach dem Release“): Nach jedem
+Release setzt `publish.sh` über `tests/board-nach-release.zsh` die Einträge auf Done und archiviert sie, deren
+Commit-Hash aus einer Notiz „committet, wartet auf Push/CI (<Hash>)“ oder deren „GitHub #n“ im Titel (Commit
+„(GitHub #n)“) im Release steckt. Deshalb den Hash immer in die „committet“-Notiz schreiben; Teil-Fixe mit
+„teilweise“ im Commit kennzeichnen und offene Reste als „Offen: …“ notieren, dann bleibt der Eintrag offen;
+nach dem Release mit Notiz „Rest: …“ zurück auf Todo (Abschnitt „Fertigmachen vor Neuanfangen“).
+Unberührt bleiben „Wartet auf OK“, Reihen n/m (nur Notiz „Schritt n in vX.Y.Z enthalten“) und Zweifelsfälle
+(`~/halo-aufgaben/board-nach-release-zweifel.md`, Morgenbrief). Sitzungen dürfen Done weiter selbst setzen.
 
 Archivierte Einträge kommen aus der API nicht mehr in der Liste (nur einzeln per id). Deshalb schreibt
 `board.sh archiv <id> [<Hash>]` vor dem Archivieren eine Zeile (Datum | id | Typ | Titel | Hash, keine Texte)
@@ -198,10 +247,15 @@ offenen Aufträge aus `neon-stand.md`.
   und passende Aufgaben nennen – in der Reihenfolge unten.
 - **Reihenfolge eines Laufs** (Entscheidung des Maintainers vom 4.11.2026,
   abends; gilt für jede Sitzung, die die Liste abarbeitet, 5.11.2026):
-  1. neue bzw. nicht gepushte Commits durchsehen (Regeln dieser
+  0. vor allem anderen ein Fehler, der jedes Release verhindert (rote oder
+  flackernde Prüfung, die die Testmarke blockiert), auch vor Schwere und
+  Bereichsfolge; Vorgehen nach AGENTS.md „Rot bleibt rot“ (Maintainer
+  15.11.2026, Wortlaut in `ENTSCHEIDUNGEN.md`), 1. neue bzw. nicht gepushte Commits durchsehen (Regeln dieser
   Datei, offensichtliche Fehler), 2. erst dann die Aufgabenliste laden und
   offene GitHub-Issues/Pull Requests prüfen (siehe „GitHub-Issues und Pull Requests von Nutzern“, `docs/github-komm.md`), 3. Bugs,
-  4. einfache Features, 5. zuletzt Reihen (n/m) – Einzelheiten unter
+  4. einfache Features, 5. zuletzt Reihen (n/m); Einträge „aus einem Guss“
+  (Einheitlichkeit, vier Grundbausteine) nach den Bugs vor neuen reinen
+  Funktionen (Maintainer 15.11.2026, `docs/design-vorgaben.md` 2b Punkt 4) – Einzelheiten unter
   „Reihenfolge beim Abarbeiten“ (der Nachtlauf-Auftrag wiederholt sie für
   den Lauf; bei Änderungen beide Stellen anpassen).
 - **Wer die Liste abarbeitet** (Entscheidung des Maintainers vom 5.11.2026):
@@ -217,15 +271,20 @@ offenen Aufträge aus `neon-stand.md`.
   umzusetzen. Der Maintainer entscheidet sonntags mit der Wochenprüfung; die
   freigegebenen werden dann in einem Commit übernommen. Ausnahme: Sicherheit
   und Datenschutz (sofort). Eine Entscheidung, die der Maintainer im Gespräch
-  ausdrücklich trifft, gilt wie bisher gleich.
+  ausdrücklich trifft, gilt wie bisher gleich. Wünsche und Entscheidungen des
+  Maintainers selbst zu Ablauf, Tests und Betrieb kommen seit 8.12.2026 nicht
+  aufs Board, sondern in `termine.txt` und `ENTSCHEIDUNGEN.md` (AGENTS.md
+  „Aufgabenliste“); das Board bleibt für die App.
 - **Reihenfolge beim Abarbeiten:** zuerst alle offenen Einträge nach Bereich
   (Titelpräfix) gruppieren und auf Zusammenhänge prüfen – Doppelte
   zusammenlegen; Bugs, die ein Feature ohnehin behebt, an dieses Feature
   hängen (Notiz in beiden Einträgen). Dann **erst alle Bugs,
   danach einfache Features, zuletzt Reihen** (Bugs fixen ist in jedem Lauf
   wichtiger als neue Features): jeweils Bereich für Bereich in der Bereichsfolge (global, Mail, Kalender,
-  Adressbuch, Aufgaben, Einstellungen, Chat; Schwere geht vor Bereich, Einträge über 7 Tage offen rücken eine
-  Stufe vor, ausdrückliche Wünsche im Gespräch haben Vorrang; Maintainer 11.11.2026, gilt für Nachtlauf und
+  Adressbuch, Aufgaben, Einstellungen, Chat; Schwere geht vor Bereich, Alter zählt als Zuschlag im
+  Nutzen: +0,5 Stufe je volle 7 Tage seit Anlage, höchstens +1,5, gerechnet von `tests/haeufung.py` (Abschnitt
+  „Alter (Skript)“, verbindlich wie die Häufung; Festlegung des Fable-Agenten vom 20.11.2026 auf Weisung des
+  Maintainers, ersetzt „über 7 Tage offen rückt eine Stufe vor“ vom 11.11.2026), ausdrückliche Wünsche im Gespräch haben Vorrang; Maintainer 11.11.2026, gilt für Nachtlauf und
   Tag), kleine vor
   großen; die nächste Stufe erst, wenn in der vorigen nichts Machbares übrig
   ist; von Reihen n/m nur der nächste Schritt – steht er auf Todo und der
@@ -268,7 +327,8 @@ offenen Aufträge aus `neon-stand.md`.
   `neon-board`, ersatzweise `neon`).
   Wird ein Commit bei roter CI zurückgenommen (`git revert`), bleibt der
   Eintrag offen mit Notiz zum Grund. Teilweise Erledigtes bleibt
-  In Progress mit Notiz, was fehlt.
+  In Progress mit Notiz, was fehlt (gilt nicht, wenn ein erster Teil veröffentlicht ist: siehe Abschnitt
+  „Fertigmachen vor Neuanfangen“).
 - **Höchstens drei Einträge in Arbeit je Sitzung** (Entscheidung des
   Maintainers vom 5.11.2026): gleichzeitig In Progress, an denen gerade
   gearbeitet wird; Einträge mit Notiz „committet, wartet auf Push/CI“ zählen

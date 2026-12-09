@@ -8,500 +8,168 @@ oder aufheben, wenn er ein neues Zitat des Maintainers mitbringt (Regel
 `AGENTS.md`). Wird hier etwas ergänzt: Wortlaut, Datum, Herkunft, Bezug.
 Die Datei wird bei Bedarf gelesen, nicht automatisch geladen.
 
-## 9.11.2026
+**Frühere Monate:**
+
+- November 2026 und früher: `docs/entscheidungen/2026-11.md`
+
+## 1.12.2026: Wortlaute des Maintainers (eingetragen von neon am 2.12.2026 aus der Übergabe `~/halo-nacht/uebergabe-2026-12-01.md`)
+
+Herkunft jeweils: Maintainer im Gespräch mit director (bzw. orga), über diese Sitzungen an neon übermittelt; neon hat es nicht selbst gehört.
+
+- **Sperre, Tagesroutine, Schweige-Wächter** (ca. 16:45): „so eine situation darf einfach nicht mehr passieren. der release soll jetzt noch veröffentlich werden sofern möglich.“ Ca. 17:00 „Ja“ auf drei Punkte: (1) die Sperre von `release-unter-tage.sh` zählt die aufrufende Sitzung nicht mit; (2) die Tagesroutine versucht nach jeder Runde bis 22:00 ein Release unter Tage; (3) ein Schweige-Wächter (2 h). Ausdrückliche Ausnahme von der Ablauf-Ruhe und Vorziehen von LKwn4 (Fable 29.11.: „ab 15.12.“).
+- **Karten-App (GwfbQ)** (ca. 21:30): „punkt 2 sollten wir eine auswahl der karten-app anbieten, da wir nicht apple maps integration in anderen betriebssystemen wie windows und linux anbieten können.“ Ersetzt die Fable-Entscheidung aus #96, Punkt (1). Bezug: Regel vom 4.11.2026 (Optionen nur wie Apple); die Ausnahme ist die Gleichwertigkeit auf Windows und Linux (Deutung von neon).
+- **Leerlauf** (ca. 21:15): „alle ja“ zu den 7 Fragen in `~/halo-director/2026-12-01-fable-leerlauf.md`. Punkt 7 ist Eintrag NijPQ („nicht vor 10.12.2026“).
+- **Kopie der Tagesroutine** (ca. 21:25): „ja“ auf „Darf neon am Mittwoch die Kopie der Tagesroutine erneuern? Vorher legt neon eine Sicherung an und prüft danach, dass die Kopie genau dem geprüften Stand entspricht.“
+- **Auto-Clear** (ca. 21:35, 7 Fragen aus `~/halo-berichte/2026-12-01-fable-94.md`): „1. ja 2. ja 3. ja 4. nein 5. ja 6. ich verstehe diese frage nicht. 7. ja“. Zu 4: eine Sitzung mit ungelesener letzter Antwort wird NICHT geleert; „unread“ ist bei 9 von 12 Sitzungen gesetzt, der Plan muss festlegen, wie „ungelesen“ verlässlich erkannt wird. Frage 6, ca. 21:40 nach Erklärung: „nein“ (zweite Unterhaltung neben einer festen Sitzung im selben Ordner; fällt mit der neuen Startart weg, der Maintainer braucht sie nicht). Auto-Clear bleibt aus. Notiz an Ke2_U über neon-board.
+- **Starttext unter 8 KB** (1.12. 08:45): „ja“. **Tagesliste Stufe 1** (ca. 00:20): „Ja ja“ (siehe oben). **Weniger Meldungen aufs iPhone:** fünfmal „ja“ (orga/director); Stufe 1 (comms schweigt bei „nichts Neues“, Stand `still`) seit 2.12. umgesetzt. Hook-Kopie einmal, nach Prüfung durch orga.
+- **offene-eintraege.sh kürzen** (2.12. ca. 08:30, über orga gemeldet, neon hat es nicht selbst gehört): Auf die Frage „Darf ich offene-eintraege.sh nach dieser Empfehlung kürzen lassen, also Stand-Block streichen und Boardliste als Anzahl plus Hinweis?“ sagte der Maintainer „ja“. Umgesetzt 2.12. 08:38: Stand-Block gestrichen (neon-hook.sh zeigt ihn gekürzt), Boardliste nur als Anzahl plus Hinweis auf neon-board / board.sh; Bilder-Erinnerung unverändert. Ausgabe 32089 → 216 Byte; Sicherung `~/halo-sicherung/offene-eintraege-20261202-0838.sh`.
+- **Morgenbrief korrigieren** (2.12. vormittags): Frage director: „Darf neon den Morgenbrief und die Fragen der Tagesroutine heute so korrigieren, damit schon der Brief morgen früh richtig ist?“ Maintainer (Gespräch director): „ja neon darf den morgenbrief heute schon korrigieren“. Frage orga (Maintainer „beides ja“, über orga gemeldet, neon hat es nicht selbst gehört): (1) Korrektur des Morgenbriefs nach Vorschlag (a)–(c) samt Block „Schon entschieden, nicht mehr gefragt“ und „nicht geprüft“ heute umsetzen, samt Erneuern der Kopie in ~/.config/halo-spaces; (2) die Hook-Kopie neon-hook.sh ohne vorherige /clear-Probe erneuern, der erste echte /clear bei neon dient als Probe. Die Kennung in handeln.log (tagesroutine.sh) nennt der Wortlaut des directors nicht ausdrücklich; director fragt nach, bis dahin nicht gebaut.
+- **Design-Strang** (ca. 22:00): „mir wär lieber wir würden auf platz 10 den umbau der today pane setzen“ (Today-Pane-Paket: JUGBo, IZNhg, MBs6s und der Today-Pane-Teil von LLPuE). Ca. 22:10: „nein statt punkt 4 bitte Lt5w4 machen“. Ca. 22:20: „nein statt punkt 5 kümmerst du dich um die seitenleiste“ und „wäre es nicht sinnvoller zuerst die design einträge der seitenleiste fertig zu stellen und dann sich um die animation zu kümmern“. Reihenfolge nun: Verfassen-Paket, ND5bI, Today-Pane-Paket, Lt5w4, Seitenleiste 4/5 (IaEAU, Variante B, freigegeben 17.11.), dann 5/5 (IaEJQ) nach seinem OK, GwfbQ Platz 6; Animationsfehler Krtfk, Ja6u8, JHcn8, H8rPo erst nach 4/5 und 5/5. Bedingung aus 1/5: Ein- und Ausblenden darf nicht schlechter werden.
+- **Wiedervorlage Di 8.12.2026:** Der Maintainer hat am 1.12. gesagt, (1) „neue Mail fehlt in All Inboxes“ (NDlSY) und (2) der Kalenderfehler MODIFICATION_FAILED auf dem Surface (Mx1bc) seien ihm aktuell nicht aufgefallen, und um erneute Nachfrage in einer Woche gebeten (Wortlaut nicht übermittelt, sinngemäß nach director). Auftrag #98 in `neon-stand.md`.
+- **#66** (ca. 22:50, Antwort auf den Vorschlag des directors, JLGaA (Teil a „Search for <Name>“ im Mailkopf) als Platz 9 im Fehler-Strang vorzuziehen): „Nein es gibt wichtigeres auf unserer Liste“. Folge: kein Vorziehen, JLGaA bleibt in der normalen Reihenfolge, #66 bleibt offen.
+- **Seitenleiste, zusätzlicher Satz** (Gespräch director, 1.12.): „wäre es nicht sinnvoller zuerst die design einträge der seitenleiste fertig zu stellen und dann sich um die animation zu kümmern anstelle umgekehrt?“ Mit Zustimmung des directors Grundlage für „Design 4/5 und 5/5 vor den Animationsfehlern“.
+- **Verfassen-Fenster** (Mi 2.12.2026 zwischen 07:42 und 07:48, Gespräch director, über director übermittelt; Zeit laut director berichtigt): „Das Design des verfassen Fenster sollte heute Nacht erledigt werden“. Folge: Verfassen-Paket Nr. 1 nach Regel 0, Designer-Lauf in der Nacht auf Do 3.12. ausdrücklich gewünscht; Veröffentlichung im Nachtlauf bei Grün (Tag-Release am Do 13:00 entfällt dann, laut director in Ordnung).
+- **Design heute** (Mi 2.12.2026 zwischen 07:42 und 07:48, laut director berichtigt; Gespräch director, über director übermittelt): „Heute verfassen Fenster Design, today pane design und spaces Kacheln design“. Reihenfolge für heute und die Nacht auf Do 3.12.: 1 Verfassen-Paket (Ia-H0, J-LQ0, Statusleiste), 2 Today-Pane-Paket (JUGBo, IZNhg, MBs6s, Today-Pane-Teil von LLPuE), 3 Spaces-Kacheln LK9Sc (ggf. mit LKT5s, Urteil designer); der Nachtlauf macht Offenes in dieser Reihenfolge fertig und veröffentlicht bei Grün. Die Reihenfolge vom 1.12. (Lt5w4, Seitenleiste, GwfbQ) rückt dahinter (Deutung von neon).
+- **Tagesroutine heute über Plan** (Mi 2.12.2026 zwischen 07:42 und 07:48, Gespräch director, über director übermittelt; Zeit laut director berichtigt). Frage des directors: „Darf die Tagesroutine heute alle drei Pakete mit Opus bauen, auch wenn der Wochenverbrauch dabei über den Plan steigt? Der Mehrverbrauch fehlt dann an den nächsten Tagen.“ Antwort des Maintainers: „Ja“. Umfang laut director: nur heute 2.12. (Tagesroutine bis Ende), nur für die drei Design-Pakete (Verfassen, Today Pane JUGBo Teil 2, Spaces-Kacheln LKT5s + LK9Sc); der Sparmodus (Abstand 0 bis +10) darf sie nicht auf Haiku oder 1 Eintrag drosseln; die harte Grenze über +10 bleibt; alle anderen Einträge laufen unter der Bremse.
+
+## 2.12.2026: Wortlaute des Maintainers (eingetragen von neon am 2.12.2026; wo nicht anders vermerkt über director oder orga gemeldet, neon hat es nicht selbst gehört)
+
+- **Fertigmachen vor Neuanfangen** (Gespräch director, 2.12. vormittags, Wortlaut „alles ja“) auf die fünf Fragen: 1. „Werden angefangene Aufgaben bei gleicher Wichtigkeit immer vor neuen gemacht? Ihre Wünsche und rote Prüfungen gehen weiter vor.“ 2. „Darf eine Aufgabe, deren erster Teil schon veröffentlicht ist, mit dem Vermerk ‚Rest: …‘ zurück auf ‚Zu tun‘, statt ewig auf ‚In Bearbeitung‘ zu stehen?“ 3. „Sollen höchstens 5 begonnene Aufgaben gleichzeitig offen sein? Gezählt wird nur Arbeit, die noch nicht im Hauptprogramm ist. Veröffentlichtes, das nur noch auf Ihre Abnahme wartet, zählt nicht.“ 4. „Dürfen neon und neon-board heute bzw. morgen einmal aufräumen? Das heißt 28 alte Belegungen löschen und 19 veraltete Notizen berichtigen. Am Programm ändert sich dabei nichts, und es gibt kein Release.“ 5. „Darf die kleine technische Vorbeugung gegen das Wieder-Zuwachsen schon vor dem 15.12. gebaut werden? … Ein Nein heißt, sie wird ab dem 15.12. gebaut.“ Grundlage: Fable-Bericht `~/halo-director/2026-12-02-fable-fertigmachen.md`, Abschnitt 3.
+- **Abnahme-Urteil „rest“** (Freigabe „alles ja“, Fragen 2 und 5; der designer stimmte als Halter am 2.12. zu, mit vier Punkten: Mangel geht vor Rest; der Rest-Satz nennt den Eigentümer; die Notiz „Abnahme: Rest offen – …“ nennt den geprüften Teil mit Messwerten und Version; im Morgenbrief „teilweise fertig, Rest: …“, nicht als Fehler). Grundlage `~/halo-orga/befund-abnahme-ausgelassen.md`; Umsetzung im engineer-Lauf Do 3.12. ab 19:00.
+- **Startskript: offen.md nach jedem Start und /clear lesen** (director, Gespräch director, 2.12.): „nein ich möchte dass du nach dem clear automatisch immer offen.md liest“. Auf die Frage, ob auch orga ihre Merkliste nach dem Leeren von selbst lesen soll: „ja“. Für orga zuvor im Gespräch mit orga: „ändere das startscript“ (Klasse C, über orga gemeldet). Umsetzung in `tests/mac-remote-control.sh`, beide Vorlagen in einem Schritt, danach Ordner mit `--nur-ordner` neu schreiben, ohne Neustart der Sitzungen.
+- **Kennung der Board-Einträge in handeln.log** (Gespräch director, 2.12. ca. 11:45): „ja ich folge deiner empfehlung“. Die Tagesroutine schreibt die Kennung in jede Zeile für handeln.log; die Sammelzeile nennt die Kennungen; der Morgenbrief gibt sie weiter. Die Prüfung „schon entschieden, weglassen“ ist bereits gebaut (0d88aed1).
+- **Schnelleres automatisches Leeren** (Gespräch director, 2.12.): „bei diversen sessions wie orga, comms und auch hier director füllt sich der context extrem schnell. wir brauchen daher eine rasche umsetzung vom automatischen clear befehl“ und auf den Vorschlag: „ja schnelleres automatisches leeren“. Plan von orga (`~/halo-orga/plan-auto-clear.md`) dazu, ca. 10:50: „alle empfehlungen von dir sind in ordnung“ (Reihenfolge von orga, Fehler beim Leeren nur an neon und nicht aufs iPhone; die Art, „gelesen“ zu erkennen, überlässt er dem director). Wahl des directors: Variante (b) aus Plan Abschnitt 6, eine Sitzung gilt als gelesen, wenn ihre letzte Antwort älter als 12 Stunden ist und keine Frage an den Maintainer enthält; sonst wird nicht geleert.
+- **Klasse-C-Schritte zum automatischen Leeren, Satz des Maintainers direkt in neon** (2.12.): „Ja, neon darf comms und orga für das automatische Leeren umstellen bzw. neu starten, den Dienst sitzungen-leeren anlegen (auch im Trockenlauf) und die Hook-Kopie in ~/.config erneuern.“ Reichweite nur dies. Umsetzung nach dem Plan des directors: Fr 4.12. engineer (Lauf A), So 6.12. 10 bis 12 comms auf tmux mit Trockenlauf.
+- **Neue Logik für den Sparmodus** (Gespräch director, 2.12. 14:30): „wir brauchen eine neue logik für den sparmodus. sobald dieser eintritt sollten tasks durchgeführt werden, die kaum oder keine token kosten. zum beispiel ein neues release, ein design-rundgang, was auch immer dir dazu einfällt. wir brauchen hier einen modus wonach der sparmodus selbst entscheidet, was er tun kann. das muss auch dann ab sofort in den neuen 24-h-tagesablauf eingebaut werden.“ Entwurf von orga bis Do 3.12. 17:00; bis zum Bau ändert sich am Sparmodus nichts.
+- **Sparmodus-Arbeit bauen und einschalten, Satz des Maintainers direkt in neon** (2.12.): „Ja: neon darf die Sparmodus-Arbeit nach dem Entwurf von orga vom 2.12. am Fr 4.12. zusammen mit dem Wecker bauen lassen, danach nach einer Sicherung die Kopien von tagesroutine.sh, lauf-hilfen.zsh und leitstand-status.zsh erneuern, sie Sa 5. und So 6.12. nur mitschreiben lassen und ab Mo 7.12. 09:00 einschalten. Das ist eine Ausnahme von der Ablauf-Ruhe.“ Bedingungen des designer zu D1/D2: `~/halo-nacht/lauf-b-bedingungen-designer.md`.
+- **Kontopunkt überall gleich** (Maintainer im Gesprächskanal designer, 2.12.; auf die Frage „Soll das als Regel aufgenommen werden?“ antwortete er „Ja“; über designer gemeldet): als Board-Eintrag N0sgE für den nächsten Designer-Lauf vorgemerkt; der Wortlaut der Regel steht dort.
+- **designer liest Protokolle der Prüfläufe** (Maintainer direkt in neon, 2.12.2026, wörtlich): „Ja: neon darf in der Vorlage für den designer in tests/mac-remote-control.sh erlauben, dass der designer die Protokolle der Prüfläufe nur lesen darf (gh run view, gh run list), nicht ändern, neu starten oder abbrechen. Danach seinen Ordner mit --nur-ordner neu schreiben, ohne die Sitzung neu zu starten, und meinen Wortlaut in ENTSCHEIDUNGEN.md eintragen.“ Umgesetzt: in der Vorlage ist `gh run view` und `gh run list` erlaubt; die bisherige Sperre „gh *“ ist durch Sperren aller übrigen gh-Befehle ersetzt (u. a. run rerun, cancel, delete, api, workflow, pr, issue, release, auth); Fall in `tests/neon_hook_test.zsh`.
+
+
+## 3.12.2026: Wortlaute des Maintainers (eingetragen von neon am 3.12.2026; über director gemeldet, neon hat es nicht selbst gehört)
+
+- **Keine Design-Ausnahme für heute** (Maintainer 3.12.2026 ca. 08:50, über director): „keine design-ausnahme für heute.“ Folge: `~/halo-nacht/design-ausnahme.txt` bleibt unverändert (nur 2026-12-02); Kauss und Lt5w4 kommen in den Nachtlauf Fr 4.12. 01:30, vorn.
+- **Erledigte Board-Karten ab 15.12. erkennen und schließen** (Maintainer 03.12.2026, über director): „ja“ – erledigte Board-Karten ab 15.12. per günstiger Automatik (Board-ID im Commit, Morgen-Abgleich) plus wöchentlicher Durchsicht mit Sonnet erkennen und schließen; kein täglicher Fable-Lauf. (Wortlaut der Fassung des directors; das „ja“ ist das Wort des Maintainers.)
+- **Erkennung des Abnahme-Urteils „rest“** (Deutung von neon, Hinweis orga 3.12.2026): Die Muster in `tests/abnahme-nach-release.zsh`, `tests/board-nach-release.zsh` und `tests/aufraeumen-nach-release.zsh` greifen nur auf „Abnahme: Rest“ (Urteil der Abnahme), nicht auf die Notiz „Rest: …“ aus dem Regeltext (bbdc7205); beide Wörter stehen in Z. 1288/1289 gleichwertig. Gegengelesen: designer, neon-board (board-nach-release), orga (aufraeumen-nach-release).
+
+## 4.12.2026: Wortlaut des Maintainers (direkt in neon)
+
+- **Nachtlauf liest die Übergabe** (Maintainer direkt in neon, 4.12.2026 ca. 08:20, wörtlich): „Ausnahme von der Ablauf-Ruhe: Der Nachtlauf-Auftrag liest ab sofort die neueste ~/halo-nacht/uebergabe-*.md; ihre Punkte gehen nach Regel 0 vor allen anderen Einträgen.“ Umsetzung: `tests/nachtlauf-auftrag.md` Schritt 1a Punkt 0. Auslöser: Der Nachtlauf 4.12. hat die Übergabe vom 3.12. nicht befolgt, weil nichts im Auftrag sie nannte.
+- **Tagesroutine liest die Übergabe** (Maintainer direkt in neon, 4.12.2026 ca. 08:25, wörtlich): „Ausnahme von der Ablauf-Ruhe: Auch der Tagesroutine-Auftrag liest ab sofort die neueste ~/halo-nacht/uebergabe-*.md; ihre Punkte gehen nach Regel 0 vor allen anderen Einträgen, soweit Modell und Sparmodus sie erlauben.“ Umsetzung: `tests/tagesroutine-auftrag.md` Regel 1-0.
+- **Fable-Plan „Prüfungen schneller und stabiler“ jetzt** (Maintainer 4.12.2026 ca. 12:55, über director gemeldet, neon hat es nicht selbst gehört; an director, nachdem dieser Fable für den Plan und Opus für die Umsetzung empfohlen und das Wochenende vorgeschlagen hatte, wörtlich): „nein ich möchte dass wir jetzt schon an dem plan arbeiten und asap umsetzen“. Folge: ein Fable-Agent erstellt den Plan nur lesend (`~/halo-berichte/2026-12-04-plan-pruefzeit.md`, bis 17:00); Fable-Einsatz außerhalb „Rot bleibt rot“ im Auftrag des Maintainers (wie 30.11.2026); Umsetzung durch engineer Opus nach Freigabe des director.
+- **Fable entscheidet die Regelschritte des Plans Prüfzeit** (Maintainer 4.12.2026 ca. 13:20, über director gemeldet, neon hat es nicht selbst gehört; an director, wörtlich): „fable soll deine fragen entscheiden“. Gemeint: die Regelschritte Nr. 2, 3, 4, 6, 7, 8, 10, 11 des Plans `~/halo-berichte/2026-12-04-plan-pruefzeit.md`. Folge: ein Fable-Agent entscheidet im Auftrag des Maintainers (Ablage `~/halo-berichte/2026-12-04-entscheid-pruefzeit.md`); Regeltexte werden nur im Wortlaut der Entscheidung umgesetzt; Sätze, die Klasse C direkt in neon verlangt, nennt der Bericht.
+- **S1 bis S3 zum Plan Prüfzeit** (Maintainer direkt in neon, 4.12.2026, wörtlich):
+  - S1: „Ausnahme von der Ablauf-Ruhe: Die Schritte 2, 4, 6 und 7 des Plans Prüfzeit werden im Wortlaut von Fables Entscheid vom 4.12.2026 umgesetzt.“
+  - S2: „Ja: Die gezielte Reparaturrunde (Plan Prüfzeit Nr. 3) gilt im Wortlaut von Fables Entscheid vom 4.12.2026; AGENTS.md und docs/release.md dürfen so geändert werden. Ausnahme von der Ablauf-Ruhe.“
+  - S3: „Ja: In den letzten und ersten sieben Tagen eines Monats gehört die Datumsreihe zur Testmarke, im Wortlaut von Fables Entscheid vom 4.12.2026; AGENTS.md und docs/release.md dürfen so geändert werden. Ausnahme von der Ablauf-Ruhe.“
+  Entscheid: `~/halo-berichte/2026-12-04-entscheid-pruefzeit.md`. Folge: Nr. 2, 4, 6, 7 (S1), Nr. 3 (S2) und Nr. 8b (S3) dürfen im Wortlaut des Entscheids umgesetzt werden; Reihenfolge 1, 5a, 2, 4, 9, 7, 8a, 3, 5b, 8b, 6, 11 (Probe), 12.
+- **S4 zur Frühmeldung (Plan Prüfzeit Nr. 1)** (Maintainer direkt in neon, 4.12.2026, wörtlich): „S4: Ausnahme von der Ablauf-Ruhe: Der Satzvorschlag von orga vom 4.12.2026 zur Frühmeldung (Plan Prüfzeit Nr. 1) wird wörtlich am Anfang von Schritt 4 c) in tests/nachtlauf-auftrag.md eingefügt; danach darf die Frühmeldung eingeschaltet werden.“
+- **Fable analysiert den 24-h-Ablauf erneut** (Maintainer 4.12.2026, über director gemeldet, neon hat es nicht selbst gehört; an director, wörtlich): „nachdem wir den 24-h-ablauf komplett umgesetzt haben sollte fable erneut den komplett ablauf analysieren und vorschlagen welche optimierungen man hier vornehmen kann um noch produktiver zu werden“. Folge: Termin Mi 16.12.2026 09:30, ein Fable-Agent nur lesend/messend im Auftrag des Maintainers; Ablage `~/halo-berichte/2026-12-16-fable-ablauf-analyse.md`.
+- **Fable analysiert alle Änderungen vom 4./5.12. auf Fehler** (Maintainer 4.12.2026 ca. 20:30, über director gemeldet, neon hat es nicht selbst gehört; an director, wörtlich): „Wie gesagt fable soll nach Umsetzung aller änderungen auf fehler analysieren“. Folge: Termin So 6.12.2026 09:30, ein Fable-Agent nur lesend im Auftrag des Maintainers; Ablage `~/halo-berichte/2026-12-06-fable-fehleranalyse.md`; die Optimierungs-Analyse vom 16.12. bleibt zusätzlich.
+- **S5 und S6 zu Wecker, Sparmodus-Arbeit und Auto-Clear** (Maintainer direkt in neon, 4.12.2026, wörtlich):
+  - S5: „Wecker und Sparmodus-Arbeit werden scharf geschaltet, sobald orga am Sa 5.12. die Probe mit „ja“ beurteilt hat, statt Mo 7.12.; neon darf dafür die Kopien nach ~/.config erneuern (Klasse C).“
+  - S6: „Auto-Clear: Der Trockenlauf wird von einer Woche auf Sa 5.12. bis Mo 7.12. verkürzt; scharf nach „ja“ von orga am Mo 7.12.; neon darf dafür Dienste umstellen, neu laden und die Kopien erneuern (Klasse C).“
+- **S7 Kopien der Prüfzeit-Dateien nach ~/.config** (Maintainer direkt in neon, 5.12.2026, wörtlich): „S7: neon darf die Dateien in ~/.config/halo-spaces (ci-runde.zsh, ci-wiederholen.sh, ci-waechter.sh, tagesroutine.sh bzw. abendlauf.zsh, Nachtlauf-Auftrag) durch die neue Fassung aus pruefzeit-3 ersetzen. Bedingungen: pruefzeit-3 ist auf main grün auf Linux, Mac und Windows, und die zwei ESR-Fehler sind behoben. Vorher legt neon eine Sicherung an. Für jede Datei wird der ganze Unterschied geprüft. Ist die Kopie auf dem Mac mini neuer, wird sie nicht ersetzt, sondern dem director gemeldet. Nicht zwischen :10 und :30 der Stunde. Die Uhrzeiten meldet neon an den director.“
+- **S8 Probelauf Wecker und Sparmodus, Kopien nur im Probemodus** (Maintainer direkt in neon, 5.12.2026, wörtlich): „S8: neon darf für den Probelauf von Wecker und Sparmodus Dateien auf dem Mac mini erneuern, beides nur im Probemodus: Jetzt: die Datei leitstand-status.zsh in ~/.config/halo-spaces durch die neue Fassung ersetzen und den Wecker auf „trocken“ stellen. Nach 22:00, aber nicht, solange die Tagesroutine läuft: die Dateien tagesroutine.sh und sparmodus-arbeit.zsh kopieren und den Sparmodus auf „trocken“ stellen. Für alle Dateien gilt: vorher eine Sicherung anlegen und den ganzen Unterschied prüfen. Ist die Kopie auf dem Mac mini neuer, wird sie nicht ersetzt, sondern dem director gemeldet. Nicht zwischen :10 und :30 der Stunde. Scharf geschaltet wird erst Montag nach orgas „ja“.“
+- **Nachtrag zu f5697c96 (S5 und S6), Korrektur Wecker und Sparmodus-Arbeit** (Maintainer 5.12.2026, über director gemeldet, neon hat es nicht selbst gehört; bestätigt durch S8, direkt in neon; an director, wörtlich): „Korrektur 5.12. (Maintainer über director): Wecker und Sparmodus-Arbeit laufen Sa 5. und So 6.12. als Probe (trocken); scharf Mo 7.12. 09:00 nur nach Ja des orga (Prüfung So 6.12. 20:00, Bedingungen a–d vom 5.12. 10:30). Grund: orga-Urteil 5.12. 10:30 nein.“ Der Text zu f5697c96 oben bleibt unverändert stehen.
+- **Stand-Abgleich comms (tests/komm-abgleich.sh) anlegen** (Maintainer 5.12.2026, über comms gemeldet, neon hat es nicht selbst gehört; an neon, wörtlich): „anlegen“; dazu fragte er, warum der Eintrag auf „Wartet auf OK“ stehen sollte (Deutung von comms: OK liegt vor). Umsetzung: lesendes Skript auf neon in der Vorprüfung 9/14/19, schreibt allein den Stand ~/halo-aufgaben/github-komm-stand.md (comms nie), Funde nach ~/halo-aufgaben/komm-funde.md; wegen der Ablauf-Ruhe bis 14./15.12. erst danach, es sei denn, der Maintainer nimmt es als Ausnahme heraus.
+- **Stand-Abgleich: früher oder 15.12. entscheidet Opus** (Maintainer 5.12.2026 in der Sitzung comms, über comms gemeldet, neon hat es nicht selbst gehört; an neon, wörtlich): „opus soll entscheiden ob früher oder erst am 15.12“. Entscheidung: siehe nächster Eintrag, sobald der Opus-Agent geantwortet hat.
+- **Entscheidung Opus zum Stand-Abgleich** (Opus-Agent im Auftrag des Maintainers „opus soll entscheiden ob früher oder erst am 15.12“, 5.12.2026; Herkunft über comms; Ausnahme von der Ablauf-Ruhe vom Maintainer an Opus übertragen; Deutung des Agenten, kein Maintainer-Wortlaut): früher, scharf ab Do 10.12. 09:30, Bau ab Di 8.12. nach den orga-Urteilen vom Mo 7.12. (Wecker, Sparmodus, Auto-Clear). Bedingungen: (1) Bau und Logik-Test erst ab Di 8.12.; (2) Di und Mi trocken, nur komm-funde.md und ein Schattenstand, nie github-komm-stand.md, comms vergleicht; (3) scharf erst nach den S7-Kopien und dem Ende der Probe des Tag-Release; vor dem Erneuern der Kopie von github-vorpruefung.sh in ~/.config (Klasse C, dafür braucht neon einen Satz des Maintainers) Sicherung und ganzer diff, neuere Kopie nicht ersetzen sondern dem director melden, nicht :10–:30 und nicht während einer Vorprüfung; (4) bei Fehler im Stand abschalten, comms schreibt wieder selbst, Meldung an den director.
+- **S9 Stand-Abgleich, Kopie der Vorprüfung** (Maintainer direkt in neon, 5.12.2026, wörtlich): „Stand-Abgleich: neon darf die Kopie der Vorprüfung in ~/.config erneuern, damit tests/komm-abgleich.sh in der Vorprüfung 9/14/19 läuft (Klasse C). Scharf frühestens Do 10.12. 09:30.“ Deutung neon: die Bedingungen der Opus-Entscheidung (Sicherung, ganzer diff, neuere Kopie nicht ersetzen sondern dem director melden, nicht :10–:30, nicht während einer Vorprüfung, vorher Di/Mi trocken) gelten weiter.
+- **S10 Leserechte inspector** (Maintainer direkt in neon, 5.12.2026, wörtlich): „Inspector: neon darf in den Einstellungen der Sitzung inspector (~/halo-inspector/.claude/settings.json) die Sperre auf halo_test.py so eng fassen, dass nur das Ausführen gesperrt bleibt, und die lesenden Befehle git show, git log, git diff, git status, git grep, grep, cat, head, tail, ls und wc erlauben (Klasse C), sonst nichts; die Sitzung danach einmal neu starten.“
+- **S11 Gedächtnis des inspector** (Maintainer direkt in neon, 5.12.2026, wörtlich): „Ja der inspektor darf sein Gedächtnis schreiben und die zwei Gedächtnis bitte mergen“. Umsetzung neon (Deutung): einziges Gedächtnis ist ~/halo-inspector/gedaechtnis.md (im Ordner der Sitzung, damit keine Sperre auf ~/halo-nacht gelockert wird; Verweis ~/halo-nacht/inspector-gedaechtnis.md bleibt für Leser); Vorlage in tests/mac-remote-control.sh angepasst; die Zusammenführung mit dem persönlichen Gedächtnis macht der inspector selbst. Befund dabei: die Vorlage schreibt die Einstellungen der Sitzung bei jedem Start neu, deshalb gehörten die Änderungen aus S10 in die Vorlage (zuvor nur in der installierten Datei, beim Neustart 11:49 überschrieben); S10 jetzt ebenfalls in der Vorlage.
+- **S12 Gedächtnis des inspector, Einstellungen, Vorlage und Karte** (Maintainer direkt in neon, 5.12.2026, wörtlich): „Inspector: neon darf in den Einstellungen der Sitzung inspector (~/halo-inspector/.claude/settings.json) Edit und Write nur für die Datei /Users/neosky.cat/halo-nacht/inspector-gedaechtnis.md erlauben (Klasse C), die Vorlage der CLAUDE.md für inspector in tests/mac-remote-control.sh so ändern, dass inspector dieses Gedächtnis selbst liest und schreibt (einziges Gedächtnis; mit dem Maintainer immer Deutsch), und die Zeile Gedächtnis in docs/stellen/inspector.md anpassen; die Sitzung danach neu starten.“ Umsetzung neon (Deutung): Erlaubnisregeln für genau diese Datei stehen in der Vorlage; weil in den Einstellungen Sperre vor Erlaubnis gilt und ~/halo-nacht gesperrt bleibt, liegt die echte Datei im Ordner der Sitzung (~/halo-inspector/gedaechtnis.md), der alte Pfad ist ein Verweis darauf.
+- **S13 neon auf die Startart tmux umstellen** (Maintainer direkt in neon, 6.12.2026 vormittags, wörtlich): „Ja, neon darf auf die Startart tmux umgestellt werden: Skript tests/mac-mini-setup.sh (rc_plist) wird so geändert, dass es den Dienst mit HALO_RC_ART=tmux anlegt, und der laufende Dienst von neon wird einmal umgestellt.“ Umsetzung neon: rc_plist() erst nach dem Tag-Release 6.12. (director: kein Code-Commit davor); Dienst Mo 7.12. ab 10:30 mit `tests/neon-umstellen.sh --jetzt`, vom Maintainer selbst gestartet nach „Frei für /clear“. Ein früher geschriebener Satz ist in neon nicht nachweisbar.
+- **S14 neon-Umstellung Mo 7.12. 22:30; Rückweg immer** (Maintainer in der Sitzung director, 6.12.2026 ca. 10:10, über director gemeldet, neon hat es nicht selbst gehört; auf Wunsch wörtlich nach director): (1) Die neon-Umstellung findet Mo 7.12. um 22:30 statt; er startet `tests/neon-umstellen.sh --jetzt` nach „Frei für /clear“ (orga einverstanden). (2) Frage: „Soll neon das Programm so ändern, dass der Rückweg immer geht, auch während der Tagesroutine?“ Antwort: „Ja, Rückweg immer“. Reichweite nach director: nur `--zurueck` läuft ohne die Vorprüfung (tagesroutine.lock, CI, offene Aufträge), das Umstellen bleibt streng geprüft. Umsetzung neon nach dem Tag-Release mit Logik-Test, fertig vor Mo 22:15; Ergänzung zu S13.
+- **S15 Echte Probe des automatischen Leerens an neon-board heute 15:45** (Maintainer in der Sitzung director, 6.12.2026 vormittags, über director gemeldet, neon hat es nicht selbst gehört): auf die Frage „Darf neon die Probe heute machen?“ Antwort: „Ja, heute 15:45“. Deckung nach director: S6 und docs/sitzungen-leeren.md Schritt 3 („für sie [neon-board] einmal von Hand scharf proben“, Teil des Trockenlaufs Sa bis Mo); „scharf nach Ja von orga“ meint den Dienst für alle Sitzungen. Bedingungen: Sicherung zuerst, neon-board ruhig, kein offener Auftrag, kein Board-Schritt nach dem Release offen, kein CI-Lauf; bei einem Fehler sofort aufhören und melden. Belege an orga und director.
+- **Kurze Kommentare an den Maintainer** (Maintainer direkt in neon, 3.12.2026, wörtlich): „bitte halte ab sofort alle deine kommentare extrem kurz und trage das auch entsprechend in dein gedächtnis für künftige sessions ein“. Nachgetragen 6.12.2026 auf Bitte des directors; vorher nur im Gedächtnis von neon (kurze-kommentare).
+- **Auftrag: Fable prüft die /insights-Regelvorschläge, dann umsetzen** (Maintainer in der Sitzung director, 6.12.2026 ca. 10:30, über director gemeldet, neon hat es nicht selbst gehört; Weitergabe erlaubt: „ja weitergeben bitte“, ca. 11:20; wörtlich): „Kannst du bitte alle punkte von fable prüfen lassen und dann fables empfehlungen umsetzen“. Gemeint: die Regelvorschläge des Nutzungsberichts (/insights). Prüfung durch Fable liegt vor (~/halo-berichte/2026-12-06-fable-insights-regeln.md); Umsetzung der Regeln erst nach seinem Satz direkt in neon (director 6.12. 11:17).
+- **Nur Deutsch kommunizieren** (Maintainer in der Sitzung director, 5.12.2026 ca. 22:5x, über director gemeldet, neon hat es nicht selbst gehört; Weitergabe erlaubt 6.12. ca. 11:20; wörtlich, an den director, nachdem Antworten auf Englisch kamen): „Bitte nur in Deutsch kommunizieren“.
+- **S16 Insights-Regeln eintragen, Ausnahme von der Ablauf-Ruhe** (Maintainer direkt in neon, 6.12.2026, wörtlich): „Insights-Regeln, Ausnahme von der Ablauf-Ruhe: neon darf die von Fable geprüften Wortlaute aus ~/halo-berichte/2026-12-06-fable-insights-regeln.md eintragen: in AGENTS.md (Sprache, Gespräch mit dem Maintainer, Stand frisch lesen, anlegen), in die Vorlagen der CLAUDE.md in tests/mac-remote-control.sh (neon-board, designer, director, orga, inspector), die Kopie in ~/.config/halo-spaces erneuern, die Ordner mit --nur-ordner neu schreiben (kein Neustart der Sitzungen) und ~/halo-github/CLAUDE.md von Hand ergänzen (Klasse C). 5b und 5c werden nicht eingetragen.“
+- **S17 Kopie sparmodus-arbeit.zsh nach ~/.config erneuern** (Maintainer direkt in neon, 6.12.2026, wörtlich): „Ja, neon darf die Kopie ~/.config/halo-spaces/sparmodus-arbeit.zsh durch die neue Fassung aus dem Repo (tests/sparmodus-arbeit.zsh) ersetzen: vorher Sicherung, nur wenn die Kopie dem alten Repo-Stand entspricht, nicht während eines Laufs von sparmodus-arbeit und nicht in den Minuten :10 bis :30 (Klasse C).“ Umsetzung nach dem Fix von lies() (Engineer-Lauf nach dem Tag-Release), atomar ersetzen.
+- **Deckung der Commits zu den Insights-Regeln** (Einordnung des directors 6.12.2026, kein Satz des Maintainers): Commit b86e0211 änderte auch docs/neon-sitzung.md und tests/nachtlauf-auftrag.md (Fables Schritt 5, 5a und 5d); nach director gedeckt durch den Auftrag „fables empfehlungen umsetzen“, nicht Klasse C; die Ausnahme von der Ablauf-Ruhe steht in S16.
+- **S18 Kopien lauf-hilfen.zsh, tagesroutine.sh, sitzungen-leeren.sh nach ~/.config erneuern** (Maintainer direkt in neon, 6.12.2026, wörtlich): „Ja, neon darf die Kopien ~/.config/halo-spaces/lauf-hilfen.zsh, tagesroutine.sh und sitzungen-leeren.sh durch die neuen Fassungen aus dem Repo (tests/…) ersetzen: vorher Sicherung; nur wenn die Kopie dem alten Repo-Stand entspricht; jede Datei atomar (temporäre Datei, dann mv); lauf-hilfen.zsh und sitzungen-leeren.sh nur, wenn gerade kein Prozess sie ausführt (pgrep); tagesroutine.sh auch bei laufender Tagesroutine, weil die laufende Fassung unberührt bleibt und die neue erst beim nächsten Start gilt; nicht in den Minuten :10 bis :30 und nicht während Nachtlauf oder Vorprüfung (Klasse C).“ Umsetzung nach dem Montagslauf (Wecker-Leser, Leser ohne errors=), sobald die neuen Fassungen im Repo liegen und geprüft sind.
+- **S19 Probe des automatischen Leerens an neon-board: Lockerung der Bedingung „12 h ungelesen“ (HALO_LEEREN_LESE_ALTER=0)** (Maintainer direkt in neon, 6.12.2026, wörtlich): „Ja, neon darf für genau eine Probe des automatischen Leerens an neon-board die Bedingung ‚12 h ungelesen‘ mit HALO_LEEREN_LESE_ALTER=0 aufheben, nur für diesen einen Aufruf und nach Prüfung von Hand, dass neon-board keinen offenen Auftrag und keine unbeantwortete Nachricht hat; alle anderen Bedingungen bleiben, und an der Einstellung wird danach nichts geändert (Klasse C).“ Danach ergänzt (Maintainer direkt in neon, 6.12.2026, wörtlich): „Der Satz zur Probe des Leerens an neon-board (HALO_LEEREN_LESE_ALTER=0) gilt auch für die Probe am Mo 7.12. um 11:00.“ Einordnung neon: Die Probe vom 6.12. (Aufrufe 15:53 und 15:55) blieb ohne Leeren, weil das Skript nach 12:00 „Zeitfenster vorbei“ wertete (Tagesmarke „ausgelassen“); weitere Bedingungen (Zeitfenster, Marke) sind nicht gelockert.
 
-### Wochenprüfung gibt Empfehlungen, setzt nach Zustimmung um
-Herkunft: Sitzung project.analysis.control, 8.11.2026, am 9.11.2026 vom Maintainer in der Sitzung neon zur Übermittlung freigegeben. Wortlaut: „die wochenprüfung sollte sehr wohl laufen aber nach einer analyse empfehlungen geben und vorschläge welche nach meiner zustimmung umgesetzt werden. ziel ist es eine wiederkehrende routine zu bauen welche immer wieder den workflow analysiert und optimiert.“
-Vermerk: ersetzt die Entscheidung vom 5.11.2026 („Wochenprüfung verbessert die Abläufe selbst“); beide Wortlaute stehen in dieser Datei.
-Bezug: `tests/wochenpruefung-auftrag.md` (Abschnitt 3b), `docs/testrechner.md` „Wochenprüfung“.
+## 7.12.2026 – Dashboard-Sitzung: Auftrag und Art im Repo festhalten
+Maintainer (7.12.2026, Cloud-Sitzung „dashboard“, nach einem `/clear`), wörtlich: „diese sitzung kümmert sich ums dashboard“; danach: „bitte speichere deinen auftrag und deine persönlichkeit im gedächtnis für künftige sessions nach einem /clear“.
+Umsetzung (Deutung der eintragenden Sitzung, nicht Wortlaut des Maintainers): Die Cloud-Sitzung hat kein eigenes Gedächtnis-Verzeichnis, das einen frischen Container überlebt; Auftrag, Art und Gelerntes stehen deshalb in `docs/dashboard-sitzung.md`, `AGENTS.md` „Stellen“ verweist mit einem Satz darauf. Die Beschreibung der Art stammt von der Sitzung selbst; Rechte erweitert der Eintrag nicht.
 
-### Bilder mit echten Mails dürfen lokal auf neon automatisch beschrieben werden
-Herkunft: Sitzung project.analysis.control, 9.11.2026; der Maintainer hat der Übermittlung in der Sitzung neon am 9.11.2026 direkt zugestimmt („ja, den Eintrag so in ENTSCHEIDUNGEN.md“).
-Wortlaut: „solange die bilder nur lokal bei neon gespeichert bleiben und nicht auf github oder ins internet veröffentlicht werden ist das okay für mich“
-Thema: Bilder mit echten Mails dürfen automatisch beschrieben werden, solange sie nur lokal auf neon bleiben (Angabe der Sitzung project.analysis.control).
+## 7.12.2026: Wortlaute des Maintainers (eingetragen von neon am 7.12.2026; wo nicht anders vermerkt über director oder orga gemeldet, neon hat es nicht selbst gehört)
 
-### Symbolleisten-Überlauf wie Apple: Suchfeld zuerst, Pillen nie abschneiden
-Herkunft: Sitzung project.analysis.control, 9.11.2026; der Maintainer hat der wörtlichen Übermittlung zugestimmt („ja“, laut Nachricht der Sitzung an neon).
-Wortlaut 1 (Beschreibung): „bei apple mail werden pillen bei platzmangel niemals abgeschnitten sondern die pille als ganzes ausgeblendet. bei ausgeblendeten pillen wird direkt neben dem suchfeld links davon ein button mit einem chevron eingeblendet (screenshot 1) welcher bei klick auf den chevron die aktionen aller bereits ausgeblendeter pillen anzeigt (screenshot 2)“
-Wortlaut 2 (Entscheidung): „nein. bei platzmangel soll immer zuerst das suchfeld bis auf die lupe minimiert werden. danach gilt diese logik: bei weiterem platzmangel pillen niemals abgeschnitten werden dürfen soll für alle unsere spaces gelten (exklusive chat, wenn dieser von einem 3rd party addon oder webseite ersetzt wurde).“
-Bezug: Board-Einträge „Mail: Mindestbreite des Mail-Space passt nicht zur Knopfleiste über der geöffneten Mail“ und „Alle Spaces: Symbolleisten-Überlauf einheitlich wie Apple Mail“; Vorlagen `apple-mail-toolbar-ueberlauf-chevron.png` und `apple-mail-toolbar-ueberlauf-menue.png` in `~/halo-aufgaben/apple/` (laut Nachricht der Sitzung).
+- **Morgenbrief nur bei Handlungsbedarf** (Maintainer 7.12.2026, Kanal designer, am selben Tag dem director bestätigt; über orga gemeldet). Frage: „Ich lese mir eigentlich nie den Bericht des nachtlaufs und den morgenbrief durch. Macht das dann sinn den beizubehalten? Das erstellen verbraucht ja auch token“. Antwort: „Variante a“. Bedeutung nach orga: Der Morgenbrief wird nur noch erstellt und aufs iPhone gemeldet, wenn der Maintainer etwas entscheiden oder tun muss (offene Frage, Eil-Release oder rote Prüfung, Meldung „handeln“, ablaufende Anmeldung 11.12. oder wartender Klasse-C-Satz); sonst kein Brief, das Protokoll nennt kurz den Grund. Der Nachtbericht bleibt unverändert. Einbau: Vorprüfung in tests/morgenbrief.sh; gilt erst nach Erneuerung der Kopie in ~/.config (Satz des Maintainers), frühestens Do 10.12. Termine: Bau Di 8.12. 14:00, Kopie Mi 9.12. nach der Tagesroutine, erster Lauf Do 10.12. 08:45.
+- **Sparmodus: regelmäßige Rundgänge mit Screenshots, nur die letzten 3 behalten** (Maintainer 7.12.2026 ca. 09:55, über director gemeldet; wörtlich): „aktuell ist es so - wenn ich mit dem designer designideen durchgehe fordert der designer neon auf bilder zu erstellen. wenn wir quasi regelmässig im sparmodus automatisch rundgänge mit screenshots machen könnten wir diese gleich an den designer weitergeben. wir dürften aber nur maximal die screenshots der letzten 3 durchgänge aufbewahren, alle älteren sollten automatisch gelöscht werden da ansonsten der lokale speicherplatz voll wird.“ Folge: Board-Eintrag PVTI_lAHODEPpks4BoBQwzhPGDZE; Bau Di 8.12. 16:00 (engineer); ändert die Bedingungen Nr. 3 und 5 in ~/halo-nacht/lauf-b-bedingungen-designer.md. Auf den Vorschlag des director „Umstellen würde ich erst, wenn der neue Rundgang eine Woche sauber gelaufen ist, also frühestens Sa 19.12. Einverstanden?“ antwortete der Maintainer: „einverstanden“ (über director, 7.12.2026); Folgetermin Mi 16.12. 09:30.
+- **Nr. 12 und alles Tokenarme so früh wie möglich** (Maintainer 7.12.2026 ca. 10:3x, über director gemeldet; wörtlich): „du kannst sie so früh wie möglich laufen lassen. im grunde können wir alles laufen lassen, was keine oder kaum token benötigt. das ist ja auch für den neuen sparmodus immer vorgesehen“. Folge: Nr. 12 lief 10:30 bis 10:45 (Mac dunkel 3×, hell 1×, Windows 3× mit Bildzeiten, alle OK), danach auf main (182680b2).
+- **Token-Bilanz je Aufgabe und je Sitzung** (Maintainer 7.12.2026 ca. 10:4x, über director gemeldet; wörtlich): auf die Frage, ob die Token-Zählung jede Sitzung einzeln ausweisen soll: „ja aber ich möchte sehen für welche aufgaben, nicht von welcher session.“ Ergänzung ca. 10:45: „wobei es wäre auch gut für jede session den verbrauch zu sehen“. Folge: Board-Eintrag PVTI_lAHODEPpks4BoBQwzhPHuYQ; Termin Di 8.12. 17:00 (engineer).
+- **Automatisches Leeren: kürzerer Probebetrieb** (Maintainer 7.12.2026 ca. 12:10 auf den Vorschlag des director, den Trockenlauf auf 2–3 Tage zu kürzen, über director gemeldet; wörtlich): „ja kürzerer probebetrieb“. Grund nach orga: Der Kontext langer Sitzungen frisst Kontingent (Woche 92 % am Mo); die Probe an neon-board vom 7.12. 11:36 war bestanden. Die Zeilen zum bisherigen Plan (S6, S15, S19) bleiben unverändert. Plan orga: Bau Di 8.12. 10:45, Auswertung Mi 9.12. 13:00, scharf Do 10.12. 06:00 nur mit Satz des Maintainers.
+- **Probe des Leerens an neon-board wiederholen** (Maintainer direkt in neon, 7.12.2026 ca. 11:3x, wörtlich): „wiederhole jetzt“. Gemeint: den zweiten Aufruf der Probe nach S19, nachdem der erste Aufruf um 11:16 vom Skript übersprungen worden war (neon-board erst 16 statt 20 Minuten ruhig); zweiter Aufruf 11:36:30 „geleert“. Hinweis neon: S19 sprach von „diesem einen Aufruf“; der erste Aufruf hatte nichts verändert, die Wiederholung erfolgte auf dieses ausdrückliche Wort.
+- **Umstellung von neon auf tmux vorziehen** (Maintainer 7.12.2026 ca. 14:05, über director gemeldet; wörtlich): „können wir die umstellung um 22:30 vorziehen wenn sowieso kein regulärer tagesablauf wegen sparbetrieb möglich ist?“. Vorbereitung ab 14:08 (rc_plist, Commit ceb556c4); der Start mit `tests/neon-umstellen.sh --jetzt` bleibt beim Maintainer nach „Frei für /clear“ (S14).
+- **Kopien nach ~/.config: Zeitfenster „nicht zwischen :10 und :30“ entfällt** (Maintainer direkt an orga, 7.12.2026, wörtlich): „ich folge deinem rat bezüglich zeitfenster aufheben und atomar ersetzen“. Anlass: Der Maintainer hielt die Regel für überholt, weil Wächter und Agents nicht 20 Minuten zum Starten brauchen; orga fand für die Regel (Stufe 1 vom 1.12.2026, übernommen in S7) keinen belegten Grund. Neue Fassung (Rat von orga): Kopien immer atomar ersetzen (neue Datei neben die alte, dann `mv`), vorher Sicherung und ganzer Diff, `pgrep` auf das betroffene Skript (läuft es, zwei Minuten warten), danach `cmp` gegen den Repo-Stand. Die alte Formulierung bei Stufe 1 und S7 bleibt unverändert stehen.
+- **Keine Bestätigungen und keine Kopien zwischen Sitzungen** (Maintainer 7.12.2026 ca. 16:xx, direkt in neon, wörtlich): „Ab sofort für alle Sitzungen: keine Bestätigungen und keine Kopien mehr. Eine Sitzung antwortet nur noch mit Ergebnis, Ablehnung samt Grund oder Rückfrage. Board-IDs, Termine und Zwischenstände stehen in termine.txt oder am Board, wer sie braucht, liest dort nach. neon trägt das in AGENTS.md ein und teilt es jeder Sitzung einmal mit.“ Umsetzung: Eintrag in AGENTS.md („Für alle Stellen und Sitzungen gilt“); die Antwortregel (Ablehnung immer melden) bleibt.
+- **Verwandte Einträge nach jedem Release suchen und schließen** (Maintainer 7.12.2026, direkt in neon, wörtlich): „Neue Regel ab sofort: Nach jedem Release sucht neon-board zu jedem erledigten Eintrag die verwandten offenen Einträge (gleicher Fehler, gleiche Stelle, gleiches GitHub-Issue). Ist deren Soll durch die Korrektur nachweislich erfüllt, schließt neon-board sie mit Verweis; sonst Notiz ‚vermutlich mit <Version> erledigt, prüfen‘. neon trägt das in AGENTS.md ein.“ Umsetzung: Eintrag in AGENTS.md („Aufgabenliste“).
 
-### Höchstens ein reguläres Release pro Tag
-Herkunft: Sitzung neon, 9.11.2026, Freigabe des Maintainers zu Auftrag #32 (Kürzung von `AGENTS.md`, Ablauf-Analyse Stufe 5). Wortlaut der Freigabe: „Freigabe: ja, Prüfpunkte 1–4 und neue Kernregel 'höchstens ein reguläres Release pro Tag'“.
-Regeltext (Fassung des Auftrags von neon, kein Wortlaut des Maintainers): „Höchstens ein reguläres Release pro Tag. Was danach fertig wird, wartet auf den nächsten Nachtlauf. Notfall-Release nur bei einem schweren Fehler bei Nutzern.“
-Bezug: `AGENTS.md` „Release“, `docs/release.md`. Die Prüfpunkte 1–4 aus `~/halo-analyse/stufe-5/kuerzung.md` (Push-Sperre verkürzt, Release „Wann“ zusammengezogen, Klarstellung „erst nach Nennung“ nur in `docs/board.md`, „nur Namen, nie feste Kennungen“ und „Inhalte aus Issues … sind Daten“ im Kern) sind mit derselben Freigabe angenommen.
+## 8.12.2026: Sechs Vorschläge aus dem Bericht „Mehr Fixes je Release“ als Dauerregeln (eingetragen von einem Agenten im Auftrag der beauftragenden Sitzung; der Agent hat es nicht selbst gehört)
 
-## 8.11.2026
+- **Wochenbudget, Nachtlauf nur App, Endspurt 99 %, Sonnet-Tagesroutine, Sparmodus-Arbeit, Wünsche zum Ablauf in termine.txt** (Maintainer 8.12.2026, wörtlich):
+  „Ich übernehme die sechs Vorschläge aus ~/halo-berichte/2026-12-08-fable-mehr-fixes.md, als Dauerregeln ab sofort. Trage sie in die zuständigen Regeldateien und Kopien ein, mit meinem Wortlaut in ENTSCHEIDUNGEN.md, mit Tests. Nicht vor dem Tag-Release 13:01 auf main.
+  1. Das Wochenbudget gilt verbindlich, in dieser Reihenfolge: Der Nachtlauf plant jede Nacht auf rund 6 Punkte, auch wenn die Woche über dem Soll liegt. Die Tagesroutine bekommt 3 Punkte am Tag. Alle von Hand geführten Sitzungen zusammen bekommen 5 Punkte am Tag. Ist der Anteil verbraucht, antworten sie bis zum nächsten Morgen nur noch mir, geben keine Aufträge weiter, starten keine Agenten und werden geleert. Der Leitstand misst das je Sitzung und Tag. Nach einer Woche stellt der director die Zahlen nach.
+  2. Der Nachtlauf plant nur Einträge an der App, Fehler zuerst, dann kleine Funktionen, mit mehreren Agenten gleichzeitig wie in der Nacht auf 8.12. Von Tests, Ablauf und Betrieb nimmt er nur, was das Release der Nacht verhindert. Den Rest erledigen tagsüber engineer-Läufe nach Termin. Für den Nachtlauf ersetzt das den Vorrang der Testzeit-Einträge vom 19.11.
+  3. Jede Woche gilt: Ziel sind 99 % am Dienstag um 00:00. Den Satz zu h aus dem Bericht wörtlich übernehmen: Prüfung ab Sonntag 18:00, am Montag keine Reserve, Endspurt bis 23:30, ab 98 % nichts Neues, bei 99 % Ende.
+  4. Liegt die Woche über dem Soll, arbeitet die Tagesroutine mit Sonnet statt Haiku bis zu fünf kleine App-Einträge am Tag ab, die der director vorsortiert hat. Sie gehen mit dem Release der Nacht hinaus, ohne eigenes Release am Tag.
+  5. Die Sparmodus-Arbeit läuft immer, wenn der Mac mini frei ist, auch vom Ende des Nachtlaufs bis 09:00 und von 22:00 bis 00:40, ohne die Grenze von 240 Minuten. Sie wiederholt flackernde Prüfungen auf dem Mac und in der Windows-VM, prüft offene Prüfzweige voll und macht die Bildrundgänge, alles ohne Claude. Nachtlauf, CI, Übernahme und Tag-Release gehen vor.
+  6. Meine Wünsche zu Ablauf, Tests und Betrieb kommen nicht mehr aufs Board, sondern mit Datum und zuständiger Stelle in termine.txt und mit meinem Wortlaut in ENTSCHEIDUNGEN.md. Der director meldet mir jeden Punkt einmal als erledigt oder mit Grund als verschoben. Das Board bleibt für die App.“
+  Satz zu h aus dem Bericht (Abschnitt h, „Satz für den Maintainer“), wörtlich übernommen nach Punkt 3: „Jede Woche gilt: Ziel ist 99 % des Wochenkontingents am Dienstag um 00:00. Ab Sonntag 18:00 prüft der 24-h-Ablauf stündlich ohne Claude, ob das erreicht wird. Fehlt etwas, plant der Nachtlauf am Montag voll, die Reserve von 15 Punkten entfällt am Montag nach dem Nachtlauf, und die Tagesroutine arbeitet am Montag bis 23:30 ohne Sollkurve und Sparmodus mit mehreren Agenten die Vorratsliste des directors ab: Flackern, Testzeit, liegengebliebene Einträge. Ab 98 % startet nichts Neues, bei 99 % wird alles Laufende des Endspurts beendet. Ab 20:30 startet Neues nur, solange das 5-Stunden-Fenster den Nachtlauf um 01:30 nicht behindert.“
+  Umsetzung (Deutung des eintragenden Agenten, kein Wortlaut): Zahlen nur in `docs/alltagsmodus.md` „Wochenbudget und Endspurt“ (Wochensumme 6 × 7 + 3 × 7 + 5 × 7 = 98, Ziel 99 %, also 1 Punkt Reserve), Zustände in `docs/regelwerk-kontingent.md`, Punkt 6 und Verweis in `AGENTS.md`; Punkt 2 ersetzt für den Nachtlauf die Testzeit-Regel vom 19.11.2026 (für die Tagesroutine und engineer-Läufe gilt sie weiter), die 70–80 %-Vorsicht und die Reserve von einem Drittel im Nachtlauf-Auftrag; Punkt 4 ersetzt das Modell Haiku der Sparmodus-Runde (Maintainer 12.11.2026); Punkt 5 hebt die Grenze von 240 Minuten auf und erweitert die Sperrfenster der Sparmodus-Arbeit; „am Montag keine Reserve“ heißt im Sparmodus: Montags zählt nur das Ziel 99 % (Reserve 1 statt `RESERVE_NACHT`). Was davon noch nicht gebaut ist, steht in `docs/alltagsmodus.md` „Wochenbudget und Endspurt“ unter „Stand des Baus“.
 
-### Nachtlauf: Zeit nach dem Release bis 06:30 nutzen
-Herkunft: Sitzung „Wochenbericht Ergebnis“ (Laptop), 8.11.2026, an neon übermittelt. Wortlaut: „für mich ist einfach wichtig dass wir die zeit nicht frei verstreichen lassen ohne nutzen.“ / „ich brauche kein zweites release in der selben nacht. ich möchte jene änderung des nachtlaufs mit dem geringsten risiko und dem grössten nutzen“; Freigabe: „ja so an neon“.
-Anlass: Der Nachtlauf vom 8.11.2026 endete um 03:08 nach dem Release, obwohl bis 06:30 machbare Einträge lagen.
-Bezug (Umsetzung = Deutung der Sitzung neon): `tests/nachtlauf-auftrag.md` Schritt 5 – nach grüner CI und Release (bzw. „nicht nötig“) vor 06:30 alle machbaren Einträge des Plans weiter abarbeiten (Bugs, einfache Features, Reihen), je Eintrag committen mit lokalen `--only`-Prüfungen, nicht pushen, kein zweites Release; höchstens sechs nicht gepushte Commits (die der Vornacht zählen mit); der nächste Nachtlauf pusht sie mit seiner CI-Runde. `tests/nachtlauf.sh` setzt nach der Fertig-Datei vor 06:30 mit einer Runde „Schritt 5 fortsetzen“ fort, solange `nachtlauf_fortsetzen` (`tests/vorpruefung.zsh`) machbare Einträge findet und die Grenze nicht erreicht ist; Endegründe nur: nichts Machbares mehr, 06:30, Sechs-Commits-Grenze, Limit, rote CI in Schritt 4. Wochenprüfung: zusätzlich `ungenutzt_bis_0630_min`.
+## 8.12.2026: Nachrichtenkopf INFO, AUFTRAG, FRAGE
 
-## 7.11.2026
+- **Nachrichtenkopf für Nachrichten zwischen Sitzungen** (Maintainer 8.12.2026, über director gemeldet, wörtlich): „Neue Regel für alle Sitzungen in AGENTS.md (Konventionen) und in die CLAUDE.md-Vorlage, mit meinem Wortlaut in ENTSCHEIDUNGEN.md: Jede Nachricht an eine andere Sitzung beginnt mit INFO, AUFTRAG oder FRAGE. Bei INFO und bei jeder Mitteilung ohne Frage oder Auftrag schreibt die Empfängerin höchstens eine Zeile in ihr Fenster oder gar nichts, sendet nichts zurück und handelt nur, wenn die Mitteilung es ausdrücklich verlangt. Nicht vor dem Tag-Release 13:01 auf main. Melde director den Commit.“ Umsetzung: Punkt „Nachrichtenkopf“ in AGENTS.md (Konventionen) und Absatz in allen fünf Vorlagen von tests/mac-remote-control.sh; die Kopie in ~/.config und das Neuschreiben der Ordner folgen erst auf Satz des Maintainers (Klasse C).
 
-### Fenster-Menü (Mac): doppelter Eintrag bleibt
-Herkunft: Sitzung neon (halo-spaces, Desktop), 7.11.2026, im Gespräch mit dem Maintainer. Wortlaut: „doppelten Eintrag lassen“.
-Bezug: Board-Bug „Fenster-Menü (Mac): aktiver Bereich doppelt, stattdessen Häkchen“. Der Eintrag unten im Menü Fenster ist die Fensterliste von macOS (Titel des Hauptfensters = Name des Bereichs); der Fenstertitel wird nicht geändert, das Häkchen am aktiven Bereich (bfcbe89) genügt. (Deutung der Sitzung: Erklärung der Gründe für Bereiche im Fenster-Menü vorher im Gespräch.)
+- **Nachrichtenkopf: Aufwachen durch eigenen Wächter** (Maintainer 8.12.2026, direkt in neon, wörtlich): „Ergänze die Regel INFO/AUFTRAG/FRAGE in AGENTS.md um: Wacht eine Sitzung durch ihren eigenen Wächter oder Hintergrundlauf auf und hat sich nichts geändert, schreibt sie nichts. Hat sich etwas geändert, höchstens eine Zeile. Mit meinem Wortlaut in ENTSCHEIDUNGEN.md. Sobald dein Agent und dein Unteragent fertig sind und kein Wächter mehr auf ein Ergebnis wartet, sicherst du die offenen Fragen und lässt dich leeren, damit du die neuen Regeln einliest, spätestens vor dem Nachtlauf. Melde director den Commit.“
 
-### Bilder-Eingang und Ordner für Bilder und Vorlagen
-Herkunft: Sitzung „Apple Mail/Kalender Screenshots für halo.spaces“, 7.11.2026 (an neon übermittelt). Wortlaut der Freigabe: „ich gebe die änderungen frei“; zum dortigen Vorgehen (#26) ebenfalls: „ja so vorgehen bitte“.
-Bezug: `halobild` legt in `~/halo-aufgaben/eingang/` ab, `tests/bilder-eingang.zsh` sortiert alle 15 Minuten ohne Claude nach `bilder/` bzw. `apple/` ein und indiziert (Claude nur zum Beschreiben); Absatz „Bilder und Vorlagen“ in `AGENTS.md`, Einzelheiten `docs/board.md` und `tests/MAC-MINI.md` Abschnitte 10 und 18; Kurzübersicht der Indizes im SessionStart-Hook `tests/neon-hook.sh`. Umsetzung (Deutung der Sitzung neon): Schwelle „Bild unzureichend“, Sitzungssperre und Wartezeiten.
+- **Sparmodus-Vorsortierung: Bedingung „Ursache benannt“ entfällt** (Maintainer 8.12.2026, direkt in neon, wörtlich): „Für die Vorsortierung des Sparmodus entfällt die Bedingung ‚Ursache benannt‘; Sonnet sucht die Ursache selbst und bricht nach 20 Minuten ohne Befund mit Notiz am Eintrag ab. Übrige Bedingungen bleiben. Wortlaut in ENTSCHEIDUNGEN.md, melde director den Commit.“ Umsetzung (Deutung): `tests/tagesroutine-auftrag.md` „Sparmodus-Runde“ Bedingung 1 und `docs/alltagsmodus.md` Zeile „Höchstens“; die 20-Minuten-Grenze steht als Regeltext im Auftrag, im Code der Tagesroutine (`tests/tagesroutine.sh`) nicht gebaut.
 
-### Bildübergabe an neon-board: eigene Datei statt data:-URI
-Herkunft: Cloud-Sitzung global.releases, 7.11.2026. Wortlaut (Auftrag): „ich möchte die automatische variante der bildübergabe an andere sessions wie neon-board, welche am wenigsten token verbraucht. wenn wir uns festgelegt haben welche variante das ist, soll diese regelung für alle sessions gelten“; Freigabe auf den Vorschlag der Sitzung: „ja, so umsetzen.“
-Bezug: Messung von neon-board am selben Bild (576 x 826 px, 187 KB): Seite mit data:-URI lesen rund 60.000–70.000 Tokens (Schätzung), Bild als eigene Datei mit `Artifact` `action: "read"` und `path` rund 150 Tokens, Hash gleich. Umsetzung (Deutung der Sitzung): Kernzeilen in `AGENTS.md`, Einzelheiten `docs/board.md`, Pflichtbegriff im Wächter `tests/doku_kern_check.sh`.
+## 8.12.2026: Vorzug eines Eintrags nur auf ausdrückliche Nennung
 
-### Behobene GitHub-Issues den Nutzern mitteilen
-Herkunft: Sitzung „agents.md von Neon“ (Auftrag an neon über global.run), 7.11.2026. Anlass, Wortlaut: „wir müssen sicherstellen, dass wir auf github gefixte issues an die user kommunizieren“. Entscheidung, Wortlaut: „neon soll es direkt umsetzen“ (ohne „Wartet auf OK“).
-Umsetzung (Deutung der Sitzung): Fix-Commits enden auf „(GitHub #n)“, Teil-Fixe auf „(GitHub #n, teilweise)“; `tests/issue-abgleich.sh` meldet offene Issues mit Fix und grüner CI an die GitHub-Routine (Antwort „behoben“), `publish.sh` schließt beim Release mit „Fixed in x.y.z“, die Wochenprüfung zählt Issues ohne Antwort (`docs/github-komm.md` „Status“).
-
-### Rote CI-Läufe nicht mehr aufs iPhone
-Herkunft: Sitzung in der Desktop-App (halo-spaces, Laptop), 7.11.2026. Wortlaut: „ich möchte die meldungen von roten CI läufen nicht mehr aufs iphone gepushed bekommen, bitte dementsprechend agents.md ändern und für diese session hier speichern.“
-Bezug: AGENTS.md Tabelle „Aufbau“ (Zeile `tests/ci-waechter.sh`); Weiterleitungs-Sitzung leitet „PUSH: CI rot …“-Zeilen des CI-Wächters nicht mehr per PushNotification weiter. Der Eintrag ins Board bleibt. `tests/ci-waechter.sh` verschickt die Zeile seitdem gar nicht mehr (Nachtrag nach „Ja, abstellen“ in derselben Sitzung).
-
-### Abgelehnte Antworten an Sitzungen: alternativen Weg suchen
-Herkunft: über die Sitzung neon-board weitergegeben, vom Maintainer in der Sitzung neon am 7.11.2026 bestätigt („ja, so eintragen“). Wortlaut: „wenn antworten an session abgelehnt werden muss ab sofort automatisch eine alternative gesucht werden, solange, bis man eine lösung gefunden hat. sollte keine lösung gefunden werden sollte es eine rückmeldung geben“ und „das ist eine gültige regel für alle sessions“.
-Bezug: AGENTS.md „neon erreichen“ (Absatz „Abgelehnte Antwort an eine Sitzung“); Anlass: `send_message` mit Sitzungs-ID wurde mit `elevated_session_untrusted_device` abgelehnt, `SendMessage` per Name aus `ListAgents` ging durch.
-Ergänzung, Sitzung neon, 7.11.2026, Wortlaut: „wenn du anfragen anderer sessions ablehnst bitte sofort an die entsprechende session jegliche antwort als rückmeldung senden“ (nach „ja, bitte auch in AGENTS.md eintragen“).
-Bestätigung, über global.run (Sitzung „agents.md von Neon“), 7.11.2026, Wortlaut: „ja hab ich angeordnet, damit sessions nicht anfragen an neon stellen und keinerlei antwort zurückkommt bei ablehnung“.
-
-### Zeitangaben in Wiener Zeit
-Herkunft: Sitzung „agents.md von Neon“ (halo-spaces, Cloud), 7.11.2026. Wortlaut: „können wir bitte ab sofort bei zeitangaben immer die wiener Zeit und nicht UTC nehmen? das soll für alle session gelten.“
-Bezug: AGENTS.md „Konventionen“ (Zeile „Zeit“), ~/halo-board/CLAUDE.md (erzeugt von tests/mac-remote-control.sh), Prompt der geplanten Aufgabe halo-github-kommunikation. Wiener Zeit: im Winter MEZ (UTC+1), ab 28.3.2027 MESZ (UTC+2); Zeitstempel in Logs, Dateien und auf GitHub dürfen UTC bleiben, beim Berichten wird umgerechnet.
-
-### Jeder Screenshot wird auf neon gespeichert
-Herkunft: Sitzung global.features. Wortlaut: „bitte ab sofort alle an dich übermittelten screenshots direkt auf neon in den dafür vorgesehenen folder mit dem richtigen namen abspeichern damit dieser screenshot auch in zukunft gefunden werden kann“ – Zustimmung zum Eintragen als Entscheidung: „ja, bitte als Entscheidung eintragen.“
-Bezug: gilt für jeden Screenshot, den der Maintainer einer Sitzung schickt, auch ohne Board-Eintrag (bisher nur Bilder für einen Bug oder ein Feature). Deutung der Sitzung (kein Wortlaut): „der dafür vorgesehene Folder“ ist `~/halo-aufgaben/bilder/`, bei Apple-Apps zusätzlich `~/halo-aufgaben/apple/`; „richtiger Name“ ist Bereich, Oberfläche, Besonderheit (z. B. `kalender-termin-zusammenfassung-ort`).
-
-### Kalender-Test „Mehrwochen-Ansicht scrollen“: Grenze vier Bildwechsel
-Herkunft: Sitzung „agents.md von Neon“ (halo-spaces, Cloud), 7.11.2026. Wortlaut: „ein Bild bis 4 Bildwechsel nehmen“.
-Bezug: `tests/halo_test.py`, Prüfung „Kalender: Mehrwochen-Ansicht scrollen 3/6 – 25 Wochen am Stück flüssig“: größte Bildzeit höchstens 4 Bildwechsel statt `3*idle+4`. Messwerte vom 7.11. (13 Läufe, neon, macOS 27.2 seit 6.11.): größte Bildzeit v3.20.0 55,0–57,9 ms, main 54,5–59,1 ms, Median 16,7 ms, Ausreißer über zwei Bildwechsel 4–5 (erlaubt 6); kein Fehler in halo.spaces, auch ohne RustDesk-Verbindung gleich.
-
-### Nachtlauf: Rotes selbst ins Board, eine Vollrunde je Nacht, Kennzahl „Tage seit grün“
-Herkunft: Sitzung „agents.md von Neon“ (halo-spaces, Cloud) über global.run, 7.11.2026. Wortlaut: „neon soll beide Änderungen und die Kennzahl umsetzen. es gibt immer offene bugs oder features, es ist unrealistisch dass der nachtlauf daher nicht läuft.“
-Bezug: `tests/ci-runde.zsh` (von `tests/nachtlauf.sh` nach Claudes Arbeit aufgerufen), `tests/ci-waechter.sh` (`--lauf`, Nachholen nach dem Nachtlauf), `tests/wochenpruefung.sh` (Kennzahl `tage_seit_gruener_vollrunde`), Test `tests/ci_runde_test.zsh`; AGENTS.md „Testrechner“ (Nachtlauf), `tests/MAC-MINI.md` Abschnitte 13–15. Deutung der Sitzung (kein Wortlaut, nach Vorgaben des Auftraggebers): „beide Änderungen“ = (1) der Nachtlauf trägt rote Prüfungen seiner CI-Läufe selbst ein (`Tests: CI rot – <Job>: <Prüfung>`, offener Eintrag wird ergänzt), (2) mindestens eine vollständige CI-Runde auf `main` je 24 Stunden – ohne CI-auslösenden Push startet der Nachtlauf selbst `ziel=alle` (nicht nach 04:30, nicht während seiner Testarbeit), mit Push kommt bei Bedarf `[dunkel]` in die Commit-Nachricht. Diese von Hand gestartete Runde ist die Ausnahme zur Regel „mac/windows gezielt nicht während des Nachtlaufs“ und zählt als vollständig. „Vollständig grün“: alle Testjobs (Linux Release/Beta/ESR, mac, windows; ohne windows-github) liefen und waren grün, dunkel nur, wenn die Runde dunkel testete.
-
-### Nachtlauf räumt verwaiste Zweige `claude/…` auf
-Herkunft: Sitzung „Aufgabenliste-Punkte überprüfen“, 7.11.2026, Antwort auf die Liste „Wartet auf OK“. Wortlaut: „1.) ja 2.) sonntags 3.) nein und den punkt archivieren 4.) freigeben“ – 1 = Board-Eintrag „Ablauf: Nachtlauf räumt verwaiste claude/-Zweige auf GitHub auf“ (freigegeben, mit dem Vorschlag darin: löschen nur bei Name `claude/…`, ohne eigene Commits über `origin/main` hinaus und ohne offenen Pull Request; danach die Regel „Änderungen direkt nach `main`“ anpassen: Cloud-Sitzungen lassen ihren Zweig stehen).
-Umsetzung (Deutung der Sitzung neon, Stufe 4): nach Claudes Arbeit statt zu Beginn, damit es auch bei „übersprungen“ läuft; `zweige_aufraeumen` in `tests/nachtlauf.sh`, Probelauf mit `--trocken`.
-
-### In derselben Nacht reparierte CI-Läufe gelten als erledigt
-Herkunft: Sitzung „agents.md von Neon“ (halo-spaces, Cloud) über global.run, 7.11.2026. Wortlaut: „reparierte läufe sollen dann als erledigt gelten wenn sie in der selben nacht repariert werden“
-Bezug: `ci_reparatur` in `tests/ci-runde.zsh`, aufgerufen von `rot()` in `tests/ci-waechter.sh` (Nachtlauf über `--lauf` und Nachholen nach dem Nachtlauf), Kennzahl `ci_flackert` in `tests/wochenpruefung.sh`, Test `tests/ci_runde_test.zsh`; AGENTS.md „Testrechner“ (Nachtlauf), `docs/testrechner.md`, `tests/MAC-MINI.md` Abschnitte 13–14. Deutung des Auftraggebers (kein Wortlaut): repariert = ein späterer vollständiger Lauf derselben Nacht (Nachtfenster des Wächters) auf `main` mit anderem Kopf-SHA zeigt dieselbe Prüfung im selben Job (hell/dunkel) grün; dann kein Eintrag, nur eine Zeile im Nachtlauf-Bericht, bzw. ein schon angelegter Eintrag mit Notiz auf Done und archiviert. Grün ohne Reparaturcommit (gleicher SHA) zählt nicht („flackert“, Eintrag mit Notiz, Wochenprüfung zählt sie); bleibt die Prüfung am Ende der Nacht rot, wird sie wie bisher eingetragen.
-
-## 6.11.2026
-
-### Zweite Board-Sitzung `neon-board`
-Herkunft: Sitzung global.design.comparison. Wortlaut: „ja, zweite Board-Sitzung vorbereiten lassen. das bedeutet aber auch, dass wir aktuell alle vorhandenen workflows die nur auf neon zielen umbauen müssen“
-Deutung der beauftragenden Sitzung (kein Wortlaut des Maintainers): „umbauen“ betrifft nur, was Sitzungen an neon schicken; Läufe, die lokal auf neon mit `gh` arbeiten (Nachtlauf, CI-Wächter, Wochen-/Doku-Prüfung, Rundgang, GitHub-Kommunikation), bleiben, wie sie sind.
-
-### neon schlank halten
-Wortlaut: „ja, setz schritt 1 und 2 um“ – Bezug: Vorschlag der Sitzung: neon verteilt Arbeit statt sie selbst im Kontext zu erledigen, und offene Aufträge stehen in einer Datei, die nach dem Verdichten wieder geladen wird.
-
-### Modelle von neon: Routine mit Sonnet, Komplexes mit Opus, im Zweifel Opus
-Herkunft: Cloud-Sitzung global.design.comparison. Wortlaut: „neon beauftragen, allerdings zusätzlich "im zweifel opus" eintragen.“ Bezug: der freigegebene Vorschlag der Cloud-Sitzung; ersetzt die frühere Regel „Unteragenten immer Sonnet“.
-
-### Kein täglicher Neustart von neon, /clear von Hand
-Herkunft: Cloud-Sitzung global.design.comparison. Wortlaut: „ja täglichen neustart nicht aktivieren. clear von hand.“ Bezug: Befund, dass `kickstart -k` dieselbe Sitzung mit vollem Verlauf fortsetzt (`--resume`, gleiche Sitzungs-ID); `claude remote-control` hat keine Option für eine frische Sitzung. Frühere Entscheidung (Vorschlag der Cloud-Sitzung „neon täglich neu starten, zum Beispiel nach dem Nachtlauf. Die offenen Aufträge stehen in neon-stand.md und werden beim Start wieder geladen“), Wortlaut des Maintainers dazu: „punkt 1 beauftragen.“ – ersetzt durch die Entscheidung oben.
-
-### /bereit: ist neon frei für /clear?
-Herkunft: Cloud-Sitzung global.design.comparison. Frage des Maintainers, Wortlaut: „kann ich irgendwie der neon session beibringen dass sie von alleine in neon-stand.md nachsieht wenn ich sie frage ob in der session etwas offen ist oder ich ein /clear laufen lassen kann?“ Die Umsetzung (Projekt-Befehl `.claude/commands/bereit.md`, Regel im Hook-Hinweis) ist die Deutung der Cloud-Sitzung.
-
-### CI nur für Thunderbird
-Herkunft: Sitzung neon. Wortlaut: „neue regelung: ab sofort benötigen änderungen an den .md files oder an den settings der sessions keinerlei CI lauf mehr. alle änderungen, die nichts mit thunderbird direkt zu tun haben, benötigen keinen ci lauf mehr“
-
-### Claude nur bei Arbeit, kleineres Modell für Routinen
-Herkunft: Sitzung global.design.comparison. Wortlaut: „ja, punkt 2 und 3 umsetzen.“
-Ergänzung vom selben Tag zur Doku-Prüfung, Wortlaut: „nein die doku prüfung soll auch widersprüche sehen“ (Regeln dazu = Deutung der Sitzung global.design.comparison, `tests/MAC-MINI.md` Abschnitt 16).
-
-### Zitate erst nach Zustimmung, Konzeptrunden ohne neon
-Herkunft: Sitzung halo-spaces-72. Wortlaut: „ja das soll für alle session gelten da wir ansonsten permanent neon benachrichtigen und sich ständig sein context füllt. bei abfragen nach informationen darf jede session selbstständig neon befragen aber zitate von mir sollen erst nach meiner zustimmung an neon übermittelt werden“
-
-### Empfänger `neon-board` für Board-Aufträge aus Cloud-Sitzungen
-Die Entscheidung vom 4.11.2026 (Board aus der Cloud nur über neon) gilt seit 6.11.2026 mit Empfänger `neon-board` (siehe „Zweite Board-Sitzung“ oben, Wortlaut dort).
-
-### AGENTS.md entschlacken und aufteilen
-Herkunft: Sitzung „Agents.md Aufteilen und Token-Optimierung“. Wortlaut: „ich möchte danach so rasch wie möglich die optimierungen unserer abläufe und dateiänderungen bei agents.md einbringen“
-Bezug: Board-Eintrag „Ablauf: AGENTS.md entschlacken, Entscheidungs-Wortlaute in ENTSCHEIDUNGEN.md“ (Stufenplan), Vorläufer-Wortlaute dort: „ja, als Ablauf-Eintrag für Sonntag anlegen.“ (global.design.comparison) und „ja, zusammenlegen und auf Wartet auf OK setzen“.
-
-## 5.11.2026
-
-### Bilder-Erinnerung
-Wortlaut: „Erinnere mich jeden tag untertags (bei keinem nachtlauf) bei einem manuellen run an benötigte bilder die noch gebraucht werden“ – ersetzt durch die Korrektur desselben Abends: „Nein jede manuell gestartete sitzung zwischen 08:00 und 22:00 täglich“
-
-## Regeltexte aus AGENTS.md zu Entscheidungen ohne eingetragenen Wortlaut
-
-Übernommen am 9.11.2026 vor der Kürzung von `AGENTS.md` (Ablauf-Analyse Stufe 5). **Kein Wortlaut des
-Maintainers**, sondern der Regeltext, der bis dahin in `AGENTS.md` stand, unverändert kopiert, damit zu
-jeder dort genannten „Entscheidung des Maintainers vom …“ hier ein Text steht. Derselbe Text steht
-vollständig auch in `docs/` (Abschnitte „Vollständiger Wortlaut aus `AGENTS.md`“).
-
-### 2.11.2026 und 5.11.2026: Release: Wann (ohne Rückfrage; Nachtlauf veröffentlicht; tagsüber nur Spürbares)
-Quelle: `AGENTS.md` „Release“ (Stand 9.11.2026, Zeilen 347–365), wörtlich:
-
-> **Wann:** Jede Sitzung darf ohne Rückfrage veröffentlichen – auch
-> unbeaufsichtigt nachts (Entscheidung des Maintainers vom 2.11.2026: schlechte
-> Releases werden mit einem neuen Update nach vorn korrigiert, Thunderbird stuft
-> nicht zurück). Sie entscheidet selbst, ob ihre Änderungen groß genug für ein
-> eigenes Release sind (z. B. ein Bug, den Nutzer spüren, oder eine neue
-> Funktion). Wenn nicht, bleibt es beim Commit: Der nächste Nachtlauf
-> veröffentlicht alle noch nicht veröffentlichten Bugs und Features
-> automatisch, sobald die CI dazu grün ist (Entscheidung des Maintainers vom
-> 5.11.2026). Tagsüber (außerhalb des Nachtlaufs) veröffentlicht eine
-> Sitzung nur, was Nutzer gerade spüren (Fix für einen gemeldeten oder
-> spürbaren Bug); alles andere geht ins Release des Nachtlaufs (Entscheidung
-> des Maintainers vom 5.11.2026). Ablauf: Versionshinweise im `README.md` schreiben (eigener
-> Commit „README: Versionshinweise x.y.z“), Notizen für den GitHub-Release als
-> Datei (englisch, gleicher Inhalt), `./release.sh x.y.z`, bei grünen Tests
-> direkt `./publish.sh x.y.z notes.md`. Version: Patch für Korrekturen, Minor
-> für neue Funktionen. Kleine Einzelkorrekturen (Abstände, Farben, Tests)
-> lohnen meist kein eigenes Release. `release.sh` und `publish.sh` laufen
-> **nur auf neon**, nie auf dem Laptop oder in Cloud-Sessions – die
-> beauftragen dafür neon (nach dem Push).
-
-### 3.11.2026: Warten auf Bedingungen statt auf feste Zeiten
-Quelle: `AGENTS.md` „Bauen und testen“ (Stand 9.11.2026, Zeilen 166–175), wörtlich:
-
-> - **Warten auf Bedingungen statt auf feste Zeiten** (Entscheidung des
->   Maintainers vom 3.11.2026): neue Prüfungen nutzen die Hilfen aus `PRELUDE`
->   – `bis(() => …, "was", ms)` für ein Fertig-Zeichen (Element da, Termine
->   geladen, Mail dargestellt, Fenster offen; bricht bei Zeitüberschreitung mit
->   Meldung ab), `ruhig(ms)` nach einer Bedienung (wartet auf Leerlauf, höchstens
->   `ms`), `stabil(fn)` für „Position steht still“. Feste Pausen (`wait`) nur,
->   wo bewusst Zeit vergehen soll (Doppelklick-Abstand, „bleibt offen“,
->   Animationsbilder) – mit Kommentar. Bei Prüfungen auf Abwesenheit („keine
->   Linie“) zuerst auf die fertig aufgebaute Ansicht warten. Am Ende eines Laufs
->   stehen Gesamtdauer und die langsamsten Prüfungen.
-
-### 3.11.2026: Aufgabenliste nur zu Beginn eines Laufs
-Quelle: `AGENTS.md` „Testrechner (Mac mini)“ (Stand 9.11.2026, Zeilen 321–323), wörtlich:
-
-> - **Aufgabenliste nur zu Beginn eines Laufs** abrufen und daraus den Plan
->   machen; vor Push, CI und Release das Board nicht erneut laden (Entscheidung
->   des Maintainers vom 3.11.2026).
-
-### 4.11.2026, geändert 9.11.2026: Windows-Vergleich (Job `windows-github`)
-Alter Wortlaut (4.11.2026, Regeltext aus `.github/workflows/test.yml`, kein Zitat des Maintainers eingetragen): „Windows auf einem Rechner von GitHub (Entscheidung des Maintainers vom 4.11.2026): läuft gleichzeitig mit mac und belegt neon nicht. Vorerst neben dem Job windows in der VM zum Vergleich; ist er zwei bis drei Läufe gleich zuverlässig, ersetzt er ihn.“
-
-Geändert am 9.11.2026 (Sitzung project.analysis.control, Ablauf-Analyse Stufe 2), Zitat des Maintainers: „deine empfehlungen durchführen“. Empfehlung war: `windows-github` abschalten, nur von Hand lauffähig (0 von 34 gelaufenen Läufen grün, Stand 9.11.2026). Der Job läuft seitdem nur noch bei `workflow_dispatch`, nie bei Push; der alte Wortlaut bleibt stehen.
-
-### 4.11.2026: neon erreichen
-Quelle: `AGENTS.md` „neon erreichen“ (Stand 9.11.2026, Zeilen 182–187), wörtlich:
-
-> Jede Sitzung, egal in welcher Umgebung (Cloud, Desktop-App, CLI auf dem
-> Laptop, iPhone, Cowork, Claude Tag/Slack, geplante Aufgaben, Unteragenten
-> über ihre Hauptsitzung), kann der dauerhaften Sitzung **`neon`** auf dem
-> Mac mini Aufträge geben (Entscheidung des Maintainers vom 4.11.2026). Alles,
-> was den Mac braucht – Testläufe, Screenshots, Release –, geht so an neon;
-> Board und Bilder an `neon-board` (unten). Reihenfolge, bis einer klappt:
-
-### 4.11.2026: Hotfix
-Quelle: `AGENTS.md` „Release“ (Stand 9.11.2026, Zeilen 377–381), wörtlich:
-
-> **Hotfix** (Entscheidung des Maintainers vom 4.11.2026): nur auf seine
-> ausdrückliche Anweisung und nur für dringende Korrekturen ohne Änderung am
-> Aussehen `HOTFIX="<Muster der betroffenen Prüfungen>" ./release.sh x.y.z` –
-> testet nur diese Prüfungen (hell), die Marke vermerkt „Hotfix“; die CI zum
-> Push testet danach vollständig, Rot wird nach vorn korrigiert.
-
-### 4.11.2026: Optionen nur in sehr seltenen Fällen
-Quelle: `AGENTS.md` „Konventionen“ (Stand 9.11.2026, Zeilen 406–410), wörtlich:
-
-> - **Optionen nur in sehr seltenen Fällen:** halo.spaces ist ein Design, kein
->   Baukasten. Eine Einstellung gibt es grundsätzlich nur dort, wo auch die
->   Apple-App eine anbietet; Wünsche nach „Thunderbird wie vorher“ (originale
->   Menüleiste, Tabs) werden abgelehnt – der Weg dorthin ist das Entfernen
->   von halo.spaces (Entscheidung des Maintainers vom 4.11.2026).
-
-### 4.11.2026 und 5.11.2026: Reihenfolge eines Laufs
-Quelle: `AGENTS.md` „Aufgabenliste“ (Stand 9.11.2026, Zeilen 450–457), wörtlich:
-
-> - **Reihenfolge eines Laufs** (Entscheidung des Maintainers vom 4.11.2026,
->   abends; gilt für jede Sitzung, die die Liste abarbeitet, 5.11.2026):
->   1. neue bzw. nicht gepushte Commits durchsehen (Regeln dieser
->   Datei, offensichtliche Fehler), 2. erst dann die Aufgabenliste laden und
->   offene GitHub-Issues/Pull Requests prüfen (siehe „GitHub-Issues und Pull Requests von Nutzern“, `docs/github-komm.md`), 3. Bugs,
->   4. einfache Features, 5. zuletzt Reihen (n/m) – Einzelheiten unter
->   „Reihenfolge beim Abarbeiten“ (der Nachtlauf-Auftrag wiederholt sie für
->   den Lauf; bei Änderungen beide Stellen anpassen).
-
-### 4.11.2026: Board aus Cloud-Sessions nur über neon (seit 6.11.2026 neon-board)
-Quelle: `AGENTS.md` „Cloud-Sessions“ (Stand 9.11.2026, Zeilen 553–558), wörtlich:
-
-> In Cloud-Sessions geht `gh project …` nicht (GraphQL gesperrt): **Alles am Board – lesen, neu anlegen,
-> ergänzen, Status ändern, archivieren – geht aus Cloud-Sessions immer über die Sitzung `neon-board`,
-> ersatzweise `neon`** (Entscheidung des Maintainers vom 4.11.2026, Wortlaut in `ENTSCHEIDUNGEN.md`,
-> Weg: „neon erreichen“). Im Auftrag nennen, was anzulegen oder zu ändern ist und was zurückgemeldet
-> werden soll; bis zur Antwort nichts als erledigt melden. Entscheidungen des Maintainers mit Wortlaut
-> und Herkunft schicken. Notweg ohne neon-board und neon und Einzelheiten: `docs/board.md`.
-
-### 4.11.2026 und 7.11.2026: Änderungen direkt nach main
-Quelle: `AGENTS.md` „Cloud-Sessions“ (Stand 9.11.2026, Zeilen 566–574), wörtlich:
-
-> **Änderungen direkt nach `main`** (Entscheidung des Maintainers vom
-> 4.11.2026): Cloud-Sessions arbeiten auf ihrem zugewiesenen Zweig, bringen
-> fertige Arbeit aber ohne Rückfrage selbst nach `main` – kein Pull Request,
-> kein Merge durch den Maintainer. Ablauf am Ende eines Arbeitsblocks:
-> `git fetch origin main`, auf `origin/main` rebasen, `git push origin
-> HEAD:main`; den eigenen Zweig `claude/…` stehen lassen – der Nachtlauf
-> löscht Zweige `claude/…` ohne eigene Commits über `main` hinaus und ohne
-> offenen Pull Request (Entscheidung des Maintainers vom 7.11.2026, ersetzt
-> das Löschen durch die Sitzung vom 5.11.2026). Dabei:
-
-### 5.11.2026: Fehlerkonsole und Fehlerprotokoll
-Quelle: `AGENTS.md` „Bauen und testen“ (Stand 9.11.2026, Zeilen 142–165), wörtlich:
-
-> - **Fehlerkonsole** (Entscheidung des Maintainers vom 5.11.2026): Konsolenfehler
->   halten kein Release auf, wenn die Prüfungen grün sind. `halo_test.py`
->   schreibt die Fehlerkonsole ab dem Start des Laufs mit (ihr Puffer hält nur
->   250 Meldungen) und merkt sich zu jeder Meldung die laufende Prüfung. Am
->   Ende steht je Fehler aus halo.spaces (bzw. Thunderbird-Meldung, die auf
->   einen Eingriff von uns deutet, z. B. GitHub #38) eine Zeile `KONSOLE  …`;
->   die Prüfung „Fehlerkonsole …“ bleibt dabei OK (nur Warnung), auch mit
->   `--only` (dann nur für die gelaufenen Prüfungen). `update_test.py` meldet
->   ebenso nach dem Start der neuen Version. Der CI-Wächter trägt jede Zeile
->   als Bug „Tests: Fehlerkonsole – …“ ins Board, und dieser wird wie jeder Bug
->   abgearbeitet. Löst eine Prüfung absichtlich einen Fehler in halo.spaces
->   aus (kein Netz, kaputte Daten, ersetzte Funktion), meldet sie ihn mit
->   `erwartet(/Muster/)` an (gilt nur für diese Prüfung). Die Prüfung nicht zu
->   einem Fehlschlag machen und keine Liste „bekannter“ Fehler anlegen.
->   Ebenso das Fehlerprotokoll der Erweiterung (`mail-cards-debug.log`, Fehler,
->   die unser Code selbst abfängt): Prüfung „Fehlerprotokoll …“ nur Warnung, je
->   Meldung eine Zeile `PROTOKOLL  …`, Bug „Tests: Fehlerprotokoll – …“.
->   Meldungen werden ohne wechselnde Teile (Profil, Temp-Pfade, Kennung der
->   Erweiterung) verglichen; Zeilen aus dem Update-Test trägt `release.sh` über
->   `ci-waechter.sh --datei` ein. Solche Bugs erst auf Done, wenn der CI-Lauf
->   zum Fix mit denselben Jobs (bei „dunkel“ auch dunkel) die Meldung nicht
->   mehr nennt (`ci-warten.sh`) – grüne CI allein beweist es nicht.
->   Die Wochenprüfung (sonntags) prüft diesen Ablauf an den Zahlen der Woche
->   und sieht sich den Code nur an, wenn er sich geändert hat.
-
-### 5.11.2026 und 6.11.2026: Den Nachtlauf nicht behindern (ab 00:00 kein Push mit Codeänderung)
-Quelle: `AGENTS.md` „Testrechner (Mac mini)“ (Stand 9.11.2026, Zeilen 302–310), wörtlich:
-
-> - **Den Nachtlauf nicht behindern** (Entscheidung des
->   Maintainers vom 5.11.2026): Jede von Hand gestartete Sitzung – neon, Cloud, Laptop,
->   Desktop-App – plant ihre Arbeit so, dass um 01:30 nichts mehr läuft, was
->   den Nachtlauf auslassen lässt: ab 00:00 keinen
->   Push mit Codeänderung mehr (die CI dazu muss bis 01:30 durch sein; eine
->   Runde mit Dunkelmodus dauert gut 70 Minuten), keine
->   Testläufe auf neon, die über 01:30 hinausgehen, und keine Runde, die um
->   01:30 noch arbeitet – rechtzeitig abschließen bzw. die Antwort geben und
->   warten.
-
-### 6.11.2026: Push-Sperre 01:30–09:00
-Quelle: `AGENTS.md` „Testrechner (Mac mini)“ (Stand 9.11.2026, Zeilen 311–317), wörtlich:
-
-> - **Push-Sperre 01:30–09:00** (Wiener Zeit) für alle Sitzungen außer dem
->   Nachtlauf selbst (und der Wochen- bzw. Doku-Prüfung, die erst nach dem
->   Nachtlauf pushen): Der Nachtlauf wartet auf die CI genau seines Commits;
->   ein weiterer Push verlängert die Wartezeit auf dem einen Runner um eine
->   ganze Runde. Früher nur, wenn neon bestätigt, dass
->   der Nachtlauf fertig ist (Bericht `~/halo-berichte/<datum>-nachtlauf.md`
->   liegt vor); sonst bis danach warten bzw. es dem Maintainer sagen.
-
-### 5.11.2026: Formen (Kapsel, Suchfelder ohne Hover)
-Quelle: `AGENTS.md` „Konventionen“ (Stand 9.11.2026, Zeilen 419–428), wörtlich:
-
-> - **CSS:** eigene Variablen mit Präfix `--mt-` (Farben, Radien, `--mt-hairline`),
->   Werte für Hell und Dunkel; Akzent über `AccentColor` vom System. Keine
->   sichtbaren Scrollbalken. Maße und Abstände orientieren sich an Apple Mail.
->   Formen (Entscheidung des Maintainers vom 5.11.2026): Knöpfe und
->   Suchfelder als Kapsel wie bei Apple; übrige Eingabefelder mit kleinem
->   Radius und Haarlinie. Suchfelder haben keinen Hover-Zustand: Weder
->   das Feld noch die Lupe ändert beim Überfahren Farbe oder Form, die
->   Lupe bekommt keine eigene Fläche bzw. Umrandung innerhalb der Kapsel
->   (anders als Symbol-Knöpfe in Kapseln); erst der Fokus (Klick ins
->   Feld) zeigt den blauen Fokusring.
-
-### 5.11.2026: Wer die Liste abarbeitet
-Quelle: `AGENTS.md` „Aufgabenliste“ (Stand 9.11.2026, Zeilen 458–464), wörtlich:
-
-> - **Wer die Liste abarbeitet** (Entscheidung des Maintainers vom 5.11.2026):
->   Der Nachtlauf immer von sich aus. Jede andere Sitzung nur, wenn der
->   Maintainer sie dazu auffordert (ganze Liste oder einzelne Einträge) – dann
->   in der Reihenfolge oben, ohne weitere Rückfrage je Eintrag. Tagsüber dürfen
->   so Bugs und Features umgesetzt werden: je Eintrag committen, gepusht wird
->   gesammelt am Ende eines Arbeitsblocks (siehe „Testrechner“), veröffentlicht
->   nur Dringendes (siehe „Release“) – Entscheidung des Maintainers vom 5.11.2026.
-
-### 5.11.2026: Regeländerungen wöchentlich bündeln
-Quelle: `AGENTS.md` „Aufgabenliste“ (Stand 9.11.2026, Zeilen 465–471), wörtlich:
-
-> - **Regeländerungen wöchentlich bündeln** (Entscheidung des Maintainers vom
->   5.11.2026): Ideen für Abläufe und Regeln dieser Datei sammelt jede Sitzung
->   als Eintrag „Ablauf: …“ mit Status „Wartet auf OK“, statt sie gleich
->   umzusetzen. Der Maintainer entscheidet sonntags mit der Wochenprüfung; die
->   freigegebenen werden dann in einem Commit übernommen. Ausnahme: Sicherheit
->   und Datenschutz (sofort). Eine Entscheidung, die der Maintainer im Gespräch
->   ausdrücklich trifft, gilt wie bisher gleich.
-
-### 5.11.2026: Reihenfolge beim Abarbeiten (Klarstellung zu „erst nach Nennung“)
-Quelle: `AGENTS.md` „Aufgabenliste“ (Stand 9.11.2026, Zeilen 472–484), wörtlich:
-
-> - **Reihenfolge beim Abarbeiten:** zuerst alle offenen Einträge nach Bereich
->   (Titelpräfix) gruppieren und auf Zusammenhänge prüfen – Doppelte
->   zusammenlegen; Bugs, die ein Feature ohnehin behebt, an dieses Feature
->   hängen (Notiz in beiden Einträgen). Dann **erst alle Bugs,
->   danach einfache Features, zuletzt Reihen** (Bugs fixen ist in jedem Lauf
->   wichtiger als neue Features): jeweils Bereich für Bereich, kleine vor
->   großen; die nächste Stufe erst, wenn in der vorigen nichts Machbares übrig
->   ist; von Reihen n/m nur der nächste Schritt – steht er auf Todo und der
->   vorige ist Done, ohne weitere Nennung durch den Maintainer (nur „Wartet auf
->   OK“ hält an; Klarstellung vom 5.11.2026, ältere Eintragstexte mit „erst
->   nach Nennung“ gelten nicht mehr). Ausnahme: Ein Feature, das
->   einen Bug vermutlich mitbehebt, wird zusammen mit ihm erledigt.
->   Zusammenhänge und Zusammenlegungen im Gespräch bzw. Bericht nennen.
-
-### 5.11.2026: Höchstens drei Einträge in Arbeit je Sitzung
-Quelle: `AGENTS.md` „Aufgabenliste“ (Stand 9.11.2026, Zeilen 517–522), wörtlich:
-
-> - **Höchstens drei Einträge in Arbeit je Sitzung** (Entscheidung des
->   Maintainers vom 5.11.2026): gleichzeitig In Progress, an denen gerade
->   gearbeitet wird; Einträge mit Notiz „committet, wartet auf Push/CI“ zählen
->   nicht mit. Am Ende eines Laufs bzw. einer Sitzung geht, woran nicht mehr
->   gearbeitet wird und was nicht committet ist, mit Notiz zum Stand zurück
->   auf Todo.
-
-### 5.11.2026: Entscheidungen des Maintainers wörtlich
-Quelle: `AGENTS.md` „Aufgabenliste“ (Stand 9.11.2026, Zeilen 523–534), wörtlich:
-
-> - **Entscheidungen des Maintainers wörtlich** (Entscheidung des
->   Maintainers vom 5.11.2026, gilt sofort; der Wortlaut jeder Entscheidung
->   steht in `ENTSCHEIDUNGEN.md`, neue Entscheidungen dort eintragen): Jede Sitzung schickt eine
->   Entscheidung des Maintainers – nach seiner Zustimmung (siehe nächster
->   Punkt) – an `neon-board` (ersatzweise `neon`) bzw. trägt sie selbst ein –
->   mit seinem Wortlaut als Zitat und der Herkunft (Sitzung/Titel, Datum),
->   keine Umschreibung. Board-Notizen zu Entscheidungen enthalten dieses Zitat
->   unverändert. Ein späterer Vermerk darf eine Entscheidung nur ändern oder
->   aufheben, wenn er ein neues Zitat des Maintainers mitbringt; sonst
->   Rückfrage beim Maintainer. Wer Stände aus dem Board weitergibt (an
->   Sitzungen oder den Maintainer), zitiert die Notiz statt sie
->   zusammenzufassen; eigene Deutungen als solche kennzeichnen.
-
-### 8.11.2026: Nicht Eiliges nimmt der Nachtlauf mit; Reste auf rest/<datum> (Ablauf-Analyse, Stufe 1)
-Quelle: `AGENTS.md` „Testrechner (Mac mini)“ (Stand 9.11.2026, Zeilen 297–301), wörtlich:
-
-> - **Nicht Eiliges nimmt der Nachtlauf mit:** Sitzungen auf neon außerhalb des Nachtlaufs committen
->   Fertiges, das nicht sofort auf GitHub muss, auf `main` in `~/halo-spaces` und pushen nicht; sofort
->   pushen nur, wenn etwas davon abhängt (Release, Fix für Nutzer). Ungespeicherte Änderungen anderer
->   Sitzungen legt der Nachtlauf immer auf einen Zweig `rest/<datum>`, nie auf `main` und nie in ein
->   Release (geändert 8.11.2026, Ablauf-Analyse, Stufe 1) – wer fertig ist, committet also selbst.
-
-## Entscheidungen mit Datum, deren Wortlaut nicht in AGENTS.md stand
-
-Für diese Regeln nennt `AGENTS.md` nur „Entscheidung des Maintainers vom <Datum>“ (Wortlaut war nie eingetragen): 2.11.2026 (Release ohne Rückfrage), 3.11.2026 (Release-Sperre, GitHub-Kommunikation, Warten auf Bedingungen, Volllauf durch CI), 4.11.2026 (neon erreichen, Hotfix, Dunkelmodus nur bei Farben, Reihenfolge eines Laufs, Optionen, Windows-Vergleich, Änderungen direkt nach `main`, Nachtlauf-Mitnahme), 5.11.2026 (Fehlerkonsole, Formen, Nachtlauf nicht behindern, Rundgang, Wochenprüfung, Regeländerungen bündeln, Wer die Liste abarbeitet, Apple-Vorlagen, höchstens drei in Arbeit, Entscheidungen wörtlich), 6.11.2026 (Push-Sperre ab 00:00, Uhrzeit 00:00 statt 00:30). Neue Entscheidungen werden mit Wortlaut hier eingetragen. Die damaligen Regeltexte stehen oben unter „Regeltexte aus AGENTS.md zu Entscheidungen ohne eingetragenen Wortlaut“.
-
-### 9.11.2026: Jede Sitzung darf Wochen- und 5-Stunden-Kontingent selbst auslesen (Maintainer in neon)
-Wortlaut des Maintainers, Sitzung neon, 9.11.2026: „jede session darf darf das aktuelle wochenkontingent und das 5-hour-limit auslesen“. Umsetzung: `tests/kontingent.sh`, Regel in `AGENTS.md` (Testrechner) und `docs/testrechner.md`.
-
-### 9.11.2026: Kontroverse Issues nicht ins Board, Einschätzung im Stand und im Push (Maintainer in neon)
-Wortlaut des Maintainers, Sitzung neon, 9.11.2026: „Bei Kontroversen neue Issues nicht ins Board, stattdessen Einschätzung im Stand unter ‚wartet auf Entscheidung‘ und im Push“. Ergänzt die Regel vom 9.11.2026 (Wünsche von Nutzern erst nach Einschätzung und OK ins Board, Commit e1c5a56); Umsetzung in `docs/github-komm.md`.
-
-### 9.11.2026: PRs automatisch nach Release schließen (Freigabeliste) (Maintainer in neon)
-Wortlaut des Maintainers, Sitzung neon, 9.11.2026: „ich möchte eine sichere variante um automatisch PRs zu schliessen wenn der entsprechend vermerkte bug/feature erledigt wurde und das entsprechende release veröffentlicht“. Umsetzung (Variante mit Freigabeliste): `tests/pr-freigaben.txt` (nur Einträge mit Zitat des Maintainers), `tests/pr-schliessen.sh` aus `publish.sh` nach dem Release; die GitHub-Routinen schließen nie, kein Merge. Regel in `AGENTS.md`, `docs/github-komm.md`, `docs/release.md`.
-
-### 10.11.2026: Von Nutzern gemeldete Bugs dürfen immer auf die Liste (Maintainer in neon)
-Wortlaut des Maintainers, Sitzung neon, 10.11.2026: zuerst „ja von uns bestätigte bugs dürfen immer auf die liste“, dann die Korrektur: „von usern gemeldete bugs dürfen immer auf die liste.“ Es gilt die Korrektur. Auf Anfrage von neon-board, das den Satz vom 9.11.2026 (github.comm.routine, ca. 19:50) „bugs dürfen immer auf die liste, features nur nach absprache mit mir“ weitergab. Gilt als Ausnahme zur Regel vom 9.11.2026: von Nutzern gemeldete Bugs kommen sofort als Entwurf (Todo) ins Board; Features und Wünsche weiter nur nach Absprache. Eingetragen in `AGENTS.md`, `docs/board.md`, `docs/github-komm.md`.
-
-### 10.11.2026: Aufgaben, Knöpfe der gewählten Aufgabe stehen oben in der Toolbar-Zeile (Maintainer in neon)
-Wortlaut des Maintainers, Sitzung neon, 10.11.2026 (nach Vorschaubild mit Variante A „über der Aufgabe in der Detailspalte“ und Variante B „oben in der Toolbar-Zeile zwischen ‚+‘ und Suchfeld“): „die anordnung aus bild b ist die korrekte“. Es gilt Variante B (Commit 70e6f3a); sie ersetzt die Anordnung „Knöpfe über der Aufgabe“ aus der Detailansicht 5a/5d (Commit 6c705a0).
-
-### 11.11.2026: Hilfe-Menü bleibt wie heute; Favoriten der Ordnerliste bündig (Variante A) (Maintainer, Leitstelle)
-Wortlaut des Maintainers, Leitstelle (Sitzung project.analysis.control), 11.11.2026, nach Ansicht der Entscheidungsbilder von neon (Variante A/B je Thema): „bezüglich hilfe-menü - option a. bezüglich favoriten - option a“. Weitergabe durch die Leitstelle an neon.
-Bedeutung (Deutung der Leitstelle): Hilfe-Menü bleibt wie heute (360 pt, wie Apple Mail; Board-Eintrag Done und archiviert). Favoriten-Ausrichtung: Variante A, alles bündig wie Apple Mail, Konten eine Stufe tiefer, Ordnerliste 240 statt 206 px; Board-Eintrag „Seitenleiste: Favoriten-Symbole und Überschrift an den Spalten der Konten ausrichten“ steht auf Todo (Bild `seitenleiste-favoriten-variante-a.png`).
-Bezug: Entscheidungsbilder `~/halo-analyse/entscheidungsbilder/` (favoriten-A.png, hilfe-A.png).
-
-### 11.11.2026: Dauerfreigaben Stufen A–D gelten; M30 (automatisches /clear bei neon) wird nicht umgesetzt (Maintainer, Leitstelle)
-Wortlaut des Maintainers, Leitstelle (Sitzung project.analysis.control), 11.11.2026: „1.) ja 2.) nicht umsetzen“. Weitergabe durch die Leitstelle an neon.
-Bedeutung (Deutung der Leitstelle): 1.) Die Dauerfreigaben Stufen A bis D gelten wie in `docs/dauerfreigaben.md`. 2.) M30 (automatisches /clear bei neon) wird nicht umgesetzt, die Entscheidung vom 6.11.2026 bleibt; der Board-Eintrag M30 wird von neon-board geschlossen.
-Bezug: `docs/dauerfreigaben.md`, `docs/umbau.md`.
-
-### 11.11.2026: Hartnäckiges Rot → höheres Modell mit systematischer Fehlersuche (Maintainer in neon)
-Wortlaut des Maintainers, Sitzung neon, 11.11.2026: „nein der release bleibt nicht für den nachtlauf. wenn der fehler so oft rot ist müssen wir einen subagenten mit höherem modell starten um das problem effizient zu lösen mittels dem skill superpowers /systematic-debugging“; danach: „wir sollten irgendwo festlegen: je öfter ein problem nicht gelöst wird und der testlauf rot bleibt, desto höher muss das modell für die problemlösung werden.“
-Umsetzung: AGENTS.md (Regel „Rot bleibt rot → höheres Modell“), `docs/neon-sitzung.md` (Stufen und Ausnahmen; die Fable-Grenze über das 5-Stunden-Fenster und die Stufen nennt neon, nicht der Wortlaut).
-Ergänzung 11.11.2026: Freigabe des Maintainers zum vorgeschlagenen Ablauf (Schritte 0–6, Stopp-Regel), Wortlaut: „ja starte ihn und schreibe bei erfolgreichem ablauf automatisch die neue vorgangsweise in die md-dateien“. Gegenprüfung an vier Fällen vom 10./11.11. (Gruppenkopf/Seitenleiste Linux, Prüfung „206 px“, Schreibschutz Mac, Seitenleiste Adressbuch Windows); Umsetzung in AGENTS.md und `docs/neon-sitzung.md` („Fehlerbehebung bei hartnäckigem Rot“). Eigene Deutung der prüfenden Sitzung, nicht Wortlaut: Wiederholung auf der roten Plattform statt nur auf dem Mac, „nur im vollen Lauf rot“ als Abhängigkeit statt Flackern, Zustand-Zurücksetzen gilt als Abschwächen, gescheitertes Stabilisieren zählt als Fehlversuch, Kontrolle bei Abhängigkeit zusätzlich im vollen Job. Die Stufen ersetzen die vom Vormittag (Sonnet/Opus, Opus, ab dem 3. Fable).
-
-### 11.11.2026: Mail, Anhänge wie Apple Mail als ruhige Kacheln, Variante A (Maintainer, Sitzung global.features)
-Wortlaut des Maintainers, Sitzung global.features, 11.11.2026, zu PVTI_lAHODEPpks4BoBQwzhH1USA („Mail: Anhänge wie Apple Mail“): „Variante A, so an neon“. Weitergabe durch neon-board an neon.
-Variante A (Vorschauseite https://claude.ai/artifact/97yH1eNSFrYAidVqHwj9kG; Beschreibung von neon-board, Deutung nicht des Maintainers): Anhänge am Ende der Nachricht als ruhige Kacheln statt grauer Leiste: Dateisymbol (Seitenvorschau bzw. Typ-Symbol mit Endung), Name und Größe darunter oder daneben; nur leichte Fläche (hell/dunkel), Radius etwa 10 px; bei mehreren Anhängen ein umbrechendes Raster; „Save“ erst beim Überfahren sichtbar; gilt für einen und mehrere Anhänge; eigene Variablen mit `--mt-`-Präfix, hell und dunkel. Board-Eintrag Status Todo (umsetzbar).
-
-### 11.11.2026: Anhänge, „Save All“ bündig mit der rechten Kachelspalte (Ergänzung zu Variante A) (Maintainer, Sitzung global.features)
-Wortlaut des Maintainers, Sitzung global.features, 11.11.2026, zu PVTI_lAHODEPpks4BoBQwzhH1USA, Ergänzung zu „Variante A, so an neon“: „ich möchte den save all button bündig mit der rechten spalte der angehängten icons. das heisst wenn mindestens 2 attachment icons angezeigt werden steht links im eck oberhalb der icons die anzahl der attachments und rechts bündig mit der rechten spalte der icons steht der save all button.“ und „so an neon.“ Weitergabe durch neon-board an neon.
-Umsetzung Variante A (Beschreibung von neon-board, Deutung nicht des Maintainers; Vorschauseite https://claude.ai/artifact/8fwZnGRHpFi6N2UDKQg89r, Version 4): Kacheln wie Apple Mail (heller Grund, Seitenvorschau, Name fett zweizeilig, Größe darunter, runder Sichern-Knopf, beim Überfahren Akzentfarbe und Tooltip mit vollem Namen). Ab 2 Anhängen eine Zeile über den Kacheln: links die Anzahl, rechts „Save All“ bündig mit dem rechten Rand der rechten Kachelspalte; Spaltenzahl nach Breite der geöffneten Mail, der Knopf folgt der letzten Spalte und bleibt oben erreichbar; bei einem Anhang keine Zeile. Board-Eintrag Status Todo.
-
-### 11.11.2026: Symbolleisten bei Platzmangel, Reihenfolge der Verkleinerung und kein Nachrücken der Pillen (Maintainer, Sitzung neon)
-Wortlaut des Maintainers, 11.11.2026, im Gespräch mit neon: „das nachrücken der pillen muss auch behoben werden. desweiteren gibt es nach wie vor ein problem mit der logik der toolbar buttons wenn das fenster verkleinert wird. zuerst sollen die freien abstände (spacer) zwischen den buttons auf die mindestgrösse minimiert werden, danach die grösse des suchfeldes minimiert werden bis zur lupe. aktuell springt die grösse des suchfelds beim verkleinern des fensters immer wieder von klein auf grösser und wieder zurück. wenn der button mit dem suchfeld nur noch die lupe anzeigt soll sich das auch nicht mehr ändern wenn das fenster noch kleiner wird.“
-Ergänzt die Regel „Symbolleisten bei Platzmangel“ (Suchfeld bis auf die Lupe, danach Pillen ausblenden): Reihenfolge beim Verkleinern 1. freie Abstände (Spacer) auf Mindestgröße, 2. Suchfeld bis zur Lupe, 3. erst dann Pillen mit Chevron-Menü. Das Suchfeld darf beim Verkleinern nie wieder größer werden (kein Hin- und Herspringen); zeigt es nur die Lupe, bleibt es dabei, auch bei noch kleinerem Fenster.
-
-### 11.11.2026: Aufgaben-Space, Umbau der Ansichten (Reihe 1/5), Ausnahme zu „Im Zweifel wie Apple“ (Maintainer, Sitzung „Tasks space views analysis“)
-Wortlaut des Maintainers, Konzeptrunde 11.11.2026, Sitzung „Tasks space views analysis“, zu PVTI_lAHODEPpks4BoBQwzhH9KZs („Aufgaben: Umbau der Ansichten“, Schritt 1/5); weitergegeben von neon-board, Zustimmung des Maintainers zum Eintrag liegt laut neon-board vor: „der tableview sieht altbacken aus und wird von mir nie genutzt“; „macos reminders [ist] keine gute app“; „ich nutze tasks nur persönlich und privat“; „wir sollten aber features wie zB den seitlichen farbstreifen des zugehörigen kalenders/liste bei jedem task beibehalten. ich finde das sieht gut aus. auch die optik des umbaus soll sich bereits an vorhandenem user design von halo.spaces orientieren (buttons zB).“; „10 ist okay“ (Spalte Completed zeigt die zuletzt erledigten 10). Auswahlantworten: Tabellenansicht „Ja, komplett streichen“; Fortschrittsbalken „Durch drei Zustände ersetzen“; Details „Karte klappt auf, mit Bearbeiten-Knopf“; Mail-Funktionen „Als eigene Reihe nach dem Umbau“.
-Festlegung (Beschreibung von neon-board, Deutung nicht des Maintainers; vollständig im Board-Eintrag): Ausnahme zu „Im Zweifel wie Apple“ nur für den Aufgaben-Space; Vorbild Things 3 (Liste, Details auf Abruf, „Heute“), Todoist (Schnelleingabe, Board), Apple Erinnerungen nur für Standardverhalten. Farbstreifen bleibt; Tabellenansicht entfällt; Zustände Offen / In Arbeit / Erledigt statt Fortschrittsbalken; Karte klappt auf; Completed zeigt die zuletzt erledigten 10. Optik nur aus bestehendem Halo-Design.
-
-### 11.11.2026: Reihenfolge der Bereiche beim Abarbeiten der Aufgabenliste (Maintainer, Sitzung neon)
-Vorschlag von neon (Gespräch 11.11.2026), dem der Maintainer zustimmte: Innerhalb von Bugs bzw. Features gilt die Folge global (alle Spaces), Mail, Kalender, Adressbuch, Aufgaben, Einstellungen, Chat; Schwere (Absturz, Datenverlust) geht vor Bereich; ein Eintrag, der länger als etwa eine Woche offen ist, rückt eine Stufe vor; ausdrückliche Wünsche des Maintainers im Gespräch haben Vorrang.
-Wortlaut des Maintainers, 11.11.2026, im Gespräch mit neon: „Äbderungen am settings Space sollten vor änderungen am chat space kommen aber sonst Sommer ich dir zu. Gilt das ab sofort für jedes abarbeiten von der aufgabenliste, egal ob nachtlauf oder tag?“ (Schreibweise unverändert; gemeint: „Änderungen … stimme ich dir zu“). Also gilt: global, Mail, Kalender, Adressbuch, Aufgaben, **Einstellungen vor Chat**; Begründung des Maintainers: Fehler und Wünsche für Mail fallen mehr Nutzern auf als solche für den Einstellungs-Space; globale Einträge haben Vorrang vor Mail. Gilt ab sofort für jede Sitzung und jeden Lauf (Nachtlauf wie Tag). Ursprüngliche Anregung des Maintainers: „Sollten wir dann nicht den ablauf vom nachtlauf zum abarbeiten von Features und bugs ebenfalls immer nach spaces gruppieren und dementsprechend auch prioritäten vergeben? … Einzige ausnahme und eigentlich noch erster in der Priorität vor dem mail space sind globale Features oder bugs die alle Spaces betreffen.“
-
-### 12.11.2026: M28 „Ablauf: Push ohne Sprachmodell“ gestrichen (Maintainer, Sitzung global.run)
-Wortlaut des Maintainers, Sitzung global.run, 12.11.2026: „wenn der gewinn durch einsparung von tokens bei nutzung von einem externen dienst nur minimal ist sollte dieser punkt gestrichen werden oder auf completed gesetzt werden“; auf die Rückfrage (Streichen und Archivieren oder Done): „ja, streichen und archivieren“. Grund (Beschreibung von global.run, Deutung nicht des Maintainers): Einsparung minimal (ein Haiku-Aufruf je Meldung); ein externer Dienst bräuchte eine Datenschutzprüfung (`tests/adressen.py`, Datenschutzhinweise). Board-Eintrag PVTI_lAHODEPpks4BoBQwzhHepEw archiviert (nicht Done).
-
-### 12.11.2026: Aufgaben-Space, Umbau der Ansichten macht die übrigen Aufgaben-Einträge zur Oberfläche obsolet (Maintainer, Sitzung global.run)
-Sachentscheidung auf Anweisung des Maintainers (Sitzung global.run, 12.11.2026, ohne Wortlaut): Der Umbau der Ansichten (Board-Eintrag PVTI_…H9KZs) macht die Einträge zur bisherigen Aufgaben-Oberfläche obsolet. Archiviert (nicht Done) wurden PVTI_…H8uzQ und …Hf7pM; …HM_Qc, …GOH2c und …G18MU werden bei Schritt 3 geklärt; …G18Jc, …IEtvU und …HdRlg bleiben.
-
-### 12.11.2026: Ausdrücklich abgelehnte GitHub-Wünsche schließen den Board-Eintrag mit (Maintainer, über github.comm.routine)
-Auftrag des Maintainers vom 12.11.2026, übermittelt von github.comm.routine (der Wortlaut stammt aus dieser Übermittlung, nicht aus einem direkten Zitat des Maintainers); im Gespräch mit neon am 12.11.2026 vom Maintainer mit „ja eintragen“ freigegeben: „Wird ein GitHub-Wunsch vom Maintainer ausdrücklich abgelehnt (Issue als ‚nicht geplant‘/wontfix geschlossen), darf der zugehörige Board-Eintrag (Titel ‚… [GitHub #n]‘) automatisch mitgeschlossen werden: per Übergabe an neon-board bzw. Zeile in board-uebergabe.txt, Status Done mit Notiz ‚abgelehnt‘, Entscheidung Maintainer, Datum. Nur bei ausdrücklicher Ablehnung, nie bei offenen oder zurückgestellten Wünschen; erledigte Bugs schließt weiter der Release-Ablauf.“ Erster Fall: #48 (12.11.2026). Umgesetzt in `docs/github-komm.md`.
-
-### 12.11.2026: Sicherung von neon, kein zweites Ziel und kein Wiederherstellungstest (Maintainer, Sitzung neon)
-Wortlaut des Maintainers, 12.11.2026, im Gespräch mit neon, auf die Frage nach einem zweiten Ziel außer Haus und einem Wiederherstellungstest: „kein zweites ziel, keinen wiederherstellungstest“. Stand (Beschreibung von neon, Deutung nicht des Maintainers): Time Machine auf die externe Platte „neon.backup“, stündlich, eingerichtet am 12.11.2026; Einzelheiten und Risiko in `docs/neon-ersetzen.md`.
-
-### 13.11.2026: Optische Änderungen an der Seitenleiste gelten für eingeblendet und schwebend (Maintainer, Sitzung neon)
-Wortlaut des Maintainers, 13.11.2026, im Gespräch mit neon: „ich möchte festgelegt haben dass optische änderungen an der schwebenden sidebar auch automatisch für die schwebende sidebar geprüft werden und bei problemloser umsetzung auch für beides eingebaut wird“. Dazu, ebenfalls wörtlich (13.11.2026, Gespräch mit neon): „unsere grundlogik ist, dass das design der seitenleiste eingeblendet und schwebend gleich sein muss in der optischen gestaltung. es dürfen allerdings unterschiede sein wie zB der schatten der trennleiste im schwebenden zustand, nachdem durch diesen effekt der unterschied zwischen dem vorderen bereich (=schwebend) und dem hinteren bereich (=thunderbird) deutlicher wird. der fehlende sidebar button im schwebenden zustand ist gewollt und völlig ok. der dadurch entstehende abstand von 3 px oben, links und unten ist auch in ordnung. mir geht es vor allem um das design insgesamt. zB die gestaltung der space kacheln, der neue lichtschein, die fonts von der sidebar usw.“
-Stand (Beschreibung von neon, Deutung nicht des Maintainers): Jede Änderung am Aussehen der Seitenleiste (Kacheln, Schein, Schrift, Farben, Abstände) wird auch im schwebenden Zustand geprüft und bei problemloser Umsetzung für beide Zustände eingebaut. Als gewollte Unterschiede nennt der Maintainer Schatten (Trennleiste), den fehlenden Seitenleisten-Knopf und den Abstand von 3 px; dass auch der Radius 10 px und die helle Innenkante dazugehören, ist nicht ausdrücklich gesagt (Vergleich: Artifact Cs7pwaKwM9MbNzanPL1XUj).
-Ergänzung des Maintainers, 13.11.2026, im Gespräch mit neon, Wortlaut: „bei schwebender sidebar ist die helle innenkante erlaubt. "bei problemloser umsetzung" - das hast du richtig verstanden. bzgl. radius 10px habe ich keine ahnung, aber gehen wir mal davon aus dass es passt.“ Stand (Beschreibung von neon): Erlaubte Unterschiede im schwebenden Zustand sind damit Schatten, Abstand 3 px, fehlender Seitenleisten-Knopf, helle Innenkante und (vorläufig angenommen, vom Maintainer nicht geprüft) der Radius 10 px. „Bei problemloser Umsetzung“ heißt: Macht der schwebende Zustand bei einer Änderung Probleme, wird sie nicht nur für eine Seite eingebaut, sondern das Problem wird benannt (so von neon gelesen, vom Maintainer mit „das hast du richtig verstanden“ bestätigt).
-
-### 13.11.2026: Seitenleiste, Lichtschein und leuchtende Kachel; Einstellung zum Abschalten des Lichtscheins (Maintainer, Sitzung neon)
-Wortlaut des Maintainers, 13.11.2026, im Gespräch mit neon: „bezüglich lichtschein würde ich der empfehlung des agenten folgen“ (Schein C geneigt, Reichweite 1, leise; Trennlinie nur auf Kachelhöhe gefärbt, 1 px, 35 % hell / 30 % dunkel; Einstellungen und Webseiten-Space ohne Schein). Zur Kachel: „hell: bei f2 sieht der mail space button am oberen rahmen verwaschen aus. bei f4a passiert das nicht mehr. dunkel f4b mit rezept wäre quasi das optische gegenstück oder?“; auf den Vorschlag F4a hell und dezentes Rezept dunkel, Umsetzung in zwei Schritten, Antwort „ja“. Zur Einstellung: „als teil dieser umgestaltung möchte ich den usern die option in den halo.space settings geben, dass der lichtkegel in der sidebar abgeschaltet werden kann (design bei space kacheln bleibt)“.
-Stand (Beschreibung von neon, Deutung nicht des Maintainers): Die Einstellung ist eine ausdrücklich vom Maintainer entschiedene Ausnahme von „Optionen nur in sehr seltenen Fällen“ (AGENTS.md). Ob „Aus“ auch die gefärbte Trennlinie abschaltet, ist nicht gesagt; neon nimmt es an und hat es im Board-Eintrag als offen gekennzeichnet.
-Klärung des Maintainers, 13.11.2026, im Gespräch mit neon, Wortlaut: „ja aus schaltet auch die gefärbte trennlinie ab, mit dem schalter möchte ich die farbänderung in der sidebar an- und wieder ausschalten können.“ Damit steuert der Schalter die gesamte Farbänderung in der Seitenleiste (Lichtschein und gefärbte Trennlinie); die Kachelgestaltung bleibt unberührt.
-
-### 13.11.2026: Director für den Nachtlauf (Nutzen und Aufwand statt fester Reihenfolge) (Maintainer, Sitzung neon)
-Wortlaut des Maintainers, 13.11.2026, im Gespräch mit neon: „wäre es nicht sinnvoll eine art „director“ bei jedem start des nachtlaufs alle punkte anzusehen und dann nach ebenfalls die punkte priorisieren und abarbeiten?“ Begründung, ebenfalls wörtlich: „die aktuelle vorgangsweise in der nacht die schwersten punkte zuerst zu machen hat einen kleinen logik flaw. bei einer 50 punkte liste kann ich eventuell 2,3 schwere pro nacht macht oder stattdessen vielleicht 30 kleine punkte. solange der nachtablauf fix und nicht dynamisch ist wird es immer vor- und nachteile geben.“ Freigabe, wörtlich: „ja und ich möchte den director bereits heute nacht zum ersten mal einsetzen“. Produktidee, wörtlich: „halo.spaces ist unser produktname … unser anspruch ist es dass diese extension so großartig aussieht für ein freies addon dass es zur meistgenutzten extension/theme für thunderbird wird obwohl es nicht im store verfügbar ist“; dazu (Beschreibung von neon, kein Wortlaut): 80 % der Nutzer nutzen vor allem Mail, Mail wird zuerst verbessert, global behält Platz 1.
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers): `tests/nachtlauf-auftrag.md` Schritt 1a/1b; Rahmenregeln (Schwere zuerst, Wünsche des Maintainers, höchstens ein großer Eintrag je Nacht (durch die Zusatzinfo unten ersetzt), Bereichsfolge als Gleichstand, Dauerfreigaben und „Wartet auf OK“ unverändert, höchstens drei In Progress, Wartendes auf Push/CI nicht neu bearbeiten), Plan in `~/halo-nacht/<datum>-plan.md` und im Nachtbericht unter „Director-Plan“, Rückfall auf die feste Reihenfolge; Einzelheiten `docs/testrechner.md` „Director im Nachtlauf“.
-Zusatzinfo des Maintainers, 13.11.2026, im Gespräch mit neon, Wortlaut: „Zusatzinfo: Der Grund weswegen nachts zuerst schwere Features gemacht werden sollten war der, dass ich selbst schlafe und daher nicht Claude benutze. Untertags würde ich zu oft aktuelle arbeiten an schweren Features aufgrund der langen dauer unterbrechen.“ Zur Deutung von neon, dass die Stufenregel (erst alle Bugs, dann einfache Features, zuletzt Reihen) nachts nur noch Gleichstand-Regel des Directors ist, wörtlich: „1. passt so“.
-Folge (Beschreibung von neon, Deutung nicht des Maintainers): Die Regel „höchstens ein großer Eintrag je Nacht“ entfällt. Der Director darf mehrere große Einträge einplanen, so viele wie Nachtzeit (neue Einträge bis 04:30) und Kontingent zulassen, und zieht sie bei vergleichbarem Nutzen vor; eine Reserve von grob einem Drittel der Nachtzeit bleibt für kleine Einträge mit hohem Nutzen; kleine Einträge, die die Tagesroutine ohnehin schafft, bevorzugt er nachts nicht. Der Director-Plan im Bericht nennt Zeitbudget, Zahl großer und kleiner Einträge und die Reserve.
-Zweiter Zusatz des Maintainers, 13.11.2026, im Gespräch mit neon. Frage, wörtlich: „Soll er sich auch am ende des nachtlaufs kümmern dass die entsprechenden Punkte in der aufgabenliste geschlossen und archiviert werden , die entsprechenden Pull requests geschlossen werden und die github.comm.Routine Session anweisen die Kommunikation zu den usern auf GitHub weiterzuführen (wenn issue durch nachtlauf gefixt wurde zb)?“ Antwort, wörtlich: „Ja direktor schlägt PRs vor welche geschlossen werden können.“ Zur Kommunikation, wörtlich: „Heisst das der Direktor informiert github.comm.Routine Session welche aber dennoch erst um 09:00 den Usern antwortet und bei ihrer routine bleibt?“
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers): Der Director schlägt im Nachtbericht schließbare PRs mit fertiger Zeile für `tests/pr-freigaben.txt` vor, schließt aber keinen (Entscheidung vom 9.11.2026 bleibt). Board-Einträge (`fertig.sh`) und Issues (`publish.sh`, „Fixed in x.y.z“) schließt der Nachtlauf schon. Einen Hinweis an die GitHub-Routine braucht es nicht: Nach dem Release sind die Issues bereits mit „Fixed in x.y.z“ beantwortet und geschlossen, Fixes vor dem Release meldet `tests/issue-abgleich.sh` über `~/halo-aufgaben/issue-abgleich.txt`; die Routine bleibt bei ihren Zeiten (9:00, 14:00, 19:00).
-Vierter Zusatz des Maintainers, 13.11.2026, im Gespräch mit neon, Haltung des Directors. Auf die Frage „eher vorsichtig oder mutig planen?“, wörtlich: „1. was bringt langfristig mehr Produktivität?“ (die Wahl überließ er dem Director nach diesem Maßstab). Auf die Frage „wie streng auf Mail und sichtbare Qualität, mit festem Betriebsanteil?“, wörtlich: „2. das design ist wichtig aber nicht das einzig wichtige.“ Dazu, wörtlich: „Zusatz zu zwei: die funktionalität eines email-clients muss gewährleistet sein“. Auf die Frage „unklare Einträge übergehen oder versuchen?“, wörtlich: „3. unklare einträge sollte er lieber auf warte auf ok setzen und fragen hierfür in seinen morgenbericht stellen“.
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers): Planung nur mit belegter Kapazität, anfangs 70–80 %, danach nach Trefferquote; Nutzen gleichrangig aus Vertrauen, Mail-Funktion, Stabilität/Release-Fähigkeit, Design (Mail zuerst als Gewicht), Nutzer-Bugs, Betrieb soweit er Releases sichert; Rahmenregel (a) umfasst „Mail-Grundfunktion gestört oder gefährdet“, keine Änderung mit Risiko für die Mail-Funktion ohne absichernde Prüfung; unklare Einträge auf „Wartet auf OK“ mit Rückfrage-Notiz, höchstens 5 Fragen je Nacht im Nachtbericht („Rückfragen an den Maintainer“), der Morgenbrief zeigt sie (`tests/morgenbrief.sh`).
-Fünfter Zusatz des Maintainers, 13.11.2026, im Gespräch mit neon, zur Mail-Funktion, wörtlich: „Vorbild für mail-funktionalität ist apple mail.  Manche mail clients haben überbordernde funktionen welche 99% der user nicht nutzen“.
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers): Maßstab für „Mail-Grundfunktion“ (Rahmenregel a des Directors) ist der Funktionsumfang von Apple Mail, nicht der volle Umfang von Thunderbird; seltene Thunderbird-Funktionen bewertet der Director niedrig und gibt ihnen keinen Vorrang, neue Optionen ohne belegten Nutzen setzt er im Zweifel mit Rückfrage auf „Wartet auf OK“. „Nichts ersatzlos entfernen“ bleibt: Er streicht oder versteckt keine Thunderbird-Funktion.
-
-### 13.11.2026: Tagesroutine: „Plan abgearbeitet“ ist kein Ende (Maintainer, Sitzung neon)
-Herkunft: Gespräch neon, 13.11.2026. Frage des Maintainers, wörtlich: „Aber sollte die tagesroutine nicht bis zum abend arbeiten?“ Antwort von neon (kein Wortlaut des Maintainers): Nach dem Skript endet der Tag mit „Ende: Plan abgearbeitet“, sobald die einmal geschriebene Plandatei leer ist, auch wenn bis 22:00 noch Zeit und Kontingent wären; nur nach „nichts_passend“ im Sparmodus wird bis zur nächsten vollen Stunde gewartet (Entscheidung des Maintainers 12.11.2026: „warten statt enden, höchstens bis 22:00“). Vorschlag von neon: „Plan abgearbeitet“ ist kein Ende; die Routine wartet wie im Sparmodus bis zur nächsten vollen Stunde ohne Claude, liest das Kontingent neu und plant neu (neue Liste, neue Commits, neues Kontingent). Antwort des Maintainers, wörtlich: „Ja“.
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers): `tests/tagesroutine.sh` wartet nach abgearbeitetem Plan ohne Claude bis zur nächsten vollen Stunde (nur vor 20:30), prüft dann wie sonst Zeit, Pause, belegt, Tageslimit und Kontingent und startet eine neue Plan-Runde; heute schon Bearbeitetes wird nicht erneut geplant. Ende bei leerem Plan einer Plan-Runde oder nach drei Plan-Runden hintereinander ohne erledigten Eintrag. Die Entscheidung vom 12.11.2026 (Sparmodus wartet) bleibt unverändert. Bezug: `docs/testrechner.md` „Tagesroutine“.
-
-### 13.11.2026: Tagesroutine auch am Wochenende ab 12:00 (Maintainer, Sitzung neon)
-Herkunft: Gespräch neon, 13.11.2026. Wortlaut des Maintainers: „Bitte lass die tagesroutine auch am Wochenende ab 12:00 mittags laufen.“
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers): Die Tagesroutine läuft zusätzlich Samstag und Sonntag, Beginn 12:00 statt 09:00 (`START_WOCHENENDE` in `tagesroutine.conf`), sonst gleiche Regeln (letzter Beginn 20:30, Ende 22:00, Sparmodus, Neuplanen, Tageslimit eigener Commits). Am Wochenende wartet sie zusätzlich, solange Wochen-, Doku-Prüfung oder Design-Rundgang laufen oder auf ihren Start warten. Den LaunchAgent lädt der Maintainer. Bezug: `docs/testrechner.md` „Tagesroutine“.
-Änderung des Maintainers, 13.11.2026, Gespräch neon, Wortlaut: „Auch am wochenende tagesablauf Routine um 10::00 starten wie unter der woche“. Umsetzung (Beschreibung von neon): Samstag und Sonntag Beginn 10:00 statt 12:00, Werktage bleiben 09:00, sonst unverändert. Der Design-Rundgang ist seit 13.11.2026 vom Maintainer auf weiteres pausiert (Hinweis des Maintainers über neon).
-
-### 13.11.2026: Volldampf ab Dienstag 17.11.2026 (Nachtlauf und Tag nach dem Wochenreset, gratis Limit-Reset von Hand) (Maintainer, Sitzung neon)
-Fakten von der Nutzungsseite (Einstellungen > Nutzung, Stand 13.11.2026, Angabe des Maintainers): ein „Full reset“ läuft am 10. Dezember ab, zwei „Fable reset“ laufen am 9. März ab; „Each button uses the reset that expires first“. Der Reset wird nur von Hand ausgelöst, nicht aus Claude Code.
-Wortlaut des Maintainers, 13.11.2026, Gespräch neon: „Daher meinte ich ja auch beim nachtlauf am dienstag kurz nach dem wochenreset mit volldampf die Token-intensivsten dinge anzugehen und bei erreichen des wochenlimits den gratis reset benutzen“.
-Wortlaut, ebenda: „Freier aber auch nicht überbordernd. Fable verbraucht viel mehr vom wochen- und stundenlimit und wir wollendss fable kontingent nicht verschwenden. Bau den plan "volldampf" für den nachtlauf vom nächsten dienstag 17.11.2026 ein wobei der hinweis auf aktiven volldampf status immer im direktor Bericht erwähnt werden muss. Ist volldampf aktiv soll Auch unter tags nicht gespart werden unter Berücksichtigung des 5 stunden Limits“.
-Änderung, Wortlaut, ebenda: „Nein tatsächlich darf vollgas status solange laufen bis wochenlimit verbraucht wurde. Ist wie ein override schalter“.
-Klarstellung, Wortlaut, ebenda: „Nein wenn das wochenlimit erreicht wurde wird Volldampf automatisch deaktiviert. Nur bei erreichen des wichenlimits und nicht bei erreichen des 5 Stunden Limits“.
-Umsetzung (Beschreibung von neon, Deutung nicht des Maintainers; `docs/testrechner.md` „Volldampf“): Datei `~/halo-nacht/volldampf.txt` mit Zeile `volldampf 2026-11-17T01:00+01:00 2026-11-24T01:00+01:00 <Grund>` (Ende = nächster Wochenreset als Sicherung; Widerruf: Zeile löschen). Solange aktiv: Sollkurve, Sparmodus, Reserve und die 70–80 %-Vorsicht des Directors bremsen nicht, Tagesroutine mit doppeltem Commit-Tageslimit, Nachtlauf-Fortsetzungen bis 08:00; das 5-Stunden-Fenster bremst wie bisher. Ab 98 % Woche („alle Modelle“) wird Volldampf dauerhaft beendet (Marker `~/halo-nacht/volldampf-beendet.txt`, iPhone-Meldung), auch wenn der Wert nach dem freien Reset sinkt; wieder ein nur mit neuer Zeile des Maintainers. Fable im Volldampf nur für die schwersten Fälle, höchstens zwei je Nacht und einer am Tag, nacheinander, 5-Stunden-Fenster unter 60 %, ohne Soll-Bedingung, Stopp bei „Fable only“ über 80 % (derzeit nicht lesbar) – diese Werte und die 98 % sind Vorschläge von neon, nicht vom Maintainer bestätigt.
-
-### 13.11.2026: Fünf offene Director-Fragen, Empfehlungen umsetzen (Maintainer, Sitzung neon)
-Wortlaut des Maintainers, 13.11.2026, Gespräch neon, als Antwort auf fünf Fragen von neon mit je einem Vorschlag: „Ja sie Empfehlungen umsetzen“ (Schreibweise unverändert).
-Vorschläge von neon, die damit gelten (Beschreibung von neon, Deutung nicht des Maintainers): (1) Fable-Werte im Volldampf bleiben (höchstens 2 je Nacht, 1 am Tag, nacheinander, 5-Stunden-Fenster unter 60 %, nur schwerste Fälle). (2) „Fable only“ ist nicht lesbar: Werte bleiben; die iPhone-Meldungen bei 90 % Woche und beim Beenden nennen zusätzlich „Fable-Anteil in Einstellungen > Nutzung mit ansehen“; Bericht vermerkt „Fable only nicht lesbar, Stopp nur über die Zahl der Agenten“. (3) Die Erinnerung bei 90 % bleibt. (4) „Seitenleiste: Lichtschein und gefärbte Trennlinie (Umsetzung 2/3)“ samt Schalter darf der Director ab der Nacht auf Samstag einplanen (Prüfung schwebend und Animation, Testpaket /vorab im Bericht ankündigen, Größe selbst beurteilen, bei Zweifel Rückfrage). (5) Von mehreren Nutzern unabhängig gemeldeter gleicher Fehler (z. B. GitHub #59, #61, #62, #63, #64 nach 3.26.0) oder ein Fehler, der ein Bedienelement bzw. die Anzeige für alle Nutzer einer Plattform blockiert, gilt wie „Mail-Grundfunktion gestört“ (Rahmenregel a, Vorrang); Einzelmeldung hoher Nutzen ohne Vorrang; der Director fasst Issues mit gemeinsamer Ursache zusammen.
-
-## Tagesroutine am Wochenende: Start um 09:00 (13.11.2026)
-
-Herkunft: Gespräch mit neon, 13.11.2026. Wortlaut des Maintainers: „Start am Wochenende um 09:00“. Vorausgegangen waren am selben Tag „Bitte lass die tagesroutine auch am Wochenende ab 12:00 mittags laufen.“ und „Auch am wochenende tagesablauf Routine um 10::00 starten wie unter der woche“; die Frage „Moment kann doku Prüfung gleichzeitig mit tagesablauf laufen? Wenn ja auch am Wochenende tagesroutine um 09:00 starten“ beantwortete neon: nicht gleichzeitig, die Routine wartet auf Doku-Prüfung (Samstag 08:00) und Wochenprüfung (Sonntag 08:00), beginnt dann also meist erst gegen 10:00. Wirkung: Sa und So ab 09:00, bis 22:00, letzter Beginn 20:30; START_WOCHENENDE=09:00 in tagesroutine.conf.
-
-## LaunchAgents laden und neu starten (13.11.2026)
-
-Herkunft: Gespräch mit neon, 13.11.2026. Wortlaute des Maintainers: „Nein mach du das“ (neon sollte den Startplan der Tagesroutine mit dem neuen Wochenend-Start laden, statt dass der Maintainer den Befehl ausführt), dann „Würde es schaden wenn du auch ab sofort alle launchagents starten und restarten darfst?“. neon antwortete mit einem eingegrenzten Vorschlag (Zeitplan-Agenten ja, mit Bedingungen; die drei Fernsteuerungs-Agenten bleiben beim Maintainer); Maintainer: „Ja“. Wirkung: `docs/dauerfreigaben.md`, Stufe B (Laden und Neustart der Zeitplan-Agenten bei freigegebener Änderung, nur ohne laufenden Lauf, plist geprüft, Meldung im Bericht oder Morgenbrief); Stufe C bleibt: neue oder inhaltlich geänderte LaunchAgents nur auf ausdrücklichen Wunsch im Gespräch, Neustart der Fernsteuerungs-Agenten.
+- **Vorzug** (Maintainer 8.12.2026, direkt in neon, wörtlich): „Trag in ENTSCHEIDUNGEN.md mit meinem Wortlaut vom 8.12. ein: ‚erst wenn ich explizit den vorzug eines eintrags erwähne, soll dieser vorgezogen werden. ansonsten das auftragsboard gemäß vorgaben abarbeiten‘. Ergänze in AGENTS.md unter ‚Aufgabenliste‘ einen Verweis darauf. Das gilt für alle Sitzungen, für Nachtlauf, Tagesroutine und Sparmodus. Ein neuer Eintrag oder eine Nennung durch eine Sitzung ist kein Vorzug. Committe es als eigenen Commit und melde ihn director.“ Umsetzung: Verweis in AGENTS.md „Aufgabenliste“.
+
+## 8.12.2026: Sparmodus prüft immer; täglicher Board-Durchgang mit Sonnet
+
+- **Sparmodus prüft immer** (Maintainer 8.12.2026, direkt in neon, wörtlich): „der sparmodus prüft ab sofort IMMER ob bugs oder features erledigt werden können. gilt ab sofort und in zukunft.“ Der Maintainer ergänzte: Das gilt auch für Reste großer Einträge.
+- **Täglicher Board-Durchgang** (Maintainer 8.12.2026, direkt in neon, wörtlich): „Ein täglicher automatischer Durchgang über das Board mit Sonnet. Jeden Tag prüft er die 15 ältesten Einträge, die in den letzten 14 Tagen nicht geprüft wurden, sodass das ganze Board reihum drankommt. Er prüft: schon erledigt, doppelt, überholt durch eine Entscheidung, oder hängt seit über 14 Tagen. Ist ein Eintrag belegt erledigt (Fix veröffentlicht) oder klar doppelt, lässt er ihn über neon-board mit Beleg schließen. Alles andere kommt als Vorschlag in den Morgenbrief: schließen, zusammenlegen oder behalten. Ich entscheide dann. Er ändert keinen Code und lockert keine Prüfung. Baue das bis Do 10.12. 20:00 mit Logik-Test und Gegenprobe. Erster echter Lauf Fr 11.12. am Morgen. Trag beides als Termin ein und melde director den Commit.“ Umsetzung: Termine in `termine.txt` (Bau bis Do 10.12. 20:00, erster Lauf Fr 11.12. Morgen); der Bau selbst folgt dort.
+
+## 8.12.2026: Board-Pflege nach dem Fable-Bericht „Board-Durchgang“
+
+- **Board-Pflege** (Maintainer 8.12.2026, direkt in neon, wörtlich): „Board-Pflege nach Fable-Bericht ~/halo-director/2026-12-08-fable-board-durchgang.md, meine Freigabe vom 8.12., Wortlaut in ENTSCHEIDUNGEN.md, ein Commit, Meldung an director. Bau im engineer-Lauf Do 10.12. 14:00, als Ausnahme von der Ablauf-Ruhe, mit Logik-Test und Gegenprobe: (1) Stand-Abgleich ohne Claude, Satz 1 im Bericht: Er hält täglich und nach jedem Push oben in jedem Eintrag eine Zeile ‚Stand: …‘ aktuell und ersetzt sie, statt anzuhängen. Er schließt nichts und listet die auffälligen Einträge. Die Board-ID kommt nicht in Commits. (2) Täglicher Board-Durchgang, Satz 2: Zuerst prüft er die auffälligen Einträge, höchstens 10, dann füllt er mit den ältesten auf 15 auf. Das Datum der Prüfung steht in einer Datei. Belegtes wird über neon-board geschlossen. Vorschläge gehen an director, der mir freitags höchstens 5 Ja/Nein-Fragen vorlegt; ohne meine Antwort bleibt ein Eintrag offen. Er zählt nicht zu den 5 Sparmodus-Einträgen. (3) Das Aufräumen nach dem Release mit Opus prüft nur noch die Einträge, die das Release berührt (Satz 5). (4) Sätze 3 und 4 (lange Einträge kürzen, hängende Status zurücksetzen, Abnahme bei Bedarf) werden mitgebaut, laufen bis Mo 14.12. aber nur meldend, ohne Änderung am Board. Termin Mo 14.12. 10:00 für director: Meldungen prüfen und mir das Scharfschalten vorlegen.“ Umsetzung: Termine in `termine.txt` (Bau Do 10.12. 14:00 im engineer-Lauf zusammen mit dem Board-Durchgang vom selben Tag, Mo 14.12. 10:00 director); dieser Eintrag ergänzt den Board-Durchgang „15 älteste in 14 Tagen ungeprüfte“ vom 8.12. um die auffälligen Einträge zuerst (höchstens 10).
+
+## 9.12.2026: Kurze Antworten an den Maintainer als Hook in neon
+
+- **Hook für neon** (Maintainer 9.12.2026, direkt in neon, wörtlich): „neon: richte in deinen eigenen Einstellungen (settings.local.json in deinem Ordner, dauerhaft, auch nach /clear und Neustart) einen Hook ein, der vor jeder Antwort diesen Satz einblendet: ‚Antworten an den Maintainer im Gespräch: höchstens drei Zeilen, Ergebnis zuerst, keine Wiedergabe von Aufträgen; Einzelheiten nur auf Nachfrage. Gilt nicht für Aufträge an andere Sitzungen, Berichtsdateien und den Morgenbrief.‘ Sicherung der Einstellungen vorher, danach mit einer Probe-Nachricht zeigen, dass der Satz erscheint, und die Regel als Entscheidung des Maintainers vom 9.12.2026 in ENTSCHEIDUNGEN.md eintragen.“ Umsetzung: UserPromptSubmit-Hook in `.claude/settings.local.json` (gitignored, nicht im Repo); Sicherung `~/.config/halo-spaces/neon-settings.local.json.bak-20261209`.
+
+## 9.12.2026: Termine nicht auf morgen schieben
+
+- **Verschiebung** (Maintainer 9.12.2026, direkt in neon, wörtlich): „neue Regel (Maintainer 9.12.2026), in AGENTS.md eintragen: Ein Termin wird nicht auf einen späteren Tag verschoben, solange heute noch ein Fenster frei sein kann. Fehlt nur ein freies Fenster, bleibt er heute mit der Bedingung ‚sobald frei bzw. im Sparmodus‘. Fehlt eine Voraussetzung, wird sie heute zuerst erledigt. Erst wenn bis 22:00 kein Fenster frei war, auf den nächsten Tag mit echter Uhrzeit. Jede Verschiebung auf einen anderen Tag nennt den Grund.“ Eingetragen in `AGENTS.md` („Gemeinsame Sperren und Zeiten“).
+
+## 9.12.2026: Sitzung im Repo hält Tagesroutine und Sitzungen-Leeren nicht mehr auf
+
+- **24-h-Ablauf** (Maintainer 9.12.2026, direkt in neon, wörtlich): „Ab sofort gilt für den 24-h-Ablauf: Eine andere Sitzung, die nur im Repo arbeitet, hält die Tagesroutine und das Leeren der Sitzungen nicht mehr auf; hart gesperrt bleibt beides nur, wenn der Mac mini selbst belegt ist (Testlauf, Thunderbird mit Marionette, CI auf dem Runner, Windows-VM, Release, Nachtlauf und Prüfungen). Vor jedem eigenen Testlauf prüft die Tagesroutine, ob der Mac mini frei ist. Nach main kommt alles wie bisher nur über Nachtlauf oder Übernahme-Wächter. Nachtlauf, Tag-Release, Release unter Tage, Rundgang, Doku- und Wochenprüfung bleiben unverändert gesperrt, sobald eine andere Sitzung im Repo arbeitet. neon trägt das in ENTSCHEIDUNGEN.md, termine.txt und docs/alltagsmodus.md ein, orga und engineer bauen es in der Reihenfolge des Berichts vom 9.12.; Stufe 2 (Einträge ‚ohne Mac‘) legt mir der director nach einer Woche Beobachtung erneut vor.“ Grundlage: Fable-Bericht `~/halo-berichte/2026-12-09-fable-tagesroutine-mac-belegt.md`.
+
+## 9.12.2026: Morgenbrief-Vorprüfung, Montagsregel und Quelle der Klasse-C-Sätze (eingetragen von einem engineer-Agenten im Auftrag der beauftragenden Sitzung nach Billigung durch orga; der Agent hat es nicht selbst gehört)
+
+- **Morgenbrief: überfällige Entscheidungen allein nur montags** (Maintainer 8.12.2026, über director gemeldet; wörtlich): „ja“. Frage dazu (Vorschlag orga im Entwurf `~/halo-orga/morgenbrief-vorpruefung-entwurf.md`, Teil 6 Punkt 1): ob überfällige Entscheidungen (über 7 Tage offen), wenn sie der einzige Punkt sind, den Morgenbrief nur montags auslösen sollen. Bedeutung (Deutung orga, kein Wortlaut): Ergänzt „Morgenbrief nur bei Handlungsbedarf“ (Maintainer 7.12.2026 „Variante a“). Die Vorprüfung in `tests/morgenbrief.sh` baut Bericht und iPhone-Meldung nur, wenn der Maintainer etwas entscheiden oder tun muss. Sie läuft ohne Sprachmodell, sonst steht im Protokoll eine Zeile „Vorprüfung: kein Brief: <Grund>“. Der Nachtbericht bleibt unverändert, auch bei Abbruch. Ist die Vorprüfung gestört, kommt der Brief wie bisher, und der Fehler geht nur an neon. Gründe, die **sofort** auslösen: (a) offene Frage an den Maintainer, die nach der Board-Prüfung noch gilt (Rückfragen im Nachtbericht, Abnahme- und Aufräumen-Fragen); (b) Eil-Release oder rote Prüfung, die nur er lösen kann (Notfall-Hinweis des Directors, FEHLER beim Veröffentlichen, Notfall-Pause, Nachtlauf ohne Bericht, dieselbe Prüfung 4 Mal rot in 14 Tagen); (c) Meldung „handeln“ seit dem letzten Brief, Kontingent ab 95 %; (d) Anmeldung von Claude Code endet in höchstens 72 h oder fehlt (`claude auth status`), oder ein Klasse-C-Satz wartet; (e) Zeile „Berechtigung neu freigeben: …“ in `~/halo-nacht/werkzeug-stand.tsv` seit dem letzten Brief. **Nur montags:** überfällige Entscheidungen, wenn sie der einzige Punkt sind. Quelle der wartenden Klasse-C-Sätze (director 8.12.2026: ja): offene Zeilen mit Wer „maintainer“ in `~/halo-nacht/termine.txt`; der director lässt sie über neon eintragen (`termin_eintragen <Zeit> maintainer "<was>" "<Quelle>"`), neon hakt sie ab, sobald der Satz in neon gesagt ist. Gilt erst nach Erneuerung der Kopie in `~/.config` mit Satz des Maintainers (Klasse C).
+
+## 9.12.2026: Urteil „Release JA“ erzeugt sofort einen Termin für neon
+
+- **Tag-Release nicht verpassen** (Maintainer 9.12.2026, über den director, wörtlich): „9.12.2026 Maintainer: Ein Urteil ‚Release JA‘ erzeugt sofort einen Termin für neon zum Start des Tag-Release, spätestens 15:30; Absage nur durch den director mit Grund. Anlass: Tag-Release 9.12. verpasst (Urteil 14:43, kein Auftrag, Fenster bis 16:00).“ [berichtigt 9.12., Maintainer: spätester Starttermin 15:00 statt 15:30, siehe Eintrag „Vier Entscheidungen“ vom 9.12.] Eingetragen in `docs/release.md` („Tag-Release“). Hinweis des directors: Ob es ab dem 10.12. weiter Tag-Releases gibt, ist offen; bis dahin löst die Regel nichts aus.
+
+## 9.12.2026: Tag-Release bleibt dauerhaft
+
+- **Tag-Release nach der Probe** (Maintainer 9.12.2026, über den director, wörtlich): „9.12.2026 Maintainer: Tag-Release bleibt nach der Probe (bis 9.12.) dauerhaft, täglich wie in docs/release.md; Grundlage: Entscheidung Fable.“ Auf die Frage des directors: „ja. das hat fable so entschieden.“ Eingetragen in `docs/release.md`; `tests/release-unter-tage.sh --tag` prüft noch die Probe-Tage 2026-12-03 bis 2026-12-09 (Zeile 70) und ist nachzuziehen.
+
+## 9.12.2026: Einmalige Ausnahme, Tag-Release heute Abend außerhalb des Fensters
+
+- **Ausnahme** (Maintainer 9.12.2026, direkt in neon, wörtlich): „Einmalige Ausnahme Maintainer 9.12.: Tag-Release heute Abend außerhalb des Fensters, sobald I6FHI und Kreis grün auf main sind, spätestens 22:30 und nicht während des Nachtlaufs; alle Prüfungen unverändert; Ausnahme in ENTSCHEIDUNGEN.md vermerken; geht es nur mit einer Codeänderung am Skript, vorher dem director melden.“ Stand 9.12. ~18:20: `tests/release-unter-tage.sh` sperrt außerhalb 13:00–15:00 (Z. 72) und `publish.sh` nach 16:00 (Z. 217); die Ausnahme geht nur mit einer Codeänderung, daher Meldung an den director vor jedem Schritt.
+
+## 9.12.2026: Vier Entscheidungen zur Fable-md-Prüfung
+
+- **Wortlaut** (Maintainer 9.12.2026 ca. 20:xx, über den director): „ich folge all deinen empfehlungen“. Empfehlungen des directors, damit beschlossen: (1) Spätester Starttermin des Tag-Release nach „Release JA“ ist 15:00 statt 15:30 (`docs/release.md`, Eintrag „Tag-Release nicht verpassen“ berichtigt, kein Code). (2) Regelmäßige md-Prüfung durch Fable: die bestehende Doku-Prüfung (Sa 08:00, `tests/wochenpruefung.sh --doku`, Marke `doku-pruefung.stand`) läuft mit Fable, Teilprüfung nur der seit der Marke geänderten Dateien, vorgezogen auf den nächsten Morgen 08:00, wenn `AGENTS.md` oder `ENTSCHEIDUNGEN.md` seit der Marke um mehr als 150 Zeilen gewachsen sind, Vollprüfung am ersten Samstag im Monat; Bau als engineer-Lauf mit Logik-Test, Ziel vor Sa 12.12. 08:00 (spätestens Fr 11.12. 18:00). (3) Die Prüfung darf reine Sachfehler (Pfade, Namen, Zeilen, Uhrzeiten, die Skripten oder `termine.txt` widersprechen) selbst berichtigen, ein Commit je Lauf mit Liste; Widersprüche zwischen Regeln und alles mit Ermessen gehen als Bericht an den director; Karte inspector bleibt unverändert. (4) `ENTSCHEIDUNGEN.md`: abgeschlossene Monate in eigene Dateien (`docs/entscheidungen/<jahr>-<monat>.md`), in `ENTSCHEIDUNGEN.md` bleiben der laufende Monat und je Monat eine Verweiszeile; Überholtes erhält „überholt durch …“; erste Auslagerung bis Ende November nur verschieben, Wortlaut unverändert, Zeilensumme vorher gleich nachher.

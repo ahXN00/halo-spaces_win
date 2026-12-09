@@ -1,0 +1,9 @@
+# Ausnahmen von der Inaktivitätsregel (Maintainer 15.11.2026, ENTSCHEIDUNGEN.md „GitHub: Inaktivitätsregel …“):
+# Issues, die tests/inaktivitaet.sh weder zum Nachfragen noch zum Schließen vorschlägt.
+# Nur noch Sonderfall: bewusst offenes Issue ohne offenen Board-Eintrag „GitHub #n“ UND mit offener Rückfrage von uns.
+# Der Normalfall braucht keine Zeile (Maintainer 18.11.2026: „anstelle weitere ausnahmen in die liste einzutragen würde
+# ich lieber die logik … anpassen“): wartet der Nutzer auf uns, verweist ein offener Board-Eintrag auf „GitHub #n“
+# (Titel, Text oder Notiz); ohne Eintrag meldet das Skript „zusage #n“ statt einer Nachfrage.
+# Die Datei muss bestehen bleiben (fehlt sie, schließt das Skript nichts). Format: <Nummer> | <Grund>.
+# Am 18.11.2026 entfernt, weil durch Board-Einträge abgedeckt (Probelauf ohne Liste: ausgenommen): #59, #65, #66, #68, #69;
+# #54 ist geschlossen.

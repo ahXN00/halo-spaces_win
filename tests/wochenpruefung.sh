@@ -157,12 +157,33 @@ if [[ -n $DOKU && -z $TROCKEN ]]; then
     log "Wächter CI-Runden ROT: ${${(M)${(f)CIR}:#FEHLER*}}"
     DOKU_HINWEIS="$DOKU_HINWEIS WÄCHTER ROT (tests/ci_runde_test.zsh): ${(j: | :)${(M)${(f)CIR}:#FEHLER*}} – tests/ci-runde.zsh bzw. tests/ci-waechter.sh prüfen (Eintrag „Tests: …“ im Board, nicht den Test lockern)."
   fi
+  # Board-Zugriffe (tests/board_test.zsh: Abfragelimit wiederholen, Warteschlange für Notizen/Status, ohne Netz)
+  if BRT=$(zsh $REPO/tests/board_test.zsh 2>&1); then
+    log "Wächter Board-Zugriffe: $(print -r -- $BRT | grep -c '^OK') Fälle grün"
+  else
+    log "Wächter Board-Zugriffe ROT: ${${(M)${(f)BRT}:#FEHLER*}}"
+    DOKU_HINWEIS="$DOKU_HINWEIS WÄCHTER ROT (tests/board_test.zsh): ${(j: | :)${(M)${(f)BRT}:#FEHLER*}} – tests/board.sh bzw. tests/gh-wdh.zsh prüfen (Eintrag „Tests: …“ im Board, nicht den Test lockern)."
+  fi
   # Issue-Abgleich (tests/issue_abgleich_test.zsh: Fix-Nummern, Teil-Fix, Revert, CI, Antwort, Schließen, ohne Netz)
   if IAT=$(zsh $REPO/tests/issue_abgleich_test.zsh 2>&1); then
     log "Wächter Issue-Abgleich: ${IAT##*$'\n'}"
   else
     log "Wächter Issue-Abgleich ROT: ${${(M)${(f)IAT}:#FEHLER*}}"
     DOKU_HINWEIS="$DOKU_HINWEIS WÄCHTER ROT (tests/issue_abgleich_test.zsh): ${(j: | :)${(M)${(f)IAT}:#FEHLER*}} – tests/issue-abgleich.sh bzw. publish.sh prüfen (Eintrag „Tests: …“ im Board, nicht den Test lockern)."
+  fi
+  # Inaktivitätsregel (tests/inaktivitaet_test.zsh: Markierung, Frist, Antwort, Ausnahmen, PR, nie doppelt, ohne Netz)
+  if INT=$(zsh $REPO/tests/inaktivitaet_test.zsh 2>&1); then
+    log "Wächter Inaktivität: ${INT##*$'\n'}"
+  else
+    log "Wächter Inaktivität ROT: ${${(M)${(f)INT}:#FEHLER*}}"
+    DOKU_HINWEIS="$DOKU_HINWEIS WÄCHTER ROT (tests/inaktivitaet_test.zsh): ${(j: | :)${(M)${(f)INT}:#FEHLER*}} – tests/inaktivitaet.sh prüfen (Eintrag „Tests: …“ im Board, nicht den Test lockern)."
+  fi
+  # Release unter Tage (tests/release_unter_tage_test.zsh: Prüffunktion, Sperren, erste Plan-Runde, ohne Netz)
+  if RUT=$(zsh $REPO/tests/release_unter_tage_test.zsh 2>&1); then
+    log "Wächter Release unter Tage: ${RUT##*$'\n'}"
+  else
+    log "Wächter Release unter Tage ROT: ${${(M)${(f)RUT}:#FEHLER*}}"
+    DOKU_HINWEIS="$DOKU_HINWEIS WÄCHTER ROT (tests/release_unter_tage_test.zsh): ${(j: | :)${(M)${(f)RUT}:#FEHLER*}} – tests/release-unter-tage.sh bzw. tests/release-nachtlauf-gescheitert.sh prüfen (Eintrag „Tests: …“ im Board, nicht den Test lockern)."
   fi
   # PRs nach dem Release schließen (tests/pr_schliessen_test.zsh: nur mit Freigabe, nie #49 ohne Eintrag, ohne Netz)
   if PST=$(zsh $REPO/tests/pr_schliessen_test.zsh 2>&1); then
@@ -204,30 +225,25 @@ Behobene Issues ohne Antwort: Issue-Abgleich nicht möglich – in wochen-kennza
 fi
 
 # Um 08:00 kann der Nachtlauf noch laufen (hart beendet um 09:00): auf ihn bis
-# 09:15 warten, auf einen CI-Lauf bis zu 90 Minuten, auf alles andere nicht.
+# 09:15 warten. Danach wartet die Wochenprüfung wie der Nachtlauf (woche_warten und
+# nachtlauf_warten in vorpruefung.zsh; Maintainer 18.11.2026: „ja die wochenprüfung
+# ebenfalls“, vorher fest 90 Minuten nur auf die CI): CI bis zu ihrem Ende, längstens
+# 10:00; Testläufe 60, release.sh/publish.sh 20 Minuten; andere Sitzung, Windows-VM und
+# ungespeicherte Änderungen sofort auslassen. Grenze 10:00: eine CI, die mit dem Ende
+# der Push-Sperre um 09:00 beginnt, ist auch dunkel (rund 50 Minuten) vorher fertig;
+# länger hielte die Tagesroutine auf, die Sa/So ab 09:00 wartet, solange die Prüfung
+# läuft oder wartet. Nach 10:00 von Hand gestartet: CI höchstens 90 Minuten.
 # Der Trockenlauf testet nichts und darf neben allem laufen. Die Doku-Prüfung
 # ändert nur .md-Dateien und testet nichts: CI, Testläufe und VM stören sie
 # nicht, nur der Nachtlauf, andere Sitzungen am Repo und release/publish.
-belegt_woche() {
-  [[ -e $DIR/lauf.lock ]] && kill -0 $(<$DIR/lauf.lock) 2>/dev/null && { print "Nachtlauf"; return 0 }
-  belegt
-}
 if [[ -z $TROCKEN ]]; then
-  NACHT_BIS=$(date -j -v9H -v15M -v0S +%s) CI_WARTE=0
-  while GRUND=$(belegt_woche); do
-    if [[ $GRUND == Nachtlauf ]]; then
-      (( $(date +%s) < NACHT_BIS )) || break
-    elif [[ -n $DOKU && $GRUND == (CI-*|Testlauf*|Thunderbird mit Marionette|Marionette-Port*|Lauf in der Windows-VM) ]]; then
-      break
-    elif [[ $GRUND == CI-* ]]; then
-      (( CI_WARTE++ < 18 )) || break
-    else
-      break
-    fi
-    log "warte: $GRUND"
-    sleep 300
-  done
-  if GRUND=$(belegt_woche) && ! [[ -n $DOKU && $GRUND == (CI-*|Testlauf*|Thunderbird mit Marionette|Marionette-Port*|Lauf in der Windows-VM) ]]; then
+  NACHT_BIS=$(date -j -v9H -v15M -v0S +%s)
+  WARTE_GRENZE=$(date -j -v10H -v0M -v0S +%s)
+  (( $(date +%s) >= WARTE_GRENZE )) && WARTE_GRENZE=$(( $(date +%s) + 5400 ))
+  # vorher verwaiste Test-Thunderbird beenden (verwaiste_tb_beenden, lauf-hilfen.zsh; Umbau P2 K2, Satz P2 des
+  # Maintainers 25.11.2026); tut nichts, solange ein Testlauf oder die CI läuft, Zeile ins Protokoll
+  verwaiste_tb_beenden >/dev/null
+  if ! GRUND=$(woche_warten $NACHT_BIS $WARTE_GRENZE $DOKU); then
     log "ausgelassen: $GRUND"
     notbericht "ausgelassen" "$GRUND"
     push "$NAME $TAG ausgelassen: $GRUND"

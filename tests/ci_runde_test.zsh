@@ -37,15 +37,27 @@ lauf() {
   jq -n --argjson id $id --arg t $t --arg art $art --arg ev $ev --arg sha $sha '
     def j($n; $c): {name: $n, conclusion: $c, status: (if $c == "" then "in_progress" else "completed" end), steps: []};
     def testjobs($l; $m; $w): [j("linux (release)"; $l), j("linux (beta)"; $l), j("linux (esr)"; $l), j("mac"; $m), j("windows"; $w)];
+    # Linux geteilt (test.yml seit 29.11.2026): je Kanal zwei Hälften, dazu Job teile; $r: Ergebnis von „linux (esr, 2/2)“
+    def geteilt($r; $t; $m): [("release", "beta", "esr") as $k | (1, 2) as $n | "linux (\($k), \($n)/2)"
+                               | j(.; (if . == "linux (esr, 2/2)" then $r else "success" end))] + [j("teile"; $t), j("mac"; $m), j("windows"; "success")];
+    # vier Teile je Kanal (test.yml seit 4.12.2026, Plan Prüfzeit Nr. 7); $r: Ergebnis von „linux (beta, 3/4)“
+    def viertel($r; $t; $m): [("release", "beta", "esr") as $k | (1, 2, 3, 4) as $n | "linux (\($k), \($n)/4)"
+                               | j(.; (if . == "linux (beta, 3/4)" then $r else "success" end))] + [j("teile"; $t), j("mac"; $m), j("windows"; "success")];
     ({gruen: testjobs("success"; "success"; "success"), macrot: testjobs("success"; "failure"; "success"),
       linuxrot: [j("linux (release)"; "success"), j("linux (beta)"; "failure"), j("linux (esr)"; "success"), j("mac"; "skipped"), j("windows"; "skipped")],
       release: testjobs("skipped"; "skipped"; "skipped"), gezielt: testjobs("skipped"; "success"; "skipped"),
       wgrot: testjobs("success"; "success"; "success"), laeuft: testjobs("success"; ""; ""),
       ohnewin: testjobs("success"; "success"; "skipped"), wingruen: testjobs("skipped"; "skipped"; "success"),
-      winrot: testjobs("skipped"; "skipped"; "failure"), winteil: testjobs("skipped"; "skipped"; "success")}[$art]) as $tj
+      winrot: testjobs("skipped"; "skipped"; "failure"), winteil: testjobs("skipped"; "skipped"; "success"),
+      tgruen: geteilt("success"; "success"; "success"), thalbrot: geteilt("failure"; "skipped"; "skipped"),
+      tteilerot: geteilt("success"; "failure"; "success"), tohneteile: geteilt("success"; "success"; "success") | map(select(.name != "teile")),
+      vgruen: viertel("success"; "success"; "success"), vrot: viertel("failure"; "skipped"; "skipped"),
+      vohne4: viertel("success"; "success"; "success") | map(select(.name | test(", 4/4\\)$") | not))}[$art]) as $tj
     | {databaseId: $id, createdAt: $t, updatedAt: $t, status: (if $art == "laeuft" then "in_progress" else "completed" end),
        conclusion: ({gruen: "success", macrot: "failure", linuxrot: "failure", release: "success", gezielt: "success", wgrot: "success", laeuft: "",
-                     ohnewin: "success", wingruen: "success", winrot: "failure", winteil: "success"}[$art]),
+                     ohnewin: "success", wingruen: "success", winrot: "failure", winteil: "success",
+                     tgruen: "success", thalbrot: "failure", tteilerot: "failure", tohneteile: "success",
+                     vgruen: "success", vrot: "failure", vohne4: "success"}[$art]),
        event: $ev, headSha: $sha, displayTitle: "Lauf \($id) \($art)",
        jobs: ([{name: "changes", conclusion: "success", status: "completed",
                 steps: (if ($art | IN("gezielt", "wingruen", "winrot", "winteil")) then [{name: "Gezielter Lauf", conclusion: "success"}] else [{name: "Gezielter Lauf", conclusion: "skipped"}] end)
@@ -110,6 +122,24 @@ pruefe "Windows-Lauf zu anderem Commit zählt nicht" '! ci_vollrunde_24h $T/d.js
 pruefe "Push + roter Windows-Lauf: keine Vollrunde" '! ci_vollrunde_24h $T/d.json'
 { lauf 40 3 ohnewin push shaW; lauf 41 2 winteil workflow_dispatch shaW } | daten
 pruefe "Push + Windows-Lauf nur mit Teil der Prüfungen: keine Vollrunde" '! ci_vollrunde_24h $T/d.json'
+
+# 8c. Linux geteilt (je Kanal „linux (<kanal>, 1/2)“ und „…, 2/2“, Job teile): alle sechs Hälften, teile und mac zählen
+lauf 45 3 tgruen | daten
+pruefe "geteilt: alle Hälften, teile und mac grün → grün" '[[ $(ci_einstufen $T/d.json | grep "^45 ") == "45 grün"* ]]'
+pruefe "geteilt: grüne Runde ist Vollrunde" '[[ $(ci_vollrunde_24h $T/d.json) == 45 ]]'
+lauf 46 3 thalbrot | daten
+pruefe "geteilt: eine Hälfte rot → rot, keine Vollrunde" '[[ $(ci_einstufen $T/d.json | grep "^46 ") == "46 rot"* ]] && ! ci_vollrunde_24h $T/d.json'
+lauf 47 3 tteilerot | daten
+pruefe "geteilt: Job teile rot → rot, nicht grün" '[[ $(ci_einstufen $T/d.json | grep "^47 ") == "47 rot"* ]] && ! ci_tage_seit_gruen $T/d.json'
+lauf 48 3 tohneteile | daten
+pruefe "geteilt: ohne Job teile nicht grün" '! ci_tage_seit_gruen $T/d.json && ! ci_vollrunde_24h $T/d.json'
+# 8d. vier Teile je Kanal („linux (<kanal>, 1/4)“ bis „…, 4/4“, Plan Prüfzeit Nr. 7): alle zwölf Teile, teile und mac zählen
+lauf 49 3 vgruen | daten
+pruefe "vier Teile: alle zwölf, teile und mac grün → grün und Vollrunde" '[[ $(ci_einstufen $T/d.json | grep "^49 ") == "49 grün"* && $(ci_vollrunde_24h $T/d.json) == 49 ]]'
+lauf 50 3 vrot | daten
+pruefe "vier Teile: ein Teil rot → rot, keine Vollrunde" '[[ $(ci_einstufen $T/d.json | grep "^50 ") == "50 rot"* ]] && ! ci_vollrunde_24h $T/d.json'
+lauf 51 3 vohne4 | daten
+pruefe "vier Teile: fehlt ein Teil je Kanal, nicht grün" '! ci_tage_seit_gruen $T/d.json && ! ci_vollrunde_24h $T/d.json'
 
 # 9. nach 04:30 nicht neu starten (Grenze in Wiener Zeit)
 lauf 12 26 gruen | daten
@@ -177,11 +207,35 @@ pz 61 $GRUEN "mac${TAB}Test hell${TAB}FEHLER${TAB}Mailkopf: Abstand"
 { lauf 60 80m macrot; lauf 61 40m macrot } | daten
 pruefe "Teil repariert: Kalender repariert" '[[ $(rep) == "repariert 61 sha61" ]]'
 pruefe "Teil repariert: Mailkopf bleibt rot" '[[ $(rep x $JETZT sha60 "Mailkopf: Abstand") == rot ]]'
+# Fix-Lauf ohne Windows (nachts läuft Windows nur einmal vor dem Release; 14.11.: Mac-Lauf 43555831729 grün, nicht erkannt)
+pz 60 $ROT
+{ lauf 60 80m macrot; lauf 67 40m ohnewin } | daten; pz 67 $GRUEN
+pruefe "rot → Fix → grün ohne Windows-Job: repariert" '[[ $(rep) == "repariert 67 sha67" ]]'
+# Lauf, in dem der rote Job nicht lief (nur Linux), ändert nichts
+{ lauf 60 80m macrot; lauf 68 40m linuxrot } | daten; pz 68 "linux (beta)${TAB}Test${TAB}FEHLER${TAB}Mailkopf: Abstand"
+pruefe "späterer Lauf ohne Mac-Job: bleibt rot" '[[ $(rep) == rot ]]'
 # gezielter Lauf grün zählt nicht; abgebrochener Schritt: Job später grün = repariert
 { lauf 60 80m macrot; lauf 66 40m gezielt workflow_dispatch } | daten; pz 66 $GRUEN
 pruefe "gezielter Lauf grün: zählt nicht" '[[ $(rep) == rot ]]'
 { lauf 60 80m macrot; lauf 61 40m gruen } | daten
 pruefe "abgebrochener Schritt, Job später grün: repariert" '[[ $(rep x $JETZT sha60 "Schritt „Test hell“ abgebrochen") == "repariert 61 sha61" ]]'
+# Prüfung danach entfernt (Revert über tests/rot-nebenzweig.sh, Bericht 2026-11-19-rot-regel.md L7): späterer Lauf
+# mit grünem Job und anderen Prüfungen im selben Schritt, die rote fehlt → „entfernt“, kein „rot“ (kein Board-Eintrag
+# für eine Prüfung, die es auf main nicht mehr gibt)
+pz 60 $ROT
+{ lauf 60 80m macrot; lauf 69 40m gruen } | daten; pz 69 "mac${TAB}Test hell${TAB}OK${TAB}Mailkopf: Abstand"
+pruefe "Prüfung danach entfernt (Job grün, Schritt lief): entfernt" '[[ $(rep) == "entfernt 69 sha69" ]]'
+{ lauf 60 80m macrot; lauf 69 40m macrot } | daten
+pruefe "Prüfung fehlt, Job rot (Abbruch mittendrin): bleibt rot" '[[ $(rep) == rot ]]'
+{ lauf 60 80m macrot; lauf 69 40m gruen } | daten; pz 69 "linux (release)${TAB}Test${TAB}OK${TAB}Mailkopf: Abstand"
+pruefe "Prüfung fehlt, Schritt lief nicht (keine Zeilen): bleibt rot" '[[ $(rep) == rot ]]'
+pz 69 "mac${TAB}Test hell${TAB}OK${TAB}Mailkopf: Abstand"
+{ lauf 60 80m macrot; lauf 69 40m gruen; lauf 63 20m macrot } | daten; pz 63 $ROT
+pruefe "entfernt, später wieder da und rot: rot" '[[ $(rep) == rot ]]'
+pz 60 $ROT; pz 69 "mac${TAB}Test hell${TAB}OK${TAB}Mailkopf: Abstand"
+{ lauf 60 80m macrot; lauf 69 40m gruen } | daten
+pruefe "ci-waechter.sh: Zustand „entfernt“ ohne Board-Eintrag (nur Zeile, continue)" '[[ $(sed -n "/zustand == entfernt/,/^    fi/p" $HIER/ci-waechter.sh | grep -cE "bericht_zeile|continue") == 2 ]]'
+pruefe "abgebrochener Schritt nie „entfernt“" '[[ $(rep x $JETZT sha60 "Schritt „Test hell“ abgebrochen") == "repariert 69 sha69" ]]'
 
 # --- Daten holen und Abschluss mit gh-Attrappe (Funktion überdeckt das Programm) ---
 FIX=$T/fix; mkdir -p $FIX
@@ -283,6 +337,11 @@ print '{"items":[{"id":"PI_2","status":"Done","title":"Tests: CI rot – mac: Ka
 BOARD_DATEI=$T/board2.json waechter; RC=$?
 pruefe "Wächter --lauf: ohne offenen Eintrag neu angelegt" '(( RC == 0 )) && grep -q "item-create.*Tests: CI rot – mac: Kalender: Scrollen ruckelt" $T/aufrufe'
 pruefe "Wächter --lauf: windows-github rot ohne Eintrag" '! grep -q windows-github $T/aufrufe'
+# pausierter Eintrag (Status „Pausiert“, 22.11.2026) zur selben Prüfung: nicht ergänzt, Status unverändert, neuer Eintrag
+print '{"items":[{"id":"PI_3","status":"Pausiert","title":"Tests: CI rot – mac: Kalender: Scrollen ruckelt","content":{"id":"DI_3","body":"alt"}}]}' > $T/board3.json
+: > $T/aufrufe
+BOARD_DATEI=$T/board3.json waechter; RC=$?
+pruefe "Wächter --lauf: pausierter Eintrag bleibt liegen, rote Prüfung neu angelegt" '(( RC == 0 )) && grep -q "item-create.*Tests: CI rot – mac: Kalender: Scrollen ruckelt" $T/aufrufe && ! grep -q "DI_3" $T/aufrufe && ! grep -q "PI_3" $T/aufrufe'
 : > $T/aufrufe
 BOARD_KAPUTT=1 BOARD_DATEI=$T/board1.json waechter; RC=$?
 pruefe "Wächter --lauf: Board nicht lesbar → Exitcode 3, nichts angelegt" '(( RC == 3 )) && [[ ! -s $T/aufrufe ]]'
@@ -307,6 +366,8 @@ pruefe "Nacht repariert: Zeile für den Bericht auf stdout" 'grep -qx -- "- CI r
 pruefe "Nacht repariert, nachgeholt: Zeile im Nachtlauf-Bericht" 'grep -qx -- "- CI rot, in derselben Nacht repariert: mac: $P (rot: Lauf 70, grün: Lauf 71, Commit sha71)" $W/halo-berichte/2026-11-07-nachtlauf.md'
 nacht $T/board2.json; RC=$?
 pruefe "Nacht repariert, kein offener Eintrag: kein Eintrag" '(( RC == 0 )) && [[ ! -s $T/aufrufe ]]'
+nacht $T/board3.json; RC=$?
+pruefe "Nacht repariert, nur pausierter Eintrag: nicht geschlossen, nichts geändert" '(( RC == 0 )) && [[ ! -s $T/aufrufe ]]'
 pruefe "Bericht-Zeile nicht doppelt" '[[ $(grep -c "Lauf 70, grün: Lauf 71" $W/halo-berichte/2026-11-07-nachtlauf.md) == 1 ]]'
 { lauf 70 80m macrot; lauf 71 40m gruen workflow_dispatch sha70 } | daten
 nacht $T/board2.json; RC=$?

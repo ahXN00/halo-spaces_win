@@ -3,6 +3,19 @@
 Changes in this fork compared with [halo.spaces](https://github.com/sruf79/halo-spaces). Upstream's
 own release notes are on its [Releases](https://github.com/sruf79/halo-spaces/releases) page.
 
+## Merged halo.spaces 3.44.1, 2026-12-09
+
+**Tested with Thunderbird on Windows 11 at 125 % scaling: full light run 635/658. All remaining failures also fail on plain upstream on the same machine. Dark run skipped**
+
+### ✨ New features
+- **Merged upstream halo.spaces 3.44.1** (one-piece capsule buttons with new shadows, PST import, split code files, many fixes)
+- **Inter font on Windows**, bundled by upstream to match Apple's SF Pro (replaces Segoe UI Variable in the interface; mail text and printouts keep Segoe UI Variable)
+- **Windows changes carried into upstream's new file layout** (print in the context menu and whole-conversation print, add-on buttons in conversations, Alt menu bars, "On This PC", Favourites option, weather temperature)
+
+### 🐛 Fixes
+- **No "Say Thanks" PayPal / Buy Me a Coffee panel, no "Recommend"** in the help window or Settings (fork rule: no feedback or donate)
+- **Removed translations of settings upstream dropped**
+
 ## Printing, 2026-11-15
 
 **Tested with Thunderbird on Windows 11 at 125 % scaling: targeted checks pass (context menu, all conversation checks)**

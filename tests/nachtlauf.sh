@@ -9,13 +9,14 @@ export HALO_LAUF=nachtlauf
 # ändert den Checkout).
 #   nachtlauf.sh <Repo-Ordner>
 #   nachtlauf.sh --push-test <Text>     nur eine Testnachricht aufs iPhone
-#   nachtlauf.sh --trocken [<Repo>]     nur Zweig-Aufräumen und CI-Abschluss proben (tests/ci-runde.zsh): zeigt, was er
+#   nachtlauf.sh --trocken [<Repo>]     nur Aufräumen (tests/aufraeumen.sh) und CI-Abschluss proben (tests/ci-runde.zsh): zeigt, was er
 #                                       löschen, eintragen bzw. starten würde – kein Push, kein workflow run, kein Board
 # Nach Claudes Arbeit (auch wenn die Vorprüfung nichts fand) der CI-Abschluss aus tests/ci-runde.zsh
 # (Entscheidung des Maintainers vom 7.11.2026): rote Prüfungen der CI-Läufe dieser Nacht ins Board,
 # Vollrunde (ziel=alle), wenn seit 24 Stunden keine lief und der Lauf nichts CI-Auslösendes gepusht hat,
 # Zeile „Letzte vollständig grüne Runde“ im Bericht. Fehler dort brechen nichts ab (VOLLRUNDE-FEHLER,
-# EINTRAG-FEHLER in Protokoll und uebersprungen.log).
+# EINTRAG-FEHLER in Protokoll und uebersprungen.log). Danach rot_abschluss: neue Zweige pruef/rot-* an neon,
+# Warnung bei Reverts ohne Zählerzeile (19.11.2026).
 # Schreibt immer einen Bericht nach ~/halo-berichte/<datum>-nachtlauf.md – auch
 # wenn ausgelassen, pausiert, nichts zu tun oder die Tests rot – und schickt
 # eine Zeile davon aufs iPhone (Push der Claude-App über die Sitzung
@@ -23,8 +24,10 @@ export HALO_LAUF=nachtlauf
 # Pausieren: nur über ~/halo-nacht/pausen.txt (pause_setzen in tests/lauf-hilfen.zsh, mit Ablaufzeit).
 # HALO_NACHT_AB=JJJJ-MM-TT: vorher kein Lauf (Standard 2026-11-04).
 # Volldampf (Maintainer 13.11.2026, docs/testrechner.md „Volldampf“, ~/halo-nacht/volldampf.txt): Zeile
-# „Volldampf: …“ im Auftrag, vor jeder Runde Wochenlimit prüfen (beendet Volldampf dauerhaft), solange aktiv
-# Fortsetzungen bis 08:00, höchstens acht, Grenze zwölf nicht gepushte Commits; Vermerk in „Kurz:“ und Bericht.
+# „Volldampf: …“ im Auftrag, vor jeder Runde Wochenlimit prüfen (pausiert Volldampf bis zum freien Reset, 18.11.2026), solange aktiv
+# Fortsetzungen bis 08:45 (16.11.2026, vorher 08:00); Grenzen VD_FORTSETZ_MAX Fortsetzungen und VD_MAX_COMMITS nicht
+# gepushte Commits (Maintainer 17.11.2026 „volldampf bedeutet maximale produktivität“: praktisch aufgehoben, Bremse
+# sind 08:45 und das Wochenlimit); Vermerk in „Kurz:“ und Bericht.
 # Ohne Datei bzw. ohne gültiges Fenster ändert sich nichts.
 emulate -L zsh
 setopt extendedglob
@@ -52,6 +55,7 @@ FERTIG=$DIR/$TAG.fertig
 LOCK=$DIR/lauf.lock
 START=$(date +%s)
 ENDE=$(date -j -v8H -v0M -v0S +%s)       # nach 08:00 nicht mehr fortsetzen
+NACHT_ENDE_TEXT=08:00
 HART=$(date -j -v9H -v0M -v0S +%s)       # um 09:00 wird claude beendet
 # zeit, log, push (Zeile aufs iPhone) und belegt: gemeinsam mit den anderen Läufen
 source ${0:A:h}/lauf-hilfen.zsh
@@ -78,56 +82,121 @@ ci_abschluss() {
   { print; print "## CI-Runde der Nacht (nachtlauf.sh)"; print; print -r -- $zeilen } >> $BERICHT
 }
 
-# Verwaiste Zweige claude/… auf GitHub löschen (Entscheidung des Maintainers vom 7.11.2026, Board
-# „Ablauf: Nachtlauf räumt verwaiste claude/-Zweige auf GitHub auf“): Cloud-Sitzungen lassen ihren
-# Zweig nach dem Push nach main stehen (die Cloud-Prüfung verlangt ihn, Löschen aus der Cloud scheitert
-# teils mit 403). Gelöscht wird nur, wenn 1. der Name mit claude/ beginnt (nie rest/… o. a.), 2. der Zweig
-# keine Commits über origin/main hinaus hat (umgeschriebene Commits nach einem Rebase zählen als eigene:
-# im Zweifel bleibt er) und 3. kein offener Pull Request ihn nutzt. Je Zweig eine Zeile; nie ein Abbruch.
-#   zweige_aufraeumen <Repo> [trocken]
-zweige_aufraeumen() {
-  local repo=$1 trocken=$2 b offen n=0
-  if ! git -C $repo fetch -q --prune origin 2>/dev/null; then
-    print -r -- "- git fetch fehlgeschlagen, nichts gelöscht"
+# Aufräumen unbenötigter Reste mit Risiko null (Maintainer 14.11.2026, Wortlaut in ENTSCHEIDUNGEN.md;
+# tests/aufraeumen.sh): Arbeitskopien der Hilfsagenten, tote Sperrdateien, in main enthaltene Zweige
+# claude/…, rest/…, pruef/… (ersetzt das Zweig-Aufräumen vom 7.11.2026). Claude ruft es in Schritt 6a des
+# Auftrags auf und schreibt „## Aufgeräumt“ in den Bericht. Hier der Rückfall (auch bei „übersprungen“):
+# fehlt der Abschnitt, hängt das Skript ihn an; sonst nur eine Nachlese, wenn noch etwas entfernt wurde.
+# Nie ein Abbruch.
+AUFR=${0:A:h}/aufraeumen.sh
+aufraeumen_abschluss() {
+  local zeilen
+  if [[ ! -r $AUFR ]]; then
+    log "Aufräumen: $AUFR fehlt"
+    { print; print "## Aufgeräumt (nachtlauf.sh)"; print; print -r -- "- aufraeumen.sh fehlt in ${AUFR:h}, nichts aufgeräumt" } >> $BERICHT
     return 0
   fi
-  if ! offen=$(gh pr list -R sruf79/halo-spaces --state open -L 200 --json headRefName --jq '.[].headRefName' 2>/dev/null); then
-    print -r -- "- offene Pull Requests nicht lesbar, nichts gelöscht"
-    return 0
+  zeilen=$(LOG=$LOG zsh $AUFR $REPO 2>&1)
+  log "Aufräumen: ${zeilen//$'\n'/ | }"
+  if ! grep -q '^## Aufgeräumt' $BERICHT 2>/dev/null; then
+    { print; print "## Aufgeräumt (nachtlauf.sh)"; print; print -r -- $zeilen } >> $BERICHT
+  elif [[ $zeilen != Aufgeräumt:\ 0* ]]; then
+    { print; print "## Aufgeräumt, Nachlese (nachtlauf.sh)"; print; print -r -- $zeilen } >> $BERICHT
   fi
-  for b in $(git -C $repo for-each-ref --format='%(refname:strip=3)' 'refs/remotes/origin/claude/'); do
-    n=$((n + 1))
-    if [[ -n $(git -C $repo rev-list -n 1 origin/main..origin/$b 2>/dev/null) ]]; then
-      print -r -- "- bleibt: $b (eigene Commits über main hinaus)"
-    elif print -r -- $offen | grep -qxF -- $b; then
-      print -r -- "- bleibt: $b (offener Pull Request)"
-    elif [[ -n $trocken ]]; then
-      print -r -- "- würde löschen: $b"
-    elif git -C $repo push -q origin --delete $b 2>/dev/null; then
-      print -r -- "- gelöscht: $b"
-    else
-      print -r -- "- Löschen fehlgeschlagen: $b"
-    fi
-  done
-  (( n )) || print -r -- "- keine Zweige claude/… auf GitHub"
+  return 0
 }
 
-# hängt die Zeilen an den Bericht. Nie ein Abbruch.
-zweige_abschluss() {
+# Rote Nebenzweige (docs/release.md „Rote Änderung auf einen Nebenzweig“, Maintainer 18.11.2026: „opus soll hier eine
+# lösung finden damit die regel ab sofort für alle sessions und agents und wächter aktiv ist“; Bericht
+# ~/halo-berichte/2026-11-19-rot-regel.md): mechanischer Auslöser nach Laufende, kein Claude. Neue Zweige pruef/rot-*
+# (von tests/rot-nebenzweig.sh, noch nicht in ~/halo-nacht/rot-gemeldet.txt) gehen mit der Modellstufe aus
+# rot-zaehler.txt an neon (an_neon, kein iPhone-Push), neon startet die Untersuchung. Nachkontrolle: Reverts auf main seit
+# Beginn des Laufs ohne Zählerzeile für den zurückgenommenen Commit → WARNUNG im Bericht (Rücknahme an
+# tests/rot-nebenzweig.sh vorbei). Zeilen auf stdout; nie ein Abbruch. Nicht zugestellt: bleibt offen, nächster Lauf
+# meldet erneut. Zum Proben: HALO_ROT_GEMELDET (Datei), HALO_PUSH_TROCKEN=1, ROT_TROCKEN=1 (nichts vermerkt).
+rot_zweige_abschluss() {   # <Start-Epoch>
+  local start=$1 gemeldet=${HALO_ROT_GEMELDET:-$DIR/rot-gemeldet.txt} zaehler=$(rot_datei) z zw k st c x text= n=0
+  local -a neu
+  for zw in $(git -C $REPO for-each-ref --format='%(refname:short)' 'refs/heads/pruef/rot-*' 2>/dev/null); do
+    [[ -r $gemeldet ]] && grep -qxF -- $zw $gemeldet && continue
+    # Ganz in main enthalten: keine zurückgenommene Änderung (rot-nebenzweig.sh legt sie als Commit über main hinaus),
+    # sondern ein Arbeitszweig mit passendem Namen (21.11.: pruef/rot-lokal-1119 und pruef/rot-regel-1119 gemeldet)
+    git -C $REPO merge-base --is-ancestor $zw main 2>/dev/null && continue
+    neu+=($zw)
+  done
+  for zw in $neu; do
+    z=$( [[ -r $zaehler ]] && awk -F'\t' -v z=$zw '$3 == z' $zaehler | tail -1)
+    k=$(print -r -- $z | cut -f2) st=$(print -r -- $z | cut -f4) c=$(print -r -- $z | cut -f5)
+    if [[ -n $st ]]; then st="Modellstufe: $st. Rot in 14 Tagen → $(rot_wort $st)"
+    else st="Modellstufe: unbekannt (keine Zählerzeile) → Opus"; fi
+    text+="- $zw (Commit ${${c:-$(git -C $REPO log -1 --format=%H $zw 2>/dev/null)}[1,7]}${k:+, Schlüssel $k}: $(git -C $REPO log -1 --format=%s $zw 2>/dev/null | cut -c1-100)); $st"$'\n'
+  done
+  if (( ${#neu} )); then
+    print -r -- "- Neue rote Nebenzweige: ${#neu}"
+    print -rn -- $text
+    if an_neon "[nachtlauf] Rote Nebenzweige der Nacht $TAG (tests/rot-nebenzweig.sh):
+${text}Bitte je Zweig die Untersuchung mit dem genannten Modell und Skill systematic-debugging auf dem Zweig starten (docs/release.md „Rote Änderung auf einen Nebenzweig“, AGENTS.md „Rot bleibt rot“); der Fix kommt mit dem Zweig zurück nach main, Board-Karte laut Notiz.
+neon kümmert sich." nachtlauf; then
+      [[ -n $ROT_TROCKEN ]] || print -rl -- $neu >> $gemeldet
+      print -r -- "- an neon gemeldet"
+    else
+      print -r -- "- WARNUNG: Meldung an neon nicht zugestellt (AN-NEON-FEHLER), der nächste Lauf meldet erneut"
+    fi
+  else
+    print -r -- "- Neue rote Nebenzweige: keine"
+  fi
+  # Nachkontrolle: Reverts seit Beginn des Laufs ohne Zählerzeile
+  for z in ${(f)"$(git -C $REPO log main --since=@$start --format='%h%x09%b' --grep='This reverts commit' 2>/dev/null | grep -E '^[0-9a-f]{7,}\t|This reverts commit')"}; do
+    [[ $z == (#b)([0-9a-f](#c7,))$'\t'* ]] && c=$match[1]
+    [[ $z == (#b)*'This reverts commit '([0-9a-f](#c7,40))* ]] || continue
+    x=$match[1]
+    if [[ ! -r $zaehler ]] || ! awk -F'\t' -v x=$x 'index($5, substr(x, 1, 7)) == 1 || index(x, $5) == 1 && length($5) >= 7 { f = 1 } END { exit !f }' $zaehler; then
+      print -r -- "- WARNUNG: Revert $c nimmt ${x[1,7]} zurück, ohne Zählerzeile in rot-zaehler.txt – war es wegen roter CI, lief es an tests/rot-nebenzweig.sh vorbei (Nebenzweig, Zähler und Board-Notiz fehlen; nachholen nach docs/release.md)"
+      n=$((n + 1))
+    fi
+  done
+  (( n )) || print -r -- "- Nachkontrolle: kein Revert seit Beginn des Laufs ohne Zählerzeile"
+  return 0
+}
+rot_abschluss() {
   local zeilen
-  zeilen=$(zweige_aufraeumen $REPO)
-  log "Zweige: ${zeilen//$'\n'/ | }"
-  { print; print "## Verwaiste Zweige claude/… (nachtlauf.sh)"; print; print -r -- $zeilen } >> $BERICHT
+  zeilen=$(rot_zweige_abschluss $START 2>&1)
+  log "Rote Nebenzweige: ${zeilen//$'\n'/ | }"
+  { print; print "## Rote Nebenzweige (nachtlauf.sh)"; print; print -r -- $zeilen } >> $BERICHT
+}
+
+# Kopien in ~/.config/halo-spaces gegen den Repo-Stand prüfen (nur lesen, tests/sk-paare.zsh): veraltete oder fehlende
+# Kopie geht per an_neon an neon (Maintainer 7.12.2026); nichts zu melden, wenn alles aktuell ist. Nie ein Abbruch.
+kopien_abschluss() {
+  local sk=$REPO/tests/sk-paare.zsh
+  [[ -r $sk ]] || { log "Kopien: $sk fehlt"; return 0 }
+  ( source $sk && sk_kopien_melden $REPO/tests $SK_DIR ) >/dev/null 2>&1
+  log "Kopien-Prüfung beendet"
+  return 0
+}
+
+# Werkzeug-Stand (tests/werkzeug-stand.zsh, Maintainer 7.12.2026): Version und Prüfsumme der Programme mit macOS-Freigabe
+# nach ~/halo-nacht/werkzeug-stand.tsv; eine Änderung schreibt dort „Berechtigung neu freigeben: …“ (Morgenbrief, Grund e).
+# Ausgabe nur ins Protokoll; höchstens 60 Sekunden, ein Fehler bricht nie ab.
+werkzeug_abschluss() {
+  local wz=$REPO/tests/werkzeug-stand.zsh aus
+  [[ -r $wz ]] || { log "Werkzeug-Stand: $wz fehlt"; return 0 }
+  if (( $+commands[perl] )); then aus=$(perl -e '$t = shift; $p = fork; if (!$p) { setpgrp(0, 0); exec @ARGV; exit 127 } $SIG{ALRM} = sub { kill "KILL", -$p; exit 124 }; alarm $t; waitpid($p, 0); exit($? >> 8)' 60 zsh $wz </dev/null 2>&1)
+  else aus=$(zsh $wz </dev/null 2>&1); fi
+  log "${${aus//$'\n'/ | }:-Werkzeug-Stand: ohne Ausgabe beendet}"
+  return 0
 }
 
 if [[ -n $TROCKEN ]]; then
   # Probelauf: Protokoll in eine Wegwerf-Datei (die echte würde der CI-Wächter als Nachtfenster lesen),
   # Beginn der Nacht = heute 01:30
   LOG=$(mktemp) CI_TROCKEN=1
-  print "Zweige (Probelauf, nichts gelöscht):"
-  zweige_aufraeumen $REPO trocken
+  print "Aufräumen (Probelauf, nichts entfernt):"
+  zsh $AUFR --trocken $REPO
   print "CI-Abschluss (Probelauf, $(zeit)):"
   ci_nacht_abschluss $(date -j -v1H -v30M -v0S +%s) $HART
+  print "Rote Nebenzweige (Probelauf, nichts gemeldet oder vermerkt):"
+  HALO_PUSH_TROCKEN=1 ROT_TROCKEN=1 rot_zweige_abschluss $(date -j -v1H -v30M -v0S +%s)
   print "Protokoll: $(<$LOG)"
   rm -f $LOG
   exit 0
@@ -154,6 +223,7 @@ notbericht() {
     print "Kurz: $titel${grund:+ – $grund}"
     print
     print "$(zeit), $(hostname -s)"
+    [[ -n $VERWAIST ]] && { print; print -r -- "$VERWAIST" }
     if [[ -n $3 ]]; then
       print
       print "## Commits dieser Nacht"
@@ -197,14 +267,17 @@ print $$ > $LOCK
 trap 'rm -f $LOCK; pausen_aufraeumen; volldampf_aufraeumen' EXIT
 
 # --- läuft schon etwas anderes? Der Lauf des Maintainers geht immer vor (belegt) ---
-# ein CI-Lauf dauert knapp eine Stunde – darauf bis zu 90 Minuten warten, auf alles andere nicht
-for i in {1..18}; do
-  GRUND=$(belegt) || break
-  [[ $GRUND == CI-* ]] || break
-  log "warte: $GRUND"
-  sleep 300
-done
-if GRUND=$(belegt); then
+# Warten (Maintainer 18.11.2026, nachtlauf_warten in tests/vorpruefung.zsh; vorher 90 Minuten nur auf die CI):
+# CI bis zu ihrem Ende, längstens 03:30 (dann bleiben bis 06:30 drei Stunden für Arbeit, CI-Runde und Release und
+# die Vollrunde startet noch vor 04:30); Testläufe 60 Minuten, release.sh/publish.sh 20 Minuten; andere Sitzung,
+# Windows-VM und Reste sofort auslassen. Nach 03:30 von Hand gestartet: CI wie früher höchstens 90 Minuten.
+# Vorher verwaiste Test-Thunderbird beenden und alte Testprofile löschen (verwaiste_tb_beenden, lauf-hilfen.zsh; Maintainer
+# 25.11.2026: „ich brauche einen Automatismus damit solche Situationen automatisch gelöst werden“): ein Rest eines
+# abgebrochenen Laufs hielt den Nachtlauf sonst als „Thunderbird mit Marionette“ bis zur Wartegrenze auf
+VERWAIST=$(verwaiste_tb_beenden)
+WARTE_GRENZE=$(date -j -v3H -v30M -v0S +%s)
+(( $(date +%s) >= WARTE_GRENZE )) && WARTE_GRENZE=$(( $(date +%s) + 5400 ))
+if ! GRUND=$(nachtlauf_warten $WARTE_GRENZE); then
   log "ausgelassen: $GRUND"
   notbericht "ausgelassen" "$GRUND"
   push "Nachtlauf $TAG ausgelassen: $GRUND"
@@ -224,29 +297,43 @@ if GRUND=$(nachtlauf_arbeit); then
 else
   uebersprungen nachtlauf "$GRUND"
   notbericht "übersprungen" "nichts zu tun: $GRUND"
-  zweige_abschluss
+  aufraeumen_abschluss
   ci_abschluss
+  werkzeug_abschluss
   log "Ende"
   exit 0
 fi
 
 # --- Volldampf: nur mit Zeile in ~/halo-nacht/volldampf.txt. Vor jeder Runde (auch vor dem Director-Plan und
-# vor Fortsetzungen) Wochenlimit prüfen: nur bei offenem Fenster ein kontingent.sh-Aufruf (Haiku); ab
-# VOLLDAMPF_WOCHE_ENDE dauerhaft beendet (lauf-hilfen.zsh). Setzt VD_STATUS und die Fortsetzungs-Grenzen. ---
+# vor Fortsetzungen) Wochenlimit prüfen: nur bei offenem (auch pausiertem) Fenster ein kontingent.sh-Aufruf (Haiku); ab
+# VOLLDAMPF_WOCHE_ENDE pausiert, nach erkanntem freiem Reset von selbst wieder aktiv (lauf-hilfen.zsh, Maintainer
+# 18.11.2026; vorher dauerhaftes Ende). Setzt VD_STATUS und die Fortsetzungs-Grenzen. ---
 FORTSETZ_MAX=4 VD_STATUS=
+VD_FORTSETZ_MAX=${VD_FORTSETZ_MAX:-50} VD_MAX_COMMITS=${VD_MAX_COMMITS:-40}   # Volldampf (17.11.2026, vorher 8 und 12)
 NORMAL_GRENZE=$NACHT_GRENZE NORMAL_MAX_COMMITS=$NACHT_MAX_COMMITS   # Werte aus vorpruefung.zsh (ohne Volldampf)
+NORMAL_ENDE=$ENDE NORMAL_ENDE_TEXT=$NACHT_ENDE_TEXT VD_WAR=
 volldampf_runde() {
   local z
-  if volldampf_aktiv >/dev/null; then
+  volldampf_aktiv >/dev/null
+  if (( $? != 1 )); then   # aktiv oder pausiert (Wochenlimit): Kontingent lesen, freien Reset erkennen
     z=$(zsh $REPO/tests/kontingent.sh 2>/dev/null)
     [[ $z == Woche* ]] && volldampf_wochenlimit_pruefen ${${z#Woche }%% *}
     [[ $z == Woche* ]] && volldampf_reset_erinnern ${${z#Woche }%% *}   # einmal ab 90 % (eigener Commit)
   fi
   VD_STATUS=$(volldampf_status)
   if volldampf_aktiv >/dev/null; then
-    NACHT_GRENZE=08:00 NACHT_MAX_COMMITS=12 FORTSETZ_MAX=8
+    # Maintainer 16.11.2026 („weg 1. wir müssen unser wochenkontingent so rasch wie möglich verbrauchen“): mit Volldampf
+    # Fortsetzungen bis 08:45 statt 08:00; claude läuft weiter bis HART (09:00), die Tagesroutine startet um 09:00
+    # Maintainer 17.11.2026 („volldampf bedeutet maximale produktivität … einfach alles“): Fortsetzungen und nicht
+    # gepushte Commits praktisch ohne Grenze (vorher 8 und 12); es bremsen 08:45, HART 09:00 und das Wochenlimit
+    NACHT_GRENZE=08:45 NACHT_MAX_COMMITS=$VD_MAX_COMMITS FORTSETZ_MAX=$VD_FORTSETZ_MAX
+    ENDE=$(date -j -v8H -v45M -v0S +%s) NACHT_ENDE_TEXT=08:45 VD_WAR=1
   else
+    # ohne Volldampf (aus, abgelaufen, pausiert beim Wochenlimit): sofort alle normalen Grenzen, auch das Ende 08:00 (17.11.2026)
     NACHT_GRENZE=$NORMAL_GRENZE NACHT_MAX_COMMITS=$NORMAL_MAX_COMMITS FORTSETZ_MAX=4
+    ENDE=$NORMAL_ENDE NACHT_ENDE_TEXT=$NORMAL_ENDE_TEXT
+    # war er in dieser Nacht an und ist jetzt ohne Zeile (von Hand aus): Claude im nächsten Prompt sagen, dass Schritt 1c nicht mehr gilt
+    [[ -n $VD_WAR && -z $VD_STATUS ]] && VD_STATUS="Volldampf aus (von Hand ausgeschaltet, $(date +%H:%M)) – ab jetzt gelten alle normalen Regeln, Schritt 1c b) entfällt"
   fi
   [[ -n $VD_STATUS ]] && log "$VD_STATUS"
   return 0
@@ -268,10 +355,15 @@ if ci_laeufe_holen $CI_D; then
   fi
 fi
 rm -f $CI_D*
+# Umbau-Woche (Freigabe des Maintainers 20.11.2026, tests/umbau-woche.sh läuft aus dem Checkout): Zeile, solange sie gilt
+# oder der Schalter unlesbar ist (dann FEHLER sichtbar); Tag 1 sortiert der Lauf nach tests/umbau-tag1-auftrag.md
+UMBAU_ZEILE=$(zsh $REPO/tests/umbau-woche.sh status 2>/dev/null)
+case $? in 0) zsh $REPO/tests/umbau-woche.sh faellig 2>/dev/null && UMBAU_ZEILE+="; Tag 1: heute sortieren (tests/umbau-tag1-auftrag.md)" ;; 4) ;; *) UMBAU_ZEILE= ;; esac
 AUFTRAG="Heute: $TAG. Bericht: $BERICHT. Fertig-Datei: $FERTIG. Protokoll: $LOG.
 Thunderbird auf neon vor dem Lauf: $TB_INFO
 $CI_HINWEIS${VD_STATUS:+
-Volldampf: $VD_STATUS}
+Volldampf: $VD_STATUS}${UMBAU_ZEILE:+
+Umbau-Woche: $UMBAU_ZEILE}
 
 $(<$REPO/tests/nachtlauf-auftrag.md)"
 # Sicherheitsnetz: um 09:00 hart beenden
@@ -290,8 +382,8 @@ while true; do
   log "Runde $RUNDE beendet (Exitcode $RC): $(tail -c 300 $OUT | tr '\n' ' ')"
   if [[ -e $FERTIG ]]; then
     # Schritt 5 (Entscheidung des Maintainers vom 8.11.2026, Wortlaut in ENTSCHEIDUNGEN.md): vor 06:30
-    # mit machbaren Einträgen und unter der Sechs-Commits-Grenze ist die Fertig-Datei kein Ende –
-    # neue Runde „Schritt 5 fortsetzen“. Höchstens vier Fortsetzungen; eine Fortsetzung ohne neuen
+    # mit machbaren Einträgen und unter der Commit-Grenze (6, Volldampf VD_MAX_COMMITS) ist die Fertig-Datei kein Ende –
+    # neue Runde „Schritt 5 fortsetzen“. Höchstens FORTSETZ_MAX Fortsetzungen; eine Fortsetzung ohne neuen
     # Commit beendet (nichts Machbares mehr, z. B. nur Einträge, die eine Entscheidung brauchen).
     KOPF=$(git -C $REPO rev-parse -q main 2>/dev/null)
     if (( FORTSETZ > 0 )) && [[ $KOPF == $KOPF_VORHER ]]; then
@@ -314,12 +406,12 @@ while true; do
     PROMPT="Schritt 5 fortsetzen (nachtlauf.sh, $(date +%H:%M)): $FGRUND. Die Fertig-Datei ist entfernt. Arbeite nach Schritt 5 des Auftrags die nächsten machbaren Einträge aus dem Plan dieses Laufs ab (gleiche Reihenfolge, je Eintrag committen, nur --only lokal, nicht pushen, kein Release), bis ein gültiger Endegrund eintritt (nichts Machbares mehr, $NACHT_GRENZE erreicht, $NACHT_MAX_COMMITS nicht gepushte Commits). Dann Bericht ergänzen und $FERTIG mit Zeile „Grund: …“ neu anlegen.${VD_STATUS:+ Volldampf: $VD_STATUS (Schritt 1c des Auftrags).}"
     continue
   fi
-  (( $(date +%s) >= ENDE )) && { log "Arbeit beendet: 08:00 erreicht – nicht mehr fortsetzen"; break }
+  (( $(date +%s) >= ENDE )) && { log "Arbeit beendet: $NACHT_ENDE_TEXT erreicht – nicht mehr fortsetzen"; break }
   ARGS=(--resume $SID)
   if grep -qiE "usage limit|hit your limit|limit reached|resets (at )?[0-9]|rate limit|overloaded" $OUT; then
     log "Limit – Pause 30 Minuten"
     sleep 1800
-    volldampf_runde      # Wochenlimit (nicht das 5-Stunden-Limit) beendet Volldampf
+    volldampf_runde      # Wochenlimit (nicht das 5-Stunden-Limit) pausiert Volldampf bis zum freien Reset
     PROMPT="Weiter nach der Limit-Pause: mach dort weiter, wo du warst (Auftrag oben). Zeitgrenzen beachten, am Ende Bericht und Fertig-Datei.${VD_STATUS:+ Volldampf: $VD_STATUS.}"
   else
     # ohne Fertig-Datei beendet: höchstens zweimal nachfragen
@@ -339,15 +431,19 @@ fi
   print; print "## Ende der Arbeit (nachtlauf.sh)"; print
   EG=$(grep 'Arbeit beendet:' $LOG | tail -1 | cut -d' ' -f3-)
   print -r -- "- ${EG:-Arbeit beendet: Fertig-Datei ohne Prüfung (unbekannt)}"
-  print "- Fortsetzungen nach der Fertig-Datei (Schritt 5): $FORTSETZ"
+  print -r -- "- Fortsetzungen nach der Fertig-Datei (Schritt 5): $FORTSETZ"
   [[ -n $VD_STATUS ]] && print -r -- "- $VD_STATUS (Stand Ende der Arbeit)"
+  [[ -n $VERWAIST ]] && ! grep -qxF -- "$VERWAIST" $BERICHT && print -r -- "- $VERWAIST"
 } >> $BERICHT
 # Pflichtvermerk (Maintainer 13.11.2026): steht Volldampf nicht in „Kurz:“, setzt das Skript ihn davor
 KURZ=$(bericht_kurz)
 [[ -n $VD_STATUS && $VD_STATUS != *angemeldet* && $KURZ != *Volldampf* ]] && KURZ="${VD_STATUS%% – *}; $KURZ"
 kill $WACHE 2>/dev/null                   # Claude ist fertig; der CI-Abschluss hält selbst die 09:00 ein
-zweige_abschluss
+aufraeumen_abschluss
 ci_abschluss
+rot_abschluss
+kopien_abschluss
+werkzeug_abschluss
 log "Ende"
 push "Nachtlauf $TAG: $KURZ – Bericht ~/halo-berichte/$TAG-nachtlauf.md"
 exit 0

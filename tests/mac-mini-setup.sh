@@ -245,6 +245,34 @@ pruefe_werkzeuge() {
     hinweis "Python 3" "kommt aus Homebrew – Tests von Hand laufen dann mit einem anderen Python als der Runner"
 }
 
+# Skill systematic-debugging als Benutzer-Skill (Maintainer 15.11.2026: „dieser skill muss für alle sessions
+# verfügbar sein. ansonsten würden unteragenten im zuge des nachtlaufs oder tagesablaufs diesen nicht zur
+# verfügung stehen haben.“): Nachtlauf, Tagesroutine und ihre Unteragenten starten mit `claude -p` und
+# kennen nur Benutzer- und Projekt-Skills. Quelle ist das synchronisierte Plugin (MIT, nicht im Repo);
+# kopiert wird nur, wenn der Skill fehlt, --check meldet nur.
+pruefe_skill_debugging() {
+  local ziel=$HOME/.claude/skills/systematic-debugging quelle=""
+  if [[ -f $ziel/SKILL.md ]]; then
+    ok "Skill systematic-debugging" "als Benutzer-Skill vorhanden"
+    return
+  fi
+  local q
+  for q in $HOME/.claude/plugins/synced/*/*/skills/systematic-debugging(N) $HOME/.claude/remote/plugins/*/*/skills/systematic-debugging(N); do
+    [[ -f $q/SKILL.md ]] && { quelle=$q; break; }
+  done
+  if [[ -z $quelle ]]; then
+    offen "Skill systematic-debugging" "fehlt und keine Quelle gefunden"
+    tun "Ordner systematic-debugging (Plugin superpowers) nach ~/.claude/skills/ kopieren, samt Lizenzdatei"
+  elif (( CHECK )); then
+    offen "Skill systematic-debugging" "fehlt als Benutzer-Skill (Quelle: $quelle)"
+    tun "tests/mac-mini-setup.sh ohne --check ausführen"
+  else
+    mkdir -p $HOME/.claude/skills && cp -R $quelle $ziel.neu && mv $ziel.neu $ziel
+    [[ -f ${quelle:h:h}/LICENSE ]] && cp ${quelle:h:h}/LICENSE $ziel/LICENSE-Quelle
+    ok "Skill systematic-debugging" "als Benutzer-Skill eingerichtet"
+  fi
+}
+
 # gh für die Aufgabenliste (optional, für die Tests nicht nötig). Auch ohne
 # Homebrew im PATH suchen: Skript und Runner lesen ~/.zprofile nicht.
 pruefe_gh() {
@@ -452,6 +480,7 @@ rc_plist() {
   <dict>
     <key>HALO_RC_MODELL</key><string>sonnet</string>
     <key>HALO_RC_EFFORT</key><string>medium</string>
+    <key>HALO_RC_ART</key><string>tmux</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -466,19 +495,15 @@ EOF
 # Skripte der Remote-Control-Sitzungen neon und neon-board (und die Vorprüfungen
 # vorpruefung.zsh für Nachtlauf, Rundgang und Doku-Prüfung, ci-runde.zsh für Nachtlauf und
 # Wochenprüfung sowie
-# github-vorpruefung.sh und issue-abgleich.sh für die GitHub-Kommunikation, issue-abgleich.sh auch
-# für die Wochenprüfung) nach
+# github-vorpruefung.sh, issue-abgleich.sh und inaktivitaet.sh für die GitHub-Kommunikation, issue-abgleich.sh auch
+# für die Wochenprüfung, haeufung.py für die Plan-Runden der Tagesroutine) nach
 # ~/.config/halo-spaces/ (Entscheidung des Maintainers vom 6.11.2026, Sitzung
 # global.design.comparison, Wortlaut: „ja selbst übernehmen“): nur geänderte
 # Dateien, ersetzt über eine neue Datei (mv) statt überschrieben; laufende
 # Sitzungen werden nicht neu gestartet, die neue Fassung gilt ab ihrem
 # nächsten Start. --check meldet veraltete Kopien nur.
 SK_DIR=$HOME/.config/halo-spaces
-SK_PAARE=(mac-remote-control.sh remote-control.sh neon-hook.sh neon-hook.sh
-          board.sh board.sh neon-stand.sh neon-stand.sh
-          vorpruefung.zsh vorpruefung.zsh github-vorpruefung.sh github-vorpruefung.sh
-          ci-runde.zsh ci-runde.zsh issue-abgleich.sh issue-abgleich.sh
-          github-komm-waechter.sh github-komm-waechter.sh board-uebergabe.zsh board-uebergabe.zsh)
+source $ROOT/tests/sk-paare.zsh   # SK_PAARE, sk_veraltet (auch vom Nachtlauf-Abschluss genutzt)
 skripte_kopieren() {   # [<Quellordner> <Zielordner>] – Standard: Checkout und SK_DIR
   local von=${1:-$ROOT/tests} nach=${2:-$SK_DIR} q z veraltet=() kopiert=()
   for q z in $SK_PAARE; do
@@ -566,6 +591,8 @@ pruefe_neon_board() {
   fi
   grep -q '<string>neon-board</string>' $NB_PLIST ||
     { offen "neon-board" "$NB_PLIST setzt HALO_RC_NAME=neon-board nicht"; tun "plist wie in Abschnitt 12"; return }
+  cmp -s $ROOT/tests/$NB_LABEL.plist $NB_PLIST ||
+    hinweis "neon-board" "$NB_PLIST weicht von der Vorlage $ROOT/tests/$NB_LABEL.plist ab (oder Vorlage fehlt)"
   # Skriptkopien prüft bzw. legt skripte_kopieren() ab
   if ! python3 - "$NB_DIR" <<'EOF' >/dev/null 2>&1
 import json, os, sys
@@ -599,23 +626,180 @@ pruefe_github_comm() {
     hinweis "github.comm.routine" "nicht eingerichtet (Sitzung für die GitHub-Kommunikation, Abschnitt 12)"
     return
   fi
-  grep -q '<string>github.comm.routine</string>' $GC_PLIST ||
-    { offen "github.comm.routine" "$GC_PLIST setzt HALO_RC_NAME=github.comm.routine nicht"; tun "plist wie in Abschnitt 12"; return }
+  grep -Eq '<string>(comms|github.comm.routine)</string>' $GC_PLIST ||
+    { offen "comms" "$GC_PLIST setzt HALO_RC_NAME=comms nicht"; tun "plist wie in Abschnitt 12"; return }
   if ! launchctl print $dom/$GC_LABEL 2>/dev/null | grep -q 'state = running'; then
-    offen "github.comm.routine" "LaunchAgent nicht geladen oder läuft nicht"
+    offen "comms" "LaunchAgent nicht geladen oder läuft nicht"
     tun "launchctl bootstrap $dom $GC_PLIST bzw. launchctl kickstart -k $dom/$GC_LABEL; Protokoll $GC_LOG"
-  elif ! pgrep -f 'remote-control.*--name github\.comm\.routine' >/dev/null; then
-    offen "github.comm.routine" "LaunchAgent läuft, aber kein claude remote-control --name github.comm.routine"
+  elif ! pgrep -af 'remote-control.*--name (comms|github\.comm\.routine)' >/dev/null; then
+    offen "comms" "LaunchAgent läuft, aber kein claude remote-control --name comms"
     tun "Protokoll $GC_LOG"
   else
-    ok "github.comm.routine" "läuft als LaunchAgent in $GC_DIR ($GC_LOG)"
+    ok "comms" "läuft als LaunchAgent in $GC_DIR ($GC_LOG)"
   fi
 }
 
+# Vierte Remote-Control-Sitzung designer (Gesprächskanal zum Designer, Arbeitsordner
+# ~/halo-designer, Vorlage der plist tests/at.halo-spaces.designer.plist): wie
+# neon-board nur geprüft, nie eingerichtet oder geladen – das tut der Maintainer
+# (Fernsteuerungs-Agent, docs/dauerfreigaben.md B/C).
+DS_LABEL=at.halo-spaces.designer
+DS_PLIST=$HOME/Library/LaunchAgents/$DS_LABEL.plist
+DS_DIR=$HOME/halo-designer
+DS_LOG=$HOME/Library/Logs/halo-designer.log
+pruefe_designer() {
+  local dom=gui/$(id -u) vorlage=$ROOT/tests/$DS_LABEL.plist
+  if [[ ! -f $DS_PLIST ]]; then
+    hinweis "designer" "nicht eingerichtet (Gesprächskanal zum Designer, Abschnitt 12)"
+    tun "cp $vorlage $DS_PLIST && launchctl bootstrap $dom $DS_PLIST"
+    return
+  fi
+  grep -q '<string>designer</string>' $DS_PLIST ||
+    { offen "designer" "$DS_PLIST setzt HALO_RC_NAME=designer nicht"; tun "Vorlage $vorlage"; return }
+  [[ $HOME != /Users/neosky.cat ]] || cmp -s $vorlage $DS_PLIST ||
+    hinweis "designer" "$DS_PLIST weicht von der Vorlage $vorlage ab"
+  if ! python3 - "$DS_DIR" <<'EOF' >/dev/null 2>&1
+import json, os, sys
+d = json.load(open(os.path.expanduser("~/.claude.json")))
+sys.exit(0 if d.get("projects", {}).get(sys.argv[1], {}).get("hasTrustDialogAccepted") else 1)
+EOF
+  then
+    hinweis "designer" "$DS_DIR ist in Claude Code vermutlich noch nicht freigegeben"
+    tun "cd $DS_DIR && claude   („Trust this folder“ bestätigen, /exit)"
+  fi
+  if ! launchctl print $dom/$DS_LABEL 2>/dev/null | grep -q 'state = running'; then
+    offen "designer" "LaunchAgent nicht geladen oder läuft nicht"
+    tun "launchctl bootstrap $dom $DS_PLIST bzw. launchctl kickstart -k $dom/$DS_LABEL; Protokoll $DS_LOG"
+  elif ! pgrep -f 'remote-control.*--name designer' >/dev/null; then
+    offen "designer" "LaunchAgent läuft, aber kein claude remote-control --name designer"
+    tun "Protokoll $DS_LOG"
+  else
+    ok "designer" "läuft als LaunchAgent in $DS_DIR ($DS_LOG)"
+  fi
+}
+
+# Fünfte Remote-Control-Sitzung director (Stellenkarte docs/stellen/director.md, Arbeitsordner
+# ~/halo-director, Vorlage der plist tests/at.halo-spaces.director.plist): wie
+# neon-board nur geprüft, nie eingerichtet oder geladen – das tut der Maintainer
+# (Fernsteuerungs-Agent, docs/dauerfreigaben.md B/C).
+DR_LABEL=at.halo-spaces.director
+DR_PLIST=$HOME/Library/LaunchAgents/$DR_LABEL.plist
+DR_DIR=$HOME/halo-director
+DR_LOG=$HOME/Library/Logs/halo-director.log
+pruefe_director() {
+  local dom=gui/$(id -u) vorlage=$ROOT/tests/$DR_LABEL.plist
+  if [[ ! -f $DR_PLIST ]]; then
+    hinweis "director" "nicht eingerichtet (Sitzung des Directors, Abschnitt 12)"
+    tun "cp $vorlage $DR_PLIST && launchctl bootstrap $dom $DR_PLIST"
+    return
+  fi
+  grep -q '<string>director</string>' $DR_PLIST ||
+    { offen "director" "$DR_PLIST setzt HALO_RC_NAME=director nicht"; tun "Vorlage $vorlage"; return }
+  [[ $HOME != /Users/neosky.cat ]] || cmp -s $vorlage $DR_PLIST ||
+    hinweis "director" "$DR_PLIST weicht von der Vorlage $vorlage ab"
+  if ! python3 - "$DR_DIR" <<'EOF' >/dev/null 2>&1
+import json, os, sys
+d = json.load(open(os.path.expanduser("~/.claude.json")))
+sys.exit(0 if d.get("projects", {}).get(sys.argv[1], {}).get("hasTrustDialogAccepted") else 1)
+EOF
+  then
+    hinweis "director" "$DR_DIR ist in Claude Code vermutlich noch nicht freigegeben"
+    tun "cd $DR_DIR && claude   („Trust this folder“ bestätigen, /exit)"
+  fi
+  if ! launchctl print $dom/$DR_LABEL 2>/dev/null | grep -q 'state = running'; then
+    offen "director" "LaunchAgent nicht geladen oder läuft nicht"
+    tun "launchctl bootstrap $dom $DR_PLIST bzw. launchctl kickstart -k $dom/$DR_LABEL; Protokoll $DR_LOG"
+  elif ! pgrep -f 'remote-control.*--name director' >/dev/null; then
+    offen "director" "LaunchAgent läuft, aber kein claude remote-control --name director"
+    tun "Protokoll $DR_LOG"
+  else
+    ok "director" "läuft als LaunchAgent in $DR_DIR ($DR_LOG)"
+  fi
+}
+
+# Sechste Remote-Control-Sitzung orga (Stellenkarte docs/stellen/orga.md, Arbeitsordner
+# ~/halo-orga, Vorlage der plist tests/at.halo-spaces.orga.plist, Einstellung 28.11.2026): wie
+# neon-board nur geprüft, nie eingerichtet oder geladen – das tut der Maintainer
+# (Fernsteuerungs-Agent, docs/dauerfreigaben.md B/C).
+OG_LABEL=at.halo-spaces.orga
+OG_PLIST=$HOME/Library/LaunchAgents/$OG_LABEL.plist
+OG_DIR=$HOME/halo-orga
+OG_LOG=$HOME/Library/Logs/halo-orga.log
+pruefe_orga() {
+  local dom=gui/$(id -u) vorlage=$ROOT/tests/$OG_LABEL.plist
+  if [[ ! -f $OG_PLIST ]]; then
+    hinweis "orga" "nicht eingerichtet (Sitzung der Stelle orga, Abschnitt 12)"
+    tun "cp $vorlage $OG_PLIST && launchctl bootstrap $dom $OG_PLIST"
+    return
+  fi
+  grep -q '<string>orga</string>' $OG_PLIST ||
+    { offen "orga" "$OG_PLIST setzt HALO_RC_NAME=orga nicht"; tun "Vorlage $vorlage"; return }
+  [[ $HOME != /Users/neosky.cat ]] || cmp -s $vorlage $OG_PLIST ||
+    hinweis "orga" "$OG_PLIST weicht von der Vorlage $vorlage ab"
+  if ! python3 - "$OG_DIR" <<'EOF' >/dev/null 2>&1
+import json, os, sys
+d = json.load(open(os.path.expanduser("~/.claude.json")))
+sys.exit(0 if d.get("projects", {}).get(sys.argv[1], {}).get("hasTrustDialogAccepted") else 1)
+EOF
+  then
+    hinweis "orga" "$OG_DIR ist in Claude Code vermutlich noch nicht freigegeben"
+    tun "cd $OG_DIR && claude   („Trust this folder“ bestätigen, /exit)"
+  fi
+  if ! launchctl print $dom/$OG_LABEL 2>/dev/null | grep -q 'state = running'; then
+    offen "orga" "LaunchAgent nicht geladen oder läuft nicht"
+    tun "launchctl bootstrap $dom $OG_PLIST bzw. launchctl kickstart -k $dom/$OG_LABEL; Protokoll $OG_LOG"
+  elif ! pgrep -f 'remote-control.*--name orga' >/dev/null; then
+    offen "orga" "LaunchAgent läuft, aber kein claude remote-control --name orga"
+    tun "Protokoll $OG_LOG"
+  else
+    ok "orga" "läuft als LaunchAgent in $OG_DIR ($OG_LOG)"
+  fi
+}
+
+# Siebte Remote-Control-Sitzung inspector (Stellenkarte docs/stellen/inspector.md, Arbeitsordner
+# ~/halo-inspector, Vorlage der plist tests/at.halo-spaces.inspector.plist, Einstellung 30.11.2026): wie
+# neon-board nur geprüft, nie eingerichtet oder geladen – das tut der Maintainer
+# (Fernsteuerungs-Agent, docs/dauerfreigaben.md B/C).
+IN_LABEL=at.halo-spaces.inspector
+IN_PLIST=$HOME/Library/LaunchAgents/$IN_LABEL.plist
+IN_DIR=$HOME/halo-inspector
+IN_LOG=$HOME/Library/Logs/halo-inspector.log
+pruefe_inspector() {
+  local dom=gui/$(id -u) vorlage=$ROOT/tests/$IN_LABEL.plist
+  if [[ ! -f $IN_PLIST ]]; then
+    hinweis "inspector" "nicht eingerichtet (Sitzung der Stelle inspector, Abschnitt 12)"
+    tun "cp $vorlage $IN_PLIST && launchctl bootstrap $dom $IN_PLIST"
+    return
+  fi
+  grep -q '<string>inspector</string>' $IN_PLIST ||
+    { offen "inspector" "$IN_PLIST setzt HALO_RC_NAME=inspector nicht"; tun "Vorlage $vorlage"; return }
+  [[ $HOME != /Users/neosky.cat ]] || cmp -s $vorlage $IN_PLIST ||
+    hinweis "inspector" "$IN_PLIST weicht von der Vorlage $vorlage ab"
+  if ! python3 - "$IN_DIR" <<'EOF' >/dev/null 2>&1
+import json, os, sys
+d = json.load(open(os.path.expanduser("~/.claude.json")))
+sys.exit(0 if d.get("projects", {}).get(sys.argv[1], {}).get("hasTrustDialogAccepted") else 1)
+EOF
+  then
+    hinweis "inspector" "$IN_DIR ist in Claude Code vermutlich noch nicht freigegeben"
+    tun "cd $IN_DIR && claude   („Trust this folder“ bestätigen, /exit)"
+  fi
+  if ! launchctl print $dom/$IN_LABEL 2>/dev/null | grep -q 'state = running'; then
+    offen "inspector" "LaunchAgent nicht geladen oder läuft nicht"
+    tun "launchctl bootstrap $dom $IN_PLIST bzw. launchctl kickstart -k $dom/$IN_LABEL; Protokoll $IN_LOG"
+  elif ! pgrep -f 'remote-control.*--name inspector' >/dev/null; then
+    offen "inspector" "LaunchAgent läuft, aber kein claude remote-control --name inspector"
+    tun "Protokoll $IN_LOG"
+  else
+    ok "inspector" "läuft als LaunchAgent in $IN_DIR ($IN_LOG)"
+  fi
+}
+
+# Tagesroutine täglich 08:45 (Maintainer 16.11.2026: „nur solange volldampf läuft“): ohne Volldampf wartet tagesroutine.sh bis 09:00.
 # Läufe als LaunchAgents (tests/MAC-MINI.md Abschnitte 13–18): Nachtlauf jede
 # Nacht 01:30, CI-Wächter und Bilder-Eingang alle 15 Minuten, Wochenprüfung sonntags 08:00,
 # Doku-Prüfung samstags 08:00 (wochenpruefung.sh --doku), Design-Rundgang
-# samstags 10:00 (rundgang-woche.sh). Die
+# samstags 22:15 (rundgang-woche.sh). Die
 # Skripte werden mit lauf-hilfen.zsh nach ~/.config/halo-spaces/ kopiert
 # (außerhalb des Checkouts, die Läufe ändern ihn).
 AG_DIR=$HOME/.config/halo-spaces
@@ -692,6 +876,36 @@ pruefe_agent() {   # <Name> <Label> <Skript> <Protokoll> <Zeitplan> <Routine fü
     ok $name "$text ($log)"
   fi
 }
+# Modell und Stärke der Dauer-Sitzungen (P3a, E6): Soll aus docs/alltagsmodus.md;
+# gemessen am Kindprozess (der Server gibt dort --model/--effort mit), dazu die
+# Werte in der Dienst-Datei. Ohne Kindsitzung nur Hinweis.
+RC_SOLL=(neon:at.halo-spaces.remote-control:sonnet:medium
+         neon-board:at.halo-spaces.neon-board:sonnet:low
+         designer:at.halo-spaces.designer:opus:high
+         director:at.halo-spaces.director:opus:medium
+         orga:at.halo-spaces.orga:sonnet:medium
+         inspector:at.halo-spaces.inspector:opus:medium
+         comms:at.halo-spaces.github-comm:sonnet:low)
+pruefe_rc_modelle() {
+  local e n l m s p kind args pm ps plist
+  for e in $RC_SOLL; do
+    n=${e%%:*}; l=${${e#*:}%%:*}; m=${${e#*:*:}%%:*}; s=${e##*:}
+    plist=$HOME/Library/LaunchAgents/$l.plist
+    [[ -f $plist ]] || continue
+    pm=$(plutil -extract EnvironmentVariables.HALO_RC_MODELL raw $plist 2>/dev/null)
+    ps=$(plutil -extract EnvironmentVariables.HALO_RC_EFFORT raw $plist 2>/dev/null)
+    [[ $pm == $m && $ps == $s ]] ||
+      { offen "Modell $n" "Dienst-Datei: ${pm:-ohne Modell}/${ps:-ohne Stärke}, Soll $m/$s"; tun "$plist, EnvironmentVariables"; continue }
+    p=$(pgrep -a -f "remote-control .*--name ${n//./\\.} --remote" | head -1)
+    kind=$(pgrep -a -P ${p:-0} -f -- '--session-id' | head -1)
+    if [[ -z $kind ]]; then hinweis "Modell $n" "keine Kindsitzung offen, am Prozess nicht prüfbar"; continue; fi
+    args=$(ps -o args= -p $kind)
+    [[ $args == *"--model claude-$m"* && $args == *"--effort $s"* ]] &&
+      ok "Modell $n" "$m/$s (Dienst-Datei und Sitzung)" ||
+      { hinweis "Modell $n" "Prozess zeigt ${${args#*--model }%% *}/${${args#*--effort }%% *}, Soll $m/$s; der Prozess zeigt nur den Startwert, der Server speichert das Modell: mit get_session der Sitzung $n prüfen (last_served_model, effort_level), nur bei Abweichung im Modellwähler ändern (Maintainer, docs/neon-sitzung.md)"; }
+  done
+}
+
 pruefe_laeufe() {
   pruefe_halozsh
   pruefe_agent "Nachtlauf" at.halo-spaces.nachtlauf nachtlauf.sh $HOME/Library/Logs/halo-nachtlauf.log \
@@ -716,13 +930,48 @@ pruefe_laeufe() {
     dokupruefung "samstags 08:00, alle .md-Dateien, Berichte in ~/halo-berichte" --doku
   pruefe_agent "Tagesroutine" at.halo-spaces.tagesroutine tagesroutine.sh $HOME/Library/Logs/halo-tagesroutine.log \
     '<key>StartCalendarInterval</key>
-  <array>'"$(for t in 1 2 3 4 5; do print -n "<dict><key>Weekday</key><integer>$t</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>"; done
-    for t in 6 0; do print -n "<dict><key>Weekday</key><integer>$t</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>"; done)"'</array>' \
-    tagesroutine "Mo–Fr ab 09:00, Sa und So ab 10:00, jeweils bis 22:00, pusht nie nach main, Berichte in ~/halo-berichte"
+  <array>'"$(for t in 1 2 3 4 5 6 0; do print -n "<dict><key>Weekday</key><integer>$t</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>45</integer></dict>"; done)"'</array>' \
+    tagesroutine "Start 08:45; mit Volldampf ab 08:45 (nach dem Nachtlauf), sonst wartet das Skript bis 09:00; bis 22:00, pusht nie nach main, Berichte in ~/halo-berichte"
   pruefe_agent "Morgenbrief" at.halo-spaces.morgenbrief morgenbrief.sh $HOME/Library/Logs/halo-morgenbrief.log \
     '<key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>' \
-    morgenbrief "täglich 08:30 eine iPhone-Meldung, am Wochenende nur bei Auffälligkeiten, Berichte in ~/halo-berichte"
+    morgenbrief "täglich 08:30 Vorprüfung; Tagesbericht und eine iPhone-Meldung nur bei Handlungsbedarf, Bericht in ~/halo-berichte"
+  # Leitstand-Zubringer (neon-Auftrag #44, Maintainer 18.11.2026, Takt „Alle 5 Minuten“): status.json ins private Repo
+  # sruf79/halo-status, ohne Claude außer kontingent.sh (höchstens alle 15 Minuten); keine Pausen-Routine
+  pruefe_agent "Leitstand" at.halo-spaces.leitstand leitstand-status.zsh $HOME/Library/Logs/halo-leitstand.log \
+    '<key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>' \
+    '' "alle 5 Minuten status.json nach sruf79/halo-status (privat), Protokoll ~/halo-nacht/leitstand/leitstand.log"
+  # Volldampf-Wächter nach einem Neustart (Maintainer 20.11.2026): LaunchAgent ruft „volldampf.sh sicher“ auf (Anmeldung und alle
+  # 10 Minuten); das Skript läuft direkt aus dem Checkout, weil es die Wächter-Skripte daneben braucht (keine Kopie in AG_DIR)
+  vd_label=at.halo-spaces.volldampf-waechter; vd_plist=$HOME/Library/LaunchAgents/$vd_label.plist
+  vd_soll() { cat <<VDEOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$vd_label</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>$ROOT/tests/volldampf.sh</string><string>sicher</string></array>
+  <key>StartInterval</key><integer>600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/halo-volldampf-waechter.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/halo-volldampf-waechter.log</string>
+</dict>
+</plist>
+VDEOF
+  }
+  if [[ $(vd_soll | plutil -convert xml1 -o - - 2>/dev/null) == "$(plutil -convert xml1 -o - $vd_plist 2>/dev/null)" ]] && launchctl print gui/$(id -u)/$vd_label >/dev/null 2>&1; then
+    ok "Volldampf-Wächter" "nach einem Neustart startet volldampf.sh sicher fehlende Wächter (Anmeldung und alle 10 Minuten, Protokoll ~/Library/Logs/halo-volldampf-waechter.log)"
+  elif (( CHECK )); then
+    offen "Volldampf-Wächter" "LaunchAgent fehlt, ist veraltet oder nicht geladen"
+    tun "tests/mac-mini-setup.sh --ohne-probelauf ausführen"
+  elif mkdir -p ${vd_plist:h} && vd_soll > $vd_plist; then
+    launchctl bootout gui/$(id -u)/$vd_label 2>/dev/null
+    launchctl bootstrap gui/$(id -u) $vd_plist 2>/dev/null && ok "Volldampf-Wächter" "eingerichtet" || { offen "Volldampf-Wächter" "eingerichtet, ließ sich aber nicht laden"; tun "in der Bildschirmsitzung: launchctl bootstrap gui/$(id -u) $vd_plist" }
+  fi
   # täglicher Neustart von neon: NICHT eingerichtet (Entscheidung des Maintainers,
   # Cloud-Sitzung global.design.comparison, 6.11.2026, Wortlaut: „ja täglichen neustart nicht aktivieren. clear von hand.“
   # tests/neon-neustart.sh bleibt als Skript liegen). Nur Hinweis, falls geladen.
@@ -731,8 +980,8 @@ pruefe_laeufe() {
   fi
   pruefe_agent "Design-Rundgang" at.halo-spaces.rundgang rundgang-woche.sh $HOME/Library/Logs/halo-rundgang.log \
     '<key>StartCalendarInterval</key>
-  <dict><key>Weekday</key><integer>6</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>' \
-    rundgang "samstags 10:00, Ablage ~/halo-tour, Berichte in ~/halo-berichte"
+  <dict><key>Weekday</key><integer>6</integer><key>Hour</key><integer>22</integer><key>Minute</key><integer>15</integer></dict>' \
+    rundgang "samstags 22:15, Ablage ~/halo-tour, Berichte in ~/halo-berichte"
   # Bildschirmaufnahme im LaunchAgent: der Rundgang hält beim Start fest, ob er
   # aufnehmen darf (Popups per screencapture -l)
   local ba=$HOME/halo-tour/bildschirmaufnahme.txt
@@ -748,11 +997,14 @@ pruefe_laeufe() {
 }
 
 # Windows-VM (Parallels Pro, tests/MAC-MINI.md Abschnitt 11): Einstellungen am Mac, Windows-Seite über
-# tests/win-vm-setup.ps1 per prlctl exec. Mit --check wird eine pausierte VM nicht geweckt.
+# tests/win-vm-setup.ps1 per prlctl exec. Mit --check wird eine gestoppte VM nicht gestartet. Jede VM auf neon läuft
+# nur, solange sie gebraucht wird (Maintainer 21.11.2026, ENTSCHEIDUNGEN.md „VMs: nach jedem Test herunterfahren …“):
+# kein Start mit dem Mac, und was die Einrichtung startet, fährt sie am Ende wieder herunter.
 VM=${HALO_VM:-Windows 11}
 VM_SHARE=$HOME/halo-vm
+vm_aus() { prlctl stop "$VM" >/dev/null 2>&1 || prlctl stop "$VM" --kill >/dev/null 2>&1 }
 pruefe_vm() {
-  local info state ed cpu mem tools shf vin
+  local info state ed cpu mem tools shf vin gestartet=0
   if ! command -v prlctl >/dev/null; then
     hinweis "Windows-VM" "kein Parallels Desktop (optional, tests/MAC-MINI.md, Abschnitt 11)"
     return
@@ -778,13 +1030,13 @@ pruefe_vm() {
     hinweis "VM-Größe" "Kerne ${cpu:-?}, Speicher ${mem:-?} MB (vorgesehen: 4 Kerne, 6144 MB, fest)"
     tun "bei gestoppter VM: prlctl set \"$VM\" --cpus 4 && prlctl set \"$VM\" --memsize 6144"
   fi
-  if [[ $info == *"Autostart: on"* && $info == *"Autostop: shutdown"* ]]; then
-    ok "VM-Start" "mit dem Mac (start-host), fährt beim Ausschalten herunter"
+  if [[ $info == *"Autostart: off"* && $info == *"Autostop: shutdown"* ]]; then
+    ok "VM-Start" "nur für Tests (kein Start mit dem Mac), fährt beim Ausschalten herunter"
   elif (( CHECK )); then
-    offen "VM-Start" "startet nicht mit dem Mac oder wird beim Ausschalten nicht heruntergefahren"
+    offen "VM-Start" "startet mit dem Mac oder wird beim Ausschalten nicht heruntergefahren (vorgesehen: --autostart off)"
   else
-    prlctl set "$VM" --autostart start-host >/dev/null && prlctl set "$VM" --autostop shutdown >/dev/null &&
-      ok "VM-Start" "eingerichtet (start-host, Herunterfahren mit dem Mac)" || offen "VM-Start" "ließ sich nicht setzen"
+    prlctl set "$VM" --autostart off >/dev/null && prlctl set "$VM" --autostop shutdown >/dev/null &&
+      ok "VM-Start" "eingerichtet (kein Start mit dem Mac, Herunterfahren mit dem Mac)" || offen "VM-Start" "ließ sich nicht setzen"
   fi
   # nur der Austauschordner, nichts vom Benutzerordner
   shf=$(sed -n '/^Host Shared Folders/,/^Host defined sharing/p' <<<$info | sed -n "s/^  \([^ ]*\) (+) path='\([^']*\)'.*/\1=\2/p")
@@ -819,12 +1071,15 @@ pruefe_vm() {
       hinweis "Windows-VM" "$state – Windows und Thunderbird-Versionen werden beim nächsten Lauf mit --vm geprüft"
       return
     fi
-    if [[ $state == (suspended|paused) ]]; then prlctl resume "$VM" >/dev/null; else prlctl start "$VM" >/dev/null; fi
-    for _ in {1..60}; do [[ $(prlctl exec "$VM" --current-user cmd /c echo bereit 2>/dev/null) == bereit* ]] && break; sleep 3; done
+    # pausiert aus alter Zeit: erst fortsetzen und herunterfahren (stop greift bei einer pausierten VM nicht zuverlässig)
+    if [[ $state == (suspended|paused) ]]; then prlctl resume "$VM" >/dev/null; vm_aus; fi
+    prlctl start "$VM" >/dev/null; gestartet=1
+    for _ in {1..100}; do [[ $(prlctl exec "$VM" --current-user cmd /c echo bereit 2>/dev/null) == bereit* ]] && break; sleep 3; done
   fi
   if [[ $(prlctl exec "$VM" --current-user cmd /c echo bereit 2>/dev/null) != bereit* ]]; then
     offen "Windows-VM" "$state, aber keine angemeldete Sitzung (prlctl exec --current-user)"
     tun "am Bildschirm: Windows-Benutzer automatisch anmelden lassen (tests/MAC-MINI.md, Abschnitt 11)"
+    (( gestartet )) && vm_aus
     return
   fi
   ok "Windows-VM" "„$VM“ läuft, $(prlctl exec "$VM" --current-user cmd /c whoami 2>/dev/null | tr -d '\r') angemeldet"
@@ -838,6 +1093,7 @@ pruefe_vm() {
   fi
   prlctl exec "$VM" --current-user powershell -NoProfile -ExecutionPolicy Bypass -File '\\Mac\halo\setup\win-vm-setup.ps1' -Benutzer ${${CHECK:#0}:+-Check} 2>&1 | tr -d '\r' | vm_zeilen
   rm -rf $VM_SHARE/setup
+  (( gestartet )) && vm_aus   # selbst gestartet: wieder herunterfahren
 }
 
 # Ausgabe von win-vm-setup.ps1 übernehmen: „VM: “ vor den Namen, OFFEN mitzählen
@@ -915,6 +1171,7 @@ pruefe_ruhezustand
 pruefe_thunderbird
 pruefe_werkzeuge
 pruefe_gh
+pruefe_skill_debugging
 pruefe_bildschirm
 pruefe_rechte
 pruefe_anmeldung
@@ -925,6 +1182,11 @@ skripte_kopieren
 pruefe_remote_control
 pruefe_neon_board
 pruefe_github_comm
+pruefe_designer
+pruefe_director
+pruefe_orga
+pruefe_inspector
+pruefe_rc_modelle
 pruefe_laeufe
 pruefe_vm
 pruefe_speicher

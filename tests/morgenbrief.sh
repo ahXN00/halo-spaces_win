@@ -3,6 +3,13 @@ export HALO_LAUF=morgenbrief
 # Morgenbrief auf neon (Auftrag stufe-6 Übergabe Punkt 1, 10.11.2026; geladen 11.11.2026): täglich 08:30
 # eine einzige iPhone-Meldung, am Wochenende nur bei Auffälligkeiten ([handeln]), sonst nichts; ohne Sprachmodell zusammengestellt (nur die Zustellung über push() nutzt den
 # kurzen Haiku-Aufruf aus lauf-hilfen.zsh). Ersetzt die geplante Laptop-Aufgabe „halo-morgenblock“.
+# Seit 15.11.2026 („ja wir sollten nur einen bericht haben …“, ENTSCHEIDUNGEN.md) schreibt es täglich (auch Sa/So)
+# den einzigen Tagesbericht ~/halo-berichte/<heute>-bericht.md: Kurzfassung in einfachen Worten (höchstens 10 Zeilen:
+# Nacht, Tests, Ja/Nein-Fragen und Punkte für den Maintainer, Vorschau Tagesroutine, Kontingent), darunter die Technik
+# als <details>-Blöcke (Nachtlauf-Bericht, alle Briefzeilen, Release/CI/Windows, Aufräumen, Tagesroutine, Vorschau-Liste).
+# Vorschau ohne Sprachmodell: offene Einträge aus „board.sh export“ in Regel-Reihenfolge (docs/board.md), dazu
+# pausen.txt (Routine tagesroutine) und volldampf.txt; unverbindlich, die Plan-Runde um 09:00 entscheidet.
+# Geöffnet wird der Bericht in der Sitzung neon mit /bericht (Seite), die Meldung nennt weder Pfade noch Hashes.
 # Gestartet vom LaunchAgent at.halo-spaces.morgenbrief (Interpreter /bin/zsh), die Datei liegt wie
 # nachtlauf.sh als Kopie in ~/.config/halo-spaces/.
 #   morgenbrief.sh [<Repo-Ordner>]
@@ -11,21 +18,37 @@ export HALO_LAUF=morgenbrief
 # Gelesen (seit dem letzten Brief = voriger Werktag 08:30; Sa/So: gestern 08:30):
 #   ~/halo-berichte/<heute>-nachtlauf.md (Zeile „Kurz:“, Zeilen „- …“ unter „## Rückfragen an den Maintainer“),
 #   ~/halo-nacht/<heute>.fertig, lauf.lock
-#   ~/halo-berichte/<voriger Werktag>-tagesroutine.md (Zeile „Kurz:“)
+#   ~/halo-berichte/<Datum>-tagesroutine.md für jeden Tag seit dem letzten Brief bis gestern, auch Sa/So (Zeile „Kurz:“)
 #   ~/halo-berichte/<Datum>-halo.spaces-<Version>.md (FEHLER von publish.sh)
 #   gh release list, gh run list (test.yml auf main; workflow_dispatch = Windows-Lauf der Nacht)
 #   ~/halo-nacht/handeln.log (ohne eigene Zeilen „morgenbrief“), ~/halo-nacht/pausen.txt
-#   Kontingent: tests/kontingent.sh; Soll = Stunden seit Reset (Di 00:00 UTC) / 168 × 100 %
-# Geschrieben (nur echter Lauf): ~/halo-berichte/<heute>-morgenbrief.md, ~/halo-nacht/<heute>-morgenbrief.log,
+#   ~/halo-nacht/termine.txt (offene Termine vom Tag des letzten Briefs bis gestern; nur Briefzeile, kein [handeln])
+#   Kontingent: tests/kontingent.sh; Soll = Stunden seit Reset (Di 00:00 UTC) / 168 × 100 %, auch nach einem freien
+#   Reset (wochen_soll, lauf-hilfen.zsh, Maintainer 23.11.2026)
+#   tests/board.sh export (Vorschau), ~/halo-nacht/volldampf.txt, ~/.config/halo-spaces/tagesroutine.conf (Schwellen)
+#   tests/budget.conf und die Kontingent-Zeilen der Nachtlauf-/Tagesroutine-Berichte seit Di (Zeile „verbraucht/Budget“),
+#   Zweige im Repo gegen origin/main (git cherry, nur lesend, kein fetch; Zeile „fertig, nicht in main“, nur Zweige
+#   jünger als 7 Tage, pruef/rot-* nur mit Fix-Commit; Umbau P2 K4)
+# Geschrieben (nur echter Lauf): ~/halo-berichte/<heute>-bericht.md, ~/halo-nacht/<heute>-morgenbrief.log,
 #   ~/halo-nacht/kontingent-tage.tsv (eine Zeile je Tag, Grundlage für vergleich-6-12.sh)
-# Meldung: erste Zeile „Du musst heute: …“ oder „Nichts nötig“, danach höchstens 8 Zeilen.
+# Meldung: erste Zeile „Du musst heute: …“ oder „Nichts nötig“, danach höchstens 2 Zeilen und der Hinweis auf /bericht.
 # [handeln], wenn der Maintainer etwas tun muss, sonst [info]. push() macht aus Zeilenumbrüchen
 # Leerzeichen; die Zeilen werden darum mit „ / “ verbunden, der Bericht behält sie einzeln.
+# Vorprüfung (Maintainer 7.12.2026 „Variante a“, ENTSCHEIDUNGEN.md): Bericht und Meldung nur, wenn der Maintainer etwas
+# entscheiden oder tun muss (a offene Frage, b Eil-Release oder rote Prüfung nur für ihn, c Meldung „handeln“,
+# d Anmeldung läuft ab oder Klasse-C-Satz wartet, e Berechtigung neu freigeben); sonst nur die Protokollzeile
+# „Vorprüfung: kein Brief: <Grund>“. Gestörte Vorprüfung: Brief wie bisher, Fehler nur an neon (an_neon).
+#   Überfällige Entscheidungen allein: nur montags (Maintainer 8.12.2026 „ja“).
+#   Proben: HALO_MB_ANMELDUNG=<ISO-Zeit>|keine|ABGEMELDET (statt claude auth status), HALO_MB_ANMELDUNG_H (Vorlauf, 72),
+#   HALO_MB_WERKZEUG (werkzeug-stand.tsv), HALO_ROT_ZAEHLER (rot-zaehler.txt), HALO_TERMINE (termine.txt)
 # Zum Proben (auch ohne --trocken): HALO_JETZT=<ISO-Zeit mit Zone>; HALO_MB_BERICHTE, HALO_MB_NACHT
-# (Ordner), HALO_MB_HANDELN (handeln.log zum Lesen), HALO_PAUSEN_DATEI; HALO_KONTINGENT_WOCHE /
+# (Ordner), HALO_MB_HANDELN (handeln.log zum Lesen), HALO_PAUSEN_DATEI, HALO_TERMINE; HALO_KONTINGENT_WOCHE /
 # HALO_KONTINGENT_5H (Prozent); HALO_MB_RELEASES und HALO_MB_CI (JSON-Dateien wie `gh release list
 # --json tagName,publishedAt` bzw. `gh run list --json databaseId,headSha,status,conclusion,event,createdAt`);
-# HALO_MB_WINDOWS=success|failure|cancelled|läuft|keiner (Ergebnis des Jobs „windows“).
+# HALO_BUDGET_CONF, HALO_MB_UMBAU=ja|nein (statt tests/umbau-woche.sh aktiv), HALO_MB_ZWEIGE_REPO (Repo für die Zweige);
+# HALO_MB_ZURTEIL/HALO_MB_ZERGEBNIS (zwischen-urteil.txt, zwischen-ergebnis.txt); HALO_MB_WINDOWS=success|failure|cancelled|läuft|keiner (Ergebnis des Jobs „windows“); HALO_MB_BOARD (JSON wie
+# `board.sh export`), HALO_BNR_ZWEIFEL (Zweifel-Liste von board-nach-release.zsh), HALO_ABN_FRAGEN (Fragen der Abnahme), HALO_ABN_REST (Rest-Urteile der Abnahme),HALO_VOLLDAMPF_DATEI, HALO_TAGESROUTINE_CONF; HALO_MB_AUSGABE: im Trockenlauf den Bericht dorthin
+# schreiben (sonst schreibt der Trockenlauf keinen Bericht).
 emulate -L zsh
 setopt extendedglob
 export TZ=Europe/Vienna
@@ -44,8 +67,9 @@ KONT_SKRIPT=$HIER/kontingent.sh
 [[ -r $KONT_SKRIPT ]] || KONT_SKRIPT=$REPO/tests/kontingent.sh
 HILFEN=$HIER/lauf-hilfen.zsh
 [[ -r $HILFEN ]] || HILFEN=$REPO/tests/lauf-hilfen.zsh
-MAX_ZEILEN=8
-KONT_NICHTS_NEUES=2      # wie tagesroutine.conf NICHTS_NEUES_UEBER
+# wie SPAR_MAX der Tagesroutine (über dem Soll um mehr als diese Punkte: nichts Neues; vorher 2 = altes NICHTS_NEUES_UEBER)
+KONT_NICHTS_NEUES=$(sed -n 's/^SPAR_MAX=\([0-9]*\).*/\1/p' ${HALO_TAGESROUTINE_CONF:-$HOME/.config/halo-spaces/tagesroutine.conf} 2>/dev/null | head -1)
+KONT_NICHTS_NEUES=${KONT_NICHTS_NEUES:-10}
 KONT_KNAPP=95            # ab hier und mehr als 24 h bis zum Reset: Entscheidung nötig
 REPO_GH=sruf79/halo-spaces
 
@@ -58,13 +82,16 @@ else
   mkdir -p $NACHT $BERICHTE
   LOG=$NACHT/$(date +%F)-morgenbrief.log
 fi
+# Der LaunchAgent hat keine Locale: zsh schnitte dann in kurz() mitten durch ein „ä“ (Bytes statt Zeichen), Python bekäme
+# ungültiges UTF-8 und der Bericht bliebe leer (24.11.2026, UnicodeEncodeError); darum UTF-8 festlegen.
+export LC_ALL=en_US.UTF-8
 source $HILFEN || { print -u2 "FEHLER: $HILFEN nicht lesbar"; exit 2 }
 (( ${PAUSEN_ROUTINEN[(Ie)morgenbrief]} )) || PAUSEN_ROUTINEN+=(morgenbrief)
 export HALO_ROUTINEN="$PAUSEN_ROUTINEN"
 
 # --- Zeit: heute, Wochentag, letzter Brief, voriger Werktag, Sollkurve ---
 typeset -A T
-while IFS='=' read -r k v; do T[$k]=$v; done < <(python3 -I -c '
+while IFS='=' read -r k v; do T[$k]=$v; done < <(python3 -X utf8 -I -c '
 import os, datetime as dt
 from zoneinfo import ZoneInfo
 W = ZoneInfo("Europe/Vienna"); UTC = dt.timezone.utc
@@ -87,21 +114,28 @@ print("WT=%d" % jetzt.isoweekday()); print("SEIT=" + seit.isoformat(timespec="mi
 print("VORTAG=" + d.isoformat()); print("SOLL=%.1f" % min(100, std / 1.68))
 print("BIS_RESET_H=%.0f" % ((naechster - jetzt).total_seconds() / 3600))
 print("NAECHSTER=" + naechster.strftime("%d.%m. %H:%M"))
+print("TERMIN_VON=" + dt.datetime(s.year, s.month, s.day, tzinfo=W).isoformat(timespec="minutes"))
+print("TERMIN_BIS=" + dt.datetime(jetzt.year, jetzt.month, jetzt.day, tzinfo=W).isoformat(timespec="minutes"))
 ')
 [[ -n $T[HEUTE] ]] || { print -u2 "FEHLER: Zeitberechnung (python3/zoneinfo?)"; exit 1 }
+# Soll aus dem gemeinsamen Rechenstück (lauf-hilfen.zsh): immer 168 h ab dem Reset Di 01:00, auch nach einem freien
+# Reset (Maintainer 23.11.2026, ersetzt „Soll bis nächster Reset“ ab dem Anker vom 18.11.2026)
+SOLL_TEXT="Soll"
+ws=($(HALO_JETZT=$T[JETZT] wochen_soll 168)) && T[SOLL]=$ws[2]
 HEUTE=$T[HEUTE]
 WOCHENENDE=; (( T[WT] > 5 )) && WOCHENENDE=1   # Sa/So: Meldung nur bei [handeln]
 if [[ -z $TROCKEN ]] && g=$(pause_aktiv morgenbrief); then log "ÜBERSPRUNGEN morgenbrief pausiert $g"; exit 0; fi
 
 typeset -a HANDELN INFO      # HANDELN: kurze Gründe für die erste Zeile; INFO: Zeilen danach
 typeset -a HANDELN_NEU       # Gründe, die noch nicht in handeln.log stehen (nur die zählen neu)
+typeset -a TB_LISTE; RF_ZEILE= NACHT_ZUSTAND= CI_ZEILE=
 kurz() { local s=${1//$'\n'/ }; (( ${#s} > ${2:-150} )) && s="${s[1,${2:-150}-1]}…"; print -r -- $s }
 
 # --- 1. handeln.log seit dem letzten Brief (eigene Zeilen „morgenbrief“ zählen nicht) ---
 if [[ -r $HANDELN_LESEN ]]; then
   while IFS=$'\t' read -r q t; do
-    HANDELN+=("$q: $(kurz $t 70)")
-  done < <(SEIT=$T[SEIT] JETZT=$T[JETZT] python3 -I -c '
+    HANDELN+=("$q: $(kurz $t 160)")
+  done < <(SEIT=$T[SEIT] JETZT=$T[JETZT] python3 -X utf8 -I -c '
 import os, sys, datetime as dt
 from zoneinfo import ZoneInfo
 W = ZoneInfo("Europe/Vienna")
@@ -115,6 +149,7 @@ for z in open(sys.argv[1], encoding="utf-8", errors="replace"):
         print(t[2] + "\t" + t[3])
 ' $HANDELN_LESEN)
 fi
+VP_HLOG=$#HANDELN   # Vorprüfung: Zahl der Zeilen aus handeln.log (Grund c)
 
 # --- 2. Notfall-Pause aktiv? ---
 if g=$(HALO_JETZT=$T[JETZT] HALO_PAUSEN_DATEI=$PAUSEN pause_aktiv nachtlauf 2>/dev/null) && [[ $g == *NOTFALL* ]]; then
@@ -129,31 +164,118 @@ if [[ -r $NB ]]; then
   INFO+=("Nacht: $(kurz ${k:-Bericht ohne Kurzzeile} 160)")
   # Rückfragen des Directors (tests/nachtlauf-auftrag.md Schritt 1a f, Maintainer 13.11.2026): Zeilen „- …“
   # unter „## Rückfragen an den Maintainer“ bis zur nächsten Überschrift; Einträge stehen auf „Wartet auf OK“
-  rf=(${(f)"$(sed -n '/^## Rückfragen an den Maintainer/,/^## /{/^- /s/^- *//p;}' $NB 2>/dev/null)"})
+  # (auch nummeriert „1. …“); die Kurzfassung des Berichts macht daraus kurze Ja/Nein-Fragen (BERICHT_PY)
+  rf=(${(f)"$(sed -En '/^## Rückfragen an den Maintainer/,/^## /{/^(- |[0-9]+\. )/s/^(- *|[0-9]+\. *)//p;}' $NB 2>/dev/null)"})
   if (( $#rf )); then
-    HANDELN+=("$#rf Rückfrage$( (( $#rf > 1 )) && print n ) des Directors (Einträge auf „Wartet auf OK“): $(kurz ${(j:; :)rf} 400)")
+    RF_ZEILE="$#rf Rückfrage$( (( $#rf > 1 )) && print n ) des Directors (Einträge auf „Wartet auf OK“): $(kurz ${(j:; :)rf} 400)"
+    HANDELN+=("$RF_ZEILE")
     HANDELN_NEU+=(rueckfragen)
   fi
+  # Aufräumen am Ende der Nacht (tests/aufraeumen.sh, Maintainer 14.11.2026): stehen gebliebene Reste mit Risiko als Hinweis
+  ar=$(grep -a '^Rest mit Risiko, nichts angefasst: ' $NB 2>/dev/null | tail -1); ar=${ar##*: }
+  [[ $ar == <-> ]] && (( ar > 0 )) && INFO+=("Aufräumen: $ar Rest$( (( ar > 1 )) && print e ) mit Risiko stehen gelassen (Bericht, Abschnitt Aufgeräumt)")
 elif [[ -e $NACHT/lauf.lock ]] && kill -0 $(<$NACHT/lauf.lock) 2>/dev/null; then
-  INFO+=("Nacht: läuft noch (Bericht folgt)")
+  INFO+=("Nacht: läuft noch (Bericht folgt)"); NACHT_ZUSTAND=läuft
 else
+  NACHT_ZUSTAND=ohne
   g=$(grep -m1 '^Grund:' $NACHT/$HEUTE.fertig 2>/dev/null)
   HANDELN+=("Nachtlauf ohne Bericht${g:+ (${g#Grund: })} – ~/halo-nacht/$HEUTE.log ansehen")
   HANDELN_NEU+=(nachtlauf)
 fi
 
-# --- 4. Tagesroutine des vorigen Werktags ---
-TB=$BERICHTE/$T[VORTAG]-tagesroutine.md
-if [[ -r $TB ]]; then
-  k=$(grep -m1 '^Kurz:' $TB); INFO+=("Tag ${T[VORTAG][9,10]}.${T[VORTAG][6,7]}.: $(kurz ${${k#Kurz: }:-ohne Kurzzeile} 120)")
-fi   # kein Bericht: Tagesroutine aus oder pausiert, keine Zeile
+# --- 4. Tagesroutine seit dem letzten Brief (Maintainer 14.11.2026: auch Sa/So) ---
+# Alle Tage vom Tag des letzten Briefs bis gestern: Mo also Fr, Sa, So; Di–Fr der Vortag; Sa Fr, So Sa.
+for td in ${(f)"$(SEIT=$T[SEIT] HEUTE=$HEUTE python3 -X utf8 -I -c '
+import os, datetime as dt
+d = dt.date.fromisoformat(os.environ["SEIT"][:10]); h = dt.date.fromisoformat(os.environ["HEUTE"])
+while d < h: print(d.isoformat()); d += dt.timedelta(days=1)
+')"}; do
+  TB=$BERICHTE/$td-tagesroutine.md
+  [[ -r $TB ]] || continue   # kein Bericht: Tagesroutine aus oder pausiert, keine Zeile
+  TB_LISTE+=($TB)
+  k=$(grep -m1 '^Kurz:' $TB); INFO+=("Tag ${td[9,10]}.${td[6,7]}.: $(kurz ${${k#Kurz: }:-ohne Kurzzeile} 120)")
+done
+
+# --- 4-Termine. Termine von gestern (Tagesliste Stufe 1, Maintainer 1.12.2026 „Ja ja“): offene Zeilen aus termine.txt
+# vom Tag des letzten Briefs bis gestern (wie die Tagesroutine-Berichte oben); nur eine Briefzeile, keine eigene Meldung
+# und kein Grund für [handeln]; ohne Datei oder ohne offene Termine keine Zeile
+te=(${(f)"$(HALO_TERMINE=${HALO_TERMINE:-$NACHT/termine.txt} termine_offen $T[TERMIN_VON] $T[TERMIN_BIS])"})
+(( $#te )) && INFO+=("Termine von gestern offen: $#te – $(kurz ${(j:; :)te} 300)")
+
+# --- 4a. GitHub-Issues wegen Inaktivität geschlossen (tests/inaktivitaet.sh in der GitHub-Routine, Maintainer
+# 15.11.2026): Zeilen „<Datum> <Zeit> geschlossen #n …“ aus ~/halo-nacht/inaktivitaet.log seit dem letzten Brief
+ina=(${(u)${(f)"$(awk -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  '$3 == "geschlossen" { z = $1 " " substr($2, 1, 5); if (z > s && z <= j) print $4 }' $NACHT/inaktivitaet.log 2>/dev/null)"}})
+(( $#ina )) && INFO+=("GitHub: geschlossen wegen Inaktivität: ${(j:, :)ina}")
+
+# --- 4b. Board nach Release: Zweifelsfälle seit dem letzten Brief (tests/board-nach-release.zsh, Maintainer 18.11.2026):
+# Zeilen „- <Datum> <Zeit> | v<Version> | <id> | <Titel> | <Grund>“, nichts geschlossen, der Maintainer entscheidet
+bnr=$(awk -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  '/^- [0-9-]+ [0-9:]+ [|]/ && !/Abnahme überfällig/ { z = $2 " " $3; if (z > s && z <= j) n++ } END { print n + 0 }' \
+  ${HALO_BNR_ZWEIFEL:-$HOME/halo-aufgaben/board-nach-release-zweifel.md} 2>/dev/null)
+(( bnr )) && INFO+=("Board nach Release: $bnr Einträge nicht automatisch geschlossen (Zweifel, ~/halo-aufgaben/board-nach-release-zweifel.md)")
+# Design-Einträge „zur Abnahme“ ohne „abgenommen“ nach 7 Tagen: ein Satz je Eintrag (Maintainer 18.11.2026)
+for z in ${(f)"$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  '/^- [0-9-]+ [0-9:]+ [|]/ && /Abnahme überfällig, seit / { split($1, a, " "); z = a[2] " " a[3]; if (z > s && z <= j) { d = $5; sub(/.*seit /, "", d); sub(/ .*/, "", d); print $4 "\t" d } }' \
+  ${HALO_BNR_ZWEIFEL:-$HOME/halo-aufgaben/board-nach-release-zweifel.md} 2>/dev/null)"}; do
+  INFO+=("Abnahme überfällig: $(kurz ${z%%$'\t'*} 60), seit ${z##*$'\t'}")
+done
+# Abnahme-Urteil „rest“ (tests/abnahme-nach-release.zsh, Maintainer „alles ja“ 2.12.2026, Punkt 4 des designers):
+# halb fertige Design-Einträge als „teilweise fertig, Rest: …“, nicht als Fehler und ohne [handeln]; Zeilen
+# „- <Datum> <Zeit> | v<Version> | <id> | <Titel> | <Rest>“ aus ~/halo-aufgaben/abnahme-rest.md seit dem letzten Brief
+for z in ${(f)"$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  '/^- [0-9-]+ [0-9:]+ [|]/ { split($1, a, " "); z = a[2] " " a[3]; if (z > s && z <= j) print $4 "\t" $5 }' \
+  ${HALO_ABN_REST:-$HOME/halo-aufgaben/abnahme-rest.md} 2>/dev/null)"}; do
+  INFO+=("$(kurz ${z%%$'\t'*} 60): teilweise fertig, Rest: $(kurz ${z#*$'\t'} 160)")
+done
+# kennung_titel "<Kennung>\t<Titel>\t<Frage>" → „[PVTI_… ]<Titel>: <Frage>“: die Board-Kennung bleibt für die Prüfung
+# „schon entschieden“ (Abschnitt 8a) in der Zeile, einfach() nimmt sie im Brief wieder heraus; Issues (#n) ohne Kennung
+kennung_titel() { local k=${1%%$'\t'*} r=${1#*$'\t'}; print -r -- "${${(M)k:#PVTI_*}:+$k }$(kurz ${r%%$'\t'*} 60): $(kurz ${r#*$'\t'} 160)" }
+# Automatische Abnahme nach dem Release (tests/abnahme-nach-release.zsh, Maintainer 20.11.2026): Geschmacksfragen ohne
+# Regelgrundlage, Zeilen „- <Datum> <Zeit> | v<Version> | <id> | <Titel> | <Frage>“ seit dem letzten Brief; der Eintrag
+# bleibt offen, bis der Maintainer entscheidet. „Abnahme überfällig“ oben bleibt der Rückfall, falls die Abnahme nicht lief.
+for z in ${(f)"$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  '/^- [0-9-]+ [0-9:]+ [|]/ { split($1, a, " "); z = a[2] " " a[3]; if (z > s && z <= j) print $3 "\t" $4 "\t" $5 }' \
+  ${HALO_ABN_FRAGEN:-$HOME/halo-aufgaben/abnahme-maintainer.md} 2>/dev/null)"}; do
+  HANDELN+=("Abnahme, deine Entscheidung: $(kennung_titel $z)")
+  HANDELN_NEU+=(abnahme)
+done
+# Aufräumen nach dem Release (tests/aufraeumen-nach-release.zsh, Maintainer 21.11.2026): Fragen zu Einträgen und Issues, die
+# nur der Maintainer entscheiden kann, gleiches Zeilenformat wie oben; Eintrag bzw. Issue bleibt offen.
+for z in ${(f)"$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  '/^- [0-9-]+ [0-9:]+ [|]/ { split($1, a, " "); z = a[2] " " a[3]; if (z > s && z <= j) print $3 "\t" $4 "\t" $5 }' \
+  ${HALO_AUF_FRAGEN:-$HOME/halo-aufgaben/aufraeumen-maintainer.md} 2>/dev/null)"}; do
+  HANDELN+=("Aufräumen, deine Entscheidung: $(kennung_titel $z)")
+  HANDELN_NEU+=(aufraeumen)
+done
+
+# --- 4c. Zwischen-Releases und Urteile des Directors seit dem letzten Brief (tests/zwischen-schleife.zsh, Maintainer
+# 21.11.2026, docs/release.md „Zwischen-Release: Urteil des Directors“): eine Zeile mit Zahl der Veröffentlichungen, den
+# Urteilen (Modus, ja/nein/Ausfall) und den Sätzen der „ja“-Urteile; ein NOTFALL-HINWEIS ist ein Punkt für den Maintainer
+# (nur er verordnet ein Notfall-Release). Zeilen: zwischen-ergebnis.txt „<Zeit> | <Version> | <Stand> | <Zweig> | <Ergebnis> | …“,
+# zwischen-urteil.txt „<Zeit> | <Stand> | <Zweig> | <Modus> | <ja|nein|ausfall|notfall-hinweis> | <Commit> | <Kriterium> | <Satz> | …“
+ZU=${HALO_MB_ZURTEIL:-$NACHT/zwischen-urteil.txt} ZE=${HALO_MB_ZERGEBNIS:-$NACHT/zwischen-ergebnis.txt}
+ZS_AWK_ZEIT='{ z = substr($1, 1, 16); if (!(z > s && z <= j)) next }'
+zr_n=$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  "$ZS_AWK_ZEIT"' $5 == "veröffentlicht" { n++ } END { print n + 0 }' $ZE 2>/dev/null)
+zu=$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  "$ZS_AWK_ZEIT"' $5 == "ja" { ja++; if (ja <= 3) saetze = saetze "; " $8 } $5 == "nein" { nein++ } $5 == "ausfall" { aus++ }
+   $5 ~ /^(ja|nein|ausfall)$/ { m = $4 } END { if (ja + nein + aus) printf "Director (%s): %d ja, %d nein, %d Ausfall%s", m, ja, nein, aus, (saetze ? "; ja: " substr(saetze, 3) : "") }' $ZU 2>/dev/null)
+if [[ -n $zu || ${zr_n:-0} -gt 0 ]]; then
+  INFO+=("Zwischen-Releases: ${zr_n:-0} veröffentlicht${zu:+; $(kurz $zu 300)}")
+fi
+for z in ${(f)"$(awk -F' [|] ' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+  "$ZS_AWK_ZEIT"' $5 == "notfall-hinweis" { print $8 }' $ZU 2>/dev/null)"}; do
+  HANDELN+=("Möglicher Notfall laut Director: $(kurz ${z%.} 140). Ein Notfall-Release verordnest nur du")
+  HANDELN_NEU+=(notfall-hinweis)
+done
 
 # --- 5. Releases seit dem letzten Brief, FEHLER von publish.sh ---
 if [[ -n $HALO_MB_RELEASES ]]; then REL_JSON=$(<$HALO_MB_RELEASES)
 elif [[ -z $TROCKEN ]]; then REL_JSON=$(gh release list -R $REPO_GH -L 5 --json tagName,publishedAt,isDraft 2>/dev/null)
 fi
 if [[ -n $REL_JSON ]]; then
-  r=$(print -r -- $REL_JSON | SEIT=$T[SEIT] python3 -I -c '
+  r=$(print -r -- $REL_JSON | SEIT=$T[SEIT] python3 -X utf8 -I -c '
 import os, sys, json, datetime as dt
 from zoneinfo import ZoneInfo
 W = ZoneInfo("Europe/Vienna"); seit = dt.datetime.fromisoformat(os.environ["SEIT"])
@@ -182,7 +304,7 @@ elif [[ -z $TROCKEN ]]; then
 fi
 WIN=$HALO_MB_WINDOWS
 if [[ -n $CI_JSON ]]; then
-  c=$(print -r -- $CI_JSON | SEIT=$T[SEIT] python3 -I -c '
+  c=$(print -r -- $CI_JSON | SEIT=$T[SEIT] python3 -X utf8 -I -c '
 import os, sys, json, datetime as dt
 seit = dt.datetime.fromisoformat(os.environ["SEIT"])
 l = sorted(json.load(sys.stdin), key=lambda x: x["createdAt"], reverse=True)
@@ -196,7 +318,7 @@ print(s)
 w = [x for x in l if x["event"] == "workflow_dispatch" and z(x) > seit]
 print("WINLAUF=%s" % (w[0]["databaseId"] if w else ""))
 ' 2>/dev/null)
-  INFO+=("${c%%$'\n'*}")
+  CI_ZEILE=${c%%$'\n'*}; INFO+=("$CI_ZEILE")
   WINLAUF=${${c##*WINLAUF=}%%$'\n'*}
   if [[ -z $WIN ]]; then
     if [[ -n $WINLAUF && -z $TROCKEN ]]; then
@@ -220,17 +342,33 @@ esac
 KW= K5=
 if [[ -n $HALO_KONTINGENT_WOCHE ]]; then KW=$HALO_KONTINGENT_WOCHE K5=${HALO_KONTINGENT_5H:-?}
 elif [[ -z $TROCKEN ]]; then
-  z=$(zsh $KONT_SKRIPT 2>/dev/null)
+  # ohne Claude, wenn der Leitstand das Kontingent frisch gelesen hat (kontingent.json höchstens 25 Min. alt; er erneuert sie
+  # ab 15 Min. Alter, Takt 5 Min.; Vorprüfung „kein Bedarf = kein Claude-Aufruf“, orga 8.12.2026); sonst wie bisher
+  # tests/kontingent.sh (kurzer Haiku-Aufruf)
+  z=$(MB_JETZT=$T[JETZT] python3 -X utf8 -I -c '
+import os, sys, json, datetime as dt
+d = json.load(open(sys.argv[1], encoding="utf-8", errors="replace")); w = d["info"].get("unifiedWindows", {})
+alter = dt.datetime.fromisoformat(os.environ["MB_JETZT"]) - dt.datetime.strptime(d["stand"], "%Y-%m-%dT%H:%M:%S%z")
+if not dt.timedelta(0) <= alter <= dt.timedelta(minutes=25): sys.exit(1)
+print("Woche %d %% (kontingent.json), 5 Stunden %d %%" % (round(100 * w["seven_day"]["utilization"]),
+      round(100 * w.get("five_hour", {}).get("utilization", 0))))
+' ${HALO_KONTINGENT_JSON:-$HOME/halo-nacht/kontingent.json} 2>/dev/null) || z=$(zsh $KONT_SKRIPT 2>/dev/null)
   [[ $z == (#b)Woche\ ([0-9]##)\ %*5\ Stunden\ ([0-9]##)\ %* ]] && KW=$match[1] K5=$match[2]
+  # freien Reset erkennen (kein zusätzlicher Haiku-Aufruf; Anker für Volldampf-Pause, das Soll ändert er nicht)
+  [[ -n $KW ]] && wochen_reset_erkennen $KW >/dev/null
 fi
 if [[ -n $KW ]]; then
-  ab=$(python3 -I -c 'import sys; print("%+.1f" % (float(sys.argv[1]) - float(sys.argv[2])))' $KW $T[SOLL])
-  zeile="Kontingent: Woche $KW % (Soll $T[SOLL] %, $ab), 5 h $K5 %"
+  ab=$(python3 -X utf8 -I -c 'import sys; print("%+.1f" % (float(sys.argv[1]) - float(sys.argv[2])))' $KW $T[SOLL])
+  zeile="Kontingent: Woche $KW % ($SOLL_TEXT $T[SOLL] %, $ab), 5 h $K5 %"
   if (( KW >= KONT_KNAPP && T[BIS_RESET_H] > 24 )); then
     HANDELN+=("Kontingent $KW % bei $T[BIS_RESET_H] h bis Reset: Empfehlung Tagesroutine pausieren (pause_setzen tagesroutine <bis> …)")
     HANDELN_NEU+=(kontingent)
+  elif HALO_JETZT=$T[JETZT] volldampf_aktiv >/dev/null 2>&1; then
+    :   # Volldampf: Sollkurve und Sparmodus bremsen nicht (die Zeile hieß bis 18.11.2026 trotzdem „nichts Neues“)
   elif (( ${ab%.*} > KONT_NICHTS_NEUES )); then
-    zeile+=" – über Soll, Tagesroutine beginnt nichts Neues (Empfehlung: nichts tun)"
+    zeile+=" – deutlich über Soll, Tagesroutine beginnt nichts Neues (Empfehlung: nichts tun)"
+  elif (( ${ab%.*} > 0 )); then
+    zeile+=" – über Soll, Tagesroutine im Sparmodus (Empfehlung: nichts tun)"
   fi
   INFO+=("$zeile")
   # Tageswert für die Vier-Wochen-Messung (vergleich-6-12.sh): Datum, Woche %, Soll %, 5 h %
@@ -239,38 +377,622 @@ else
   INFO+=("Kontingent: nicht gelesen${TROCKEN:+ (trocken)}")
 fi
 
-# --- Meldung bauen: erste Zeile + höchstens 8 Zeilen ---
-typeset -a ZEILEN
-if (( $#HANDELN )); then
-  ART=handeln
-  ZEILEN=("Du musst heute: $#HANDELN Punkt$( (( $#HANDELN > 1 )) && print e )")
-  ZEILEN+=("- "${^HANDELN})
+# --- 7b. Budget der Woche und Zweige außerhalb von main (Umbau-Woche P2 K4, Satz P2 des Maintainers 25.11.2026) ---
+# verbraucht/Budget: Nacht = Summe (Ende − Anfang) der Zeile „Kontingent Start … Woche x % … Ende … Woche y %“ der
+# Nachtlauf-Berichte seit dem Wochenbeginn (Di), Tag = Summe (Ende − Anfang) der Abschnitte „## Kontingent“ der
+# Tagesroutine-Berichte; Rest = Woche − Nacht − Tag (Fable, Reserve, Sitzungen). Budgets aus tests/budget.conf
+# (HALO_BUDGET_CONF), Satz Umbau-Woche solange tests/umbau-woche.sh aktiv (Probe: HALO_MB_UMBAU=ja|nein), sonst Alltag.
+BUDGET_CONF=${HALO_BUDGET_CONF:-$HIER/budget.conf}
+[[ -r $BUDGET_CONF ]] || BUDGET_CONF=$REPO/tests/budget.conf
+if [[ -n $HALO_MB_UMBAU ]]; then UMBAU=${HALO_MB_UMBAU:#nein}
+else UMBAU=; zsh $REPO/tests/umbau-woche.sh aktiv >/dev/null 2>&1 && UMBAU=ja
+fi
+BUDGET_ZEILE=$(MB_KW=$KW MB_UMBAU=$UMBAU MB_JETZT=$T[JETZT] python3 -X utf8 -I -c '
+import os, re, sys, datetime as dt
+from zoneinfo import ZoneInfo
+conf, ber = sys.argv[1], sys.argv[2]
+k = {}
+try:
+    for z in open(conf, encoding="utf-8", errors="replace"):
+        m = re.match(r"\s*([A-Z_]+)\s*=\s*([0-9]+)", z)
+        if m: k[m.group(1)] = int(m.group(2))
+except OSError:
+    print("Budget: verbraucht/Budget nicht lesbar (budget.conf fehlt)"); sys.exit()
+satz = "UMBAU" if os.environ.get("MB_UMBAU") else "ALLTAG"
+b = {t: k.get(satz + "_" + t) for t in ("NACHT", "TAG", "FABLE", "SITZUNGEN", "RESERVE")}
+if None in (b["NACHT"], b["TAG"], b["RESERVE"]):
+    print("Budget: verbraucht/Budget nicht lesbar (Schlüssel fehlen in budget.conf)"); sys.exit()
+W = ZoneInfo("Europe/Vienna"); UTC = dt.timezone.utc
+jetzt = dt.datetime.fromisoformat(os.environ["MB_JETZT"]).astimezone(W)
+ju = jetzt.astimezone(UTC)
+beginn = ju.date() - dt.timedelta(days=(ju.isoweekday() - 2) % 7)   # Reset Di 00:00 UTC = Di 01:00 Wien
+tage = [beginn + dt.timedelta(days=i) for i in range((jetzt.date() - beginn).days + 1)]
+def lesen(pfad, muster):
+    try: t = open(pfad, encoding="utf-8", errors="replace").read()
+    except OSError: return None
+    m = re.search(muster, t, re.S | re.M)
+    return max(0, int(m.group(2)) - int(m.group(1))) if m else None
+nacht = [lesen(os.path.join(ber, "%s-nachtlauf.md" % d), r"Kontingent Start:?\s*Woche (\d+) %.*?Ende:?\s*Woche (\d+) %") for d in tage]
+tag = [lesen(os.path.join(ber, "%s-tagesroutine.md" % d), r"^## Kontingent.*?^- Anfang: Woche (\d+) %.*?^- Ende: Woche (\d+) %") for d in tage if d < jetzt.date()]
+def teil(name, werte, budget):
+    g = [w for w in werte if w is not None]
+    s = "%s %d/%d" % (name, sum(g), budget)
+    return s + (" (%d von %d gelesen)" % (len(g), len(werte)) if len(g) < len(werte) else "")
+n = sum(w for w in nacht if w is not None); t = sum(w for w in tag if w is not None)
+kw = os.environ.get("MB_KW") or ""
+# Sitzungen von Hand haben seit Maintainer 8.12.2026 Punkt 1 einen eigenen Anteil (ALLTAG_SITZUNGEN); er steckt im Rest
+rb = (b["FABLE"] or 0) + (b["SITZUNGEN"] or 0) + b["RESERVE"]
+rname = " und ".join([n for n, w in (("Fable", b["FABLE"]), ("Sitzungen", b["SITZUNGEN"])) if w] + ["Reserve"])
+rest = ("Rest %d/%d (%s)" % (max(0, int(kw) - n - t), rb, rname)) if kw else "Rest ?/%d (%s)" % (rb, rname)
+print("Budget %s: verbraucht/Budget: %s, %s, %s" % ("Umbau-Woche" if satz == "UMBAU" else "Alltag",
+      teil("Nacht", nacht, b["NACHT"]), teil("Tag", tag, b["TAG"]), rest))
+' $BUDGET_CONF $BERICHTE 2>/dev/null)
+INFO+=("${BUDGET_ZEILE:-Budget: verbraucht/Budget nicht berechnet}")
+# fertig, nicht in main: Zweige (lokal und origin, ohne main und ohne diag/flackern/probe) mit mindestens einem Commit,
+# dessen Änderung nicht in origin/main steht (Patch-Vergleich git cherry); nur lesend, kein fetch. Probe: HALO_MB_ZWEIGE_REPO
+# Gezählt nur Zweige, deren letzter Commit jünger als 7 Tage ist (eigene Deutung nach der Empfehlung in neon vom
+# 26.11.2026, kein Wortlaut des Maintainers), und pruef/rot-* nur mit Fix-Commit: ein eigener Commit, der weder der
+# zurückgenommene Verursacher (Cherry-pick „(cherry picked from commit …)“, tests/rot-nebenzweig.sh) noch ein Revert
+# („This reverts commit …“) noch eine Diagnose („<Bereich>: Diagnose …“) ist. Die Refs kommen
+# nach Datum sortiert; ab dem ersten älteren endet die Schleife, git cherry läuft also nur für junge Zweige.
+ZR=${HALO_MB_ZWEIGE_REPO:-$REPO}
+if git -C $ZR rev-parse -q --verify origin/main >/dev/null 2>&1; then
+  typeset -A gesehen; typeset -a zw_neu zw_eigen; typeset zb zn zt zc zfix zgrenze=$(( $(date +%s) - 7 * 86400 ))
+  for zt zb in $(git -C $ZR for-each-ref --sort=-committerdate --format='%(committerdate:unix) %(refname:short)' refs/heads refs/remotes/origin 2>/dev/null); do
+    (( zt > zgrenze )) || break
+    zn=${zb#origin/}
+    [[ $zn == (main|HEAD|origin) || $zn == *(diag|flackern|probe)* || -n ${gesehen[$zn]} ]] && continue
+    gesehen[$zn]=1
+    zw_eigen=(${(f)"$(git -C $ZR cherry origin/main $zb 2>/dev/null | sed -n 's/^+ //p')"})
+    (( $#zw_eigen )) || continue
+    if [[ $zn == pruef/rot-* ]]; then
+      zfix=
+      for zc in $zw_eigen; do
+        git -C $ZR log -1 --format=%B $zc 2>/dev/null | grep -qE '^\(cherry picked from commit|^This reverts commit|^[^ ]+: Diagnose' \
+          || { zfix=1; break }
+      done
+      [[ -n $zfix ]] || continue
+    fi
+    zw_neu+=($zn)
+  done
+  INFO+=("fertig, nicht in main: $#zw_neu Zweige mit Commit in den letzten 7 Tagen${zw_neu:+: ${(j:, :)zw_neu[1,5]}${${zw_neu[6]:+ …}:-}}")
 else
-  ART=info
-  ZEILEN=("Nichts nötig")
+  INFO+=("fertig, nicht in main: nicht gezählt (kein origin/main)")
 fi
-ZEILEN+=($INFO)
-if (( $#ZEILEN > MAX_ZEILEN + 1 )); then
-  rest=$(( $#ZEILEN - MAX_ZEILEN ))
-  ZEILEN=(${ZEILEN[1,MAX_ZEILEN]} "(+$rest weitere im Bericht ~/halo-berichte/$HEUTE-morgenbrief.md)")
+
+# --- 8. Vorschau Tagesroutine: Pause, Volldampf, Schwellen, offene Einträge (ohne Sprachmodell) ---
+TR_CONF=${HALO_TAGESROUTINE_CONF:-$HOME/.config/halo-spaces/tagesroutine.conf}
+cv() { local w; w=$(grep -m1 "^$1=" $TR_CONF 2>/dev/null); w=${${w#*=}%%[[:space:]]#\#*}; print -r -- ${w:-$2} }
+TR_START=$(cv START 09:00); (( T[WT] > 5 )) && TR_START=$(cv START_WOCHENENDE $TR_START)
+TR_PAUSE=$(HALO_JETZT=$T[JETZT] HALO_PAUSEN_DATEI=$PAUSEN pause_aktiv tagesroutine 2>/dev/null)
+TR_VD=$(HALO_JETZT=$T[JETZT] volldampf_status 2>/dev/null)
+BOARD_JSON= BOARD_INFO=
+if [[ -n $HALO_MB_BOARD ]]; then BOARD_JSON=$HALO_MB_BOARD
+elif [[ -z $TROCKEN ]]; then
+  BS=$HIER/board.sh; [[ -r $BS ]] || BS=$REPO/tests/board.sh
+  BOARD_JSON=$(mktemp -t morgenbrief-board) && zsh $BS export > $BOARD_JSON 2>/dev/null \
+    || { BOARD_INFO="Aufgabenliste nicht lesbar"; rm -f $BOARD_JSON; BOARD_JSON= }
+else BOARD_INFO="Aufgabenliste im Trockenlauf nicht gelesen"
 fi
+
+# --- 8a. Schon entschiedene Fragen heraus (Bericht orga 2.12.2026 Vorschlag (a)–(c); Maintainer 2.12.2026: „ja neon darf
+# den morgenbrief heute schon korrigieren“). Eine Frage zu einem Board-Eintrag entfällt, wenn (a) der Eintrag nicht mehr
+# auf der Liste steht oder Done ist, (b) im Text UNTER der letzten Fragezeile („Entscheidung fehlt/offen …“, „Rückfrage …“
+# oder der Fragetext) eine Antwort steht („Entscheidung …“ außer fehlt/offen, „Freigabe“, „Wortlaut des Maintainers“,
+# „Maintainer <Datum>:“, „Antwort auf die Rückfrage“, „Halt aufgehoben“; nie mit „?“), oder (c) darunter „Wartet bewusst bis
+# <Datum>“ mit Datum ab heute steht (abgelaufen: Frage kommt wieder; die Zeile zählt dann auch nicht als Antwort).
+# Zuordnung: Fragen-Dateien über die Kennung PVTI_…, Zeilen aus handeln.log nur über einen Titel in „…“, der genau gleich
+# einem Board-Titel ist (Reihen n/m also nie verwechselt); ohne Zuordnung bleibt die Frage. Die Sammelzeile „N Einträge
+# brauchen eine Entscheidung“ ohne Kennung bleibt; mit Kennungen (Tagesroutine, Maintainer über director 2.12.2026)
+# entfällt sie nur, wenn alle genannten Einträge entschieden sind. Board nicht lesbar: alles bleibt, Hinweis „nicht geprüft“.
+# Läuft vor der Festlegung von [handeln]: entfallene Fragen machen die Meldung nicht dringend.
+ENTSCHIEDEN_PY='
+import re, datetime as dt
+EDATUM = r"(20\d\d-\d\d-\d\d|\d{1,2}\.\d{1,2}\.20\d\d)"
+def edatum(s):
+    try:
+        if "-" in s: return dt.date.fromisoformat(s[:10])
+        d, m, j = s.split("."); return dt.date(int(j), int(m), int(d))
+    except ValueError: return None
+def antwort(z):
+    if "?" in z: return False
+    if re.match(r"Entscheidung\b", z): return not re.match(r"Entscheidung\s+(?:fehlt|offen)\b", z)
+    # „Maintainer: ja, 14 px (2.12.2026, …)“ (Datum nach dem Doppelpunkt) und „Designer <Datum>: Frage … entschieden“
+    # (director 3.12.2026)
+    if re.match(r"Maintainer:.*" + EDATUM, z):   # „Maintainer: noch offen (2.12.2026)“ bleibt Frage
+        return not re.search(r"offen|fehlt|keine Antwort|Rückfrage|noch nicht", z, re.I)
+    if re.match(r"Designer (?:\d{1,2}\.\d{1,2}\.(?:20\d\d)?|20\d\d-\d\d-\d\d):\s*Frage\b.*\bentschieden\b", z): return True
+    return bool(re.search(r"Freigabe|Wortlaut des Maintainers|Maintainer (?:\d{1,2}\.\d{1,2}\.(?:20\d\d)?|20\d\d-\d\d-\d\d):"
+                          r"|Antwort auf die Rückfrage|Halt aufgehoben", z))
+def entschieden(body, heute, frage="", ganz=False, abnahme=False):
+    # Grund, warum die Frage nicht mehr gestellt wird, sonst None. ganz: ohne Fragezeile zählt „Wartet bewusst“ überall.
+    # abnahme: ohne Fragezeile zählt die letzte Zeile mit „auf main seit“ oder „wartet auf Abnahme“ (director 3.12.2026)
+    zl = [re.sub(r"^[\s>*-]*(?:\d+\.\s+)?", "", z).replace("**", "").strip() for z in (body or "").split("\n")]
+    f = re.sub(r"\s+", " ", frage or "").strip()[:50]
+    pos = None
+    for i, z in enumerate(zl):
+        if not z or "Wartet bewusst bis " in z or antwort(z): continue
+        if re.match(r"Entscheidung\s+(?:fehlt|offen)\b", z) or "Rückfrage" in z or (len(f) >= 20 and f in re.sub(r"\s+", " ", z)):
+            pos = i
+    if pos is None and abnahme:
+        for i, z in enumerate(zl):
+            if re.search(r"auf main seit|wartet auf Abnahme", z, re.I): pos = i
+    if pos is None and not ganz: return None
+    for z in zl[0 if pos is None else pos + 1:]:
+        m = re.search(r"Wartet bewusst bis " + EDATUM, z)
+        if m:
+            d = edatum(m.group(1))
+            if d and d >= heute: return "wartet bewusst bis %s" % d.strftime("%d.%m.%Y")
+            continue
+        if pos is not None and antwort(z): return "beantwortet: " + (z if len(z) <= 120 else z[:119] + "…")
+    return None
+'
+typeset -a ENTFALLEN
+if (( $#HANDELN )); then
+  typeset -a hb; hb=()
+  for z in ${(f)"$(MB_HANDELN=${(F)HANDELN} MB_BOARD=$BOARD_JSON MB_HEUTE=$HEUTE python3 -X utf8 -I -c $ENTSCHIEDEN_PY'
+import os, json
+heute = dt.date.fromisoformat(os.environ["MB_HEUTE"])
+try: items = json.load(open(os.environ["MB_BOARD"], encoding="utf-8"))["items"]
+except Exception: items = None
+zeilen = [z for z in os.environ.get("MB_HANDELN", "").split("\n") if z.strip()]
+if items is None:
+    print("N\t-")
+    for z in zeilen: print("K\t" + z)
+    raise SystemExit
+nach_id = {it.get("id"): it for it in items}
+def nach_kennung(z, k):
+    it = nach_id.get(k.group(0))
+    if it is None: return "nicht mehr auf der Aufgabenliste"
+    if (it.get("status") or "") == "Done": return "erledigt (Done)"
+    rest = z[k.end():].strip(); t = it.get("title") or ""
+    for tk in (t, t[:59]):
+        if tk and rest.startswith(tk): rest = rest[len(tk):].lstrip("…").lstrip(": "); break
+    return entschieden(it.get("body"), heute, rest, abnahme=z.startswith("Abnahme, deine Entscheidung:"))
+for z in zeilen:
+    grund = None
+    ks = list(re.finditer(r"\bPVTI_\w+", z))
+    if ks:
+        # Sammelzeile der Tagesroutine mit mehreren Kennungen: entfällt nur, wenn alle Einträge entschieden sind;
+        # „+k ohne Kennung“ (Einträge ohne Kennung, nicht prüfbar) lässt sie immer stehen (orga, 2.12.2026)
+        gr = [nach_kennung(z, k) for k in ks]
+        if all(gr) and not re.search(r"\+\d+ ohne Kennung", z): grund = gr[0] if len(gr) == 1 else "alle Einträge entschieden: " + "; ".join(gr)
+    else:
+        for q in re.findall(r"„([^“]+)“", z):
+            treffer = [it for it in items if (it.get("title") or "") == q]
+            if len(treffer) == 1:
+                it = treffer[0]
+                grund = "erledigt (Done)" if (it.get("status") or "") == "Done" else entschieden(it.get("body"), heute, z.split("“", 1)[-1].lstrip(": "))
+                break
+    print("E\t%s – %s" % (z, grund) if grund else "K\t" + z)
+' 2>/dev/null)"}; do
+    case ${z[1,2]} in
+      K$'\t') hb+=("${z[3,-1]}") ;;
+      E$'\t') ENTFALLEN+=("${z[3,-1]}") ;;
+      N$'\t') INFO+=("Fragen gegen die Aufgabenliste: nicht geprüft (${BOARD_INFO:-Aufgabenliste nicht lesbar})") ;;
+    esac
+  done
+  if (( $#hb + $#ENTFALLEN == $#HANDELN )); then   # sonst (python3 gescheitert) alles lassen
+    HANDELN=("${hb[@]}")
+    [[ -n ${(M)HANDELN:#Abnahme, deine Entscheidung: *} ]] || HANDELN_NEU=(${HANDELN_NEU:#abnahme})
+    [[ -n ${(M)HANDELN:#Aufräumen, deine Entscheidung: *} ]] || HANDELN_NEU=(${HANDELN_NEU:#aufraeumen})
+  else
+    ENTFALLEN=(); INFO+=("Fragen gegen die Aufgabenliste: nicht geprüft (Prüfung gescheitert)")
+  fi
+fi
+
+# --- 8b. Vorprüfung, Teil 1 (Maintainer 7.12.2026 „Variante a“): Gründe, die bisher keine eigene Zeile hatten. Ohne Modell,
+# ohne Netz; nach 8a, damit die Board-Prüfung sie nicht anfasst. Fehler: VP_FEHLER (Brief zur Sicherheit, Meldung nur an neon)
+typeset -a VP_FEHLER VP_HINWEIS
+zmodload -F zsh/datetime b:strftime
+VP_JETZT_S=; strftime -r -s VP_JETZT_S '%Y-%m-%dT%H:%M' ${T[JETZT][1,16]} 2>/dev/null
+# Fenster der Gründe b und e ist T[SEIT] (voriger Werktag 08:30, Sa/So gestern 08:30), nicht der Zeitpunkt des letzten
+# tatsächlich gesendeten Briefs: ein Ereignis zwischen Fr 08:30 und Sa 08:30 löst Sa und Mo je einen Brief aus (bekannte
+# Doppelung, harmlos; docs/testrechner.md „Morgenbrief“).
+# (b) rote Prüfung, die nur der Maintainer lösen kann: Schlüssel mit neuem Eintrag seit T[SEIT] und rot_stufe
+# „Maintainer“ (ab 4 Einträgen in 14 Tagen, AGENTS.md „Rot bleibt rot“, docs/release.md)
+ROT_DATEI=${HALO_ROT_ZAEHLER:-$NACHT/rot-zaehler.txt}
+if [[ -r $ROT_DATEI && -n $VP_JETZT_S ]]; then
+  for k in ${(u)${(f)"$(awk -F'\t' -v s="${T[SEIT][1,10]} ${T[SEIT][12,16]}" -v j="${T[JETZT][1,10]} ${T[JETZT][12,16]}" \
+      '{ z = substr($1, 1, 16); if (z > s && z <= j && $2 != "") print $2 }' $ROT_DATEI 2>/dev/null)"}}; do
+    rn=$(HALO_ROT_ZAEHLER=$ROT_DATEI HALO_ROT_JETZT=$VP_JETZT_S rot_anzahl $k 2>/dev/null)
+    [[ $rn == <-> ]] || { VP_FEHLER+=("rot-zaehler.txt: Zahl für $(kurz $k 40) nicht lesbar"); continue }
+    if [[ $(rot_wort $rn) == Maintainer ]]; then
+      HANDELN+=("Rot: dieselbe Prüfung ist in 14 Tagen $rn Mal rot geworden ($k) – laut Regel entscheidest jetzt du, wie es weitergeht")
+      HANDELN_NEU+=(rot-maintainer)
+    fi
+  done
+fi
+# (d) Anmeldung von Claude Code: loginExpiresAt aus „claude auth status“ (lokal, ohne Netz; nur dieses Feld wird gelesen)
+VP_ANM=
+if [[ -n $HALO_MB_ANMELDUNG ]]; then VP_ANM=${HALO_MB_ANMELDUNG:#keine}
+elif [[ -z $TROCKEN ]]; then
+  VP_ANM=$(timeout 20 claude auth status 2>/dev/null | python3 -X utf8 -I -c '
+import sys, json
+d = json.load(sys.stdin)
+print("ABGEMELDET" if d.get("loggedIn") is False else (d.get("loginExpiresAt") or ""))' 2>/dev/null) \
+    || { VP_ANM=; VP_FEHLER+=("Anmeldung: claude auth status nicht lesbar") }
+else VP_HINWEIS+=("Anmeldung nicht geprüft (trocken)")
+fi
+if [[ $VP_ANM == ABGEMELDET ]]; then
+  HANDELN+=("Anmeldung: Claude Code ist nicht angemeldet – bitte neu anmelden, sonst laufen Nacht und Tag nicht")
+  HANDELN_NEU+=(anmeldung)
+elif [[ -n $VP_ANM ]]; then
+  ar=$(MB_ANM=$VP_ANM MB_JETZT=$T[JETZT] python3 -X utf8 -I -c '
+import os, datetime as dt
+from zoneinfo import ZoneInfo
+a = dt.datetime.fromisoformat(os.environ["MB_ANM"].replace("Z", "+00:00")); j = dt.datetime.fromisoformat(os.environ["MB_JETZT"])
+print("%d\t%s" % ((a - j).total_seconds() // 3600, a.astimezone(ZoneInfo("Europe/Vienna")).strftime("%d.%m. um %H:%M")))' 2>/dev/null)
+  if [[ ${ar%%$'\t'*} == (-|)<-> ]]; then
+    if (( ${ar%%$'\t'*} <= ${HALO_MB_ANMELDUNG_H:-72} )); then
+      HANDELN+=("Anmeldung: Die Anmeldung von Claude Code endet am ${ar#*$'\t'} – bitte vorher erneuern")
+      HANDELN_NEU+=(anmeldung)
+    else VP_HINWEIS+=("Anmeldung bis ${ar#*$'\t'}")
+    fi
+  else VP_FEHLER+=("Anmeldung: Ablaufzeit nicht lesbar ($(kurz $VP_ANM 40))")
+  fi
+fi
+# (d) wartender Klasse-C-Satz: offene Zeile in termine.txt mit wer „maintainer“, fällig bis jetzt (director 8.12.2026: der
+# director lässt sie über neon eintragen, neon hakt nach dem Satz ab)
+for z in ${(f)"$(HALO_TERMINE=${HALO_TERMINE:-$NACHT/termine.txt} termine_offen 2000-01-01T00:00+00:00 $T[JETZT] 2>/dev/null \
+    | grep -i '^[0-9.]* [0-9:]* maintainer: ')"}; do
+  HANDELN+=("Satz: Dein Satz wird gebraucht (Klasse C): $(kurz ${z#*: } 160)")
+  HANDELN_NEU+=(klasse-c)
+done
+# (e) Berechtigung neu freigeben: Zeilen „Berechtigung neu freigeben: …“ in werkzeug-stand.tsv seit T[SEIT] (voriger Werktag 08:30)
+# (Zeit im ersten Feld; Zeile ohne lesbare Zeit zählt zur Sicherheit, Hinweis an neon). Datei fehlt: ruhig, kein Grund.
+WZ=${HALO_MB_WERKZEUG:-$NACHT/werkzeug-stand.tsv}
+if [[ ! -e $WZ ]]; then VP_HINWEIS+=("Werkzeug-Stand fehlt, nicht geprüft")
+elif [[ ! -r $WZ ]]; then VP_FEHLER+=("werkzeug-stand.tsv nicht lesbar")
+elif wz=$(SEIT=$T[SEIT] JETZT=$T[JETZT] python3 -X utf8 -I -c '
+import os, re, sys, datetime as dt
+from zoneinfo import ZoneInfo
+W = ZoneInfo("Europe/Vienna")
+seit = dt.datetime.fromisoformat(os.environ["SEIT"]); jetzt = dt.datetime.fromisoformat(os.environ["JETZT"])
+for z in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    m = re.search(r"Berechtigung neu freigeben: [^\t\n]+", z)
+    if not m: continue
+    try:
+        ts = dt.datetime.fromisoformat(z.split("\t", 1)[0].strip().replace(" ", "T"))
+        if ts.tzinfo is None: ts = ts.replace(tzinfo=W)
+    except ValueError:
+        print("?\t" + m.group(0)); continue
+    if seit < ts <= jetzt: print("+\t" + m.group(0))
+' $WZ 2>/dev/null); then
+  for z in ${(f)wz}; do
+    HANDELN+=("Werkzeug: ${z#*$'\t'}"); HANDELN_NEU+=(werkzeug)
+    [[ $z == '?'* ]] && VP_FEHLER+=("werkzeug-stand.tsv: Zeile ohne lesbare Zeit, zählt trotzdem: $(kurz ${z#*$'\t'} 80)")
+  done
+  (( $#wz )) || VP_HINWEIS+=("Werkzeug-Stand ohne neue Freigabe")
+else VP_FEHLER+=("werkzeug-stand.tsv: Prüfung gescheitert")
+fi
+
+# --- Bericht und Meldung (BERICHT_PY: Kurzfassung, <details>-Blöcke, Meldungszeilen) ---
+BERICHT_PY='
+import os, re, sys, json, datetime as dt
+E = os.environ.get
+def zeilen(k): return [z for z in (E(k) or "").split("\n") if z.strip()]
+HEUTE = dt.date.fromisoformat(E("MB_HEUTE"))
+def einfach(s, n=0):
+    # Technik heraus: Klammern, Code, Hashes und Lauf-Nummern, Board-ids, Pfade, Fettdruck
+    s = (s or "").replace("**", "")
+    alt = None
+    while alt != s:
+        alt = s; s = re.sub(r"\s*\([^()]*\)", "", s)
+    s = re.sub(r"`[^`]*`", "", s)
+    s = re.sub(r"\b(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b", "", s)
+    s = re.sub(r"\bPVTI_\w+", "", s)
+    s = re.sub(r"(?:~|/Users/|/private/|\.\./)\S*", "", s)
+    s = re.sub(r"\s+([,;.:?!])", r"\1", s)
+    s = re.sub(r"\s*[–-]\s*(?:siehe\s+|im\s+)?Bericht\s*$", "", s)
+    s = re.sub(r"([,;:])(?=[,;.])", "", s)
+    s = re.sub(r"\s{2,}", " ", s).strip(" ,;")
+    s = s[:1].upper() + s[1:]
+    if n and len(s) > n: s = s[:n - 1].rstrip() + "…"
+    return s
+def frage(z):
+    # Rückfrage „<Bereich>: … <Frage>?“ → „<Bereich>: <letzter Satz mit ?>“
+    z = re.sub(r"^\s*(?:-|\d+\.)\s*", "", z).replace("**", "")
+    bereich = z.split(":", 1)[0].strip() if ":" in z else ""
+    saetze = re.split(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ„])", z)
+    f = [s for s in saetze if s.rstrip(" )").endswith("?") or "?" in s]
+    f = f[-1] if f else z
+    f = f[:f.rfind("?") + 1] if "?" in f else f
+    if bereich and f.startswith(bereich): f = f[len(bereich):].lstrip(" :")
+    f = einfach(f, 180)
+    b = einfach(bereich, 40)
+    return (b + ": " if b else "") + f
+# --- Quellen ---
+NB = E("MB_NB") or ""
+nb = open(NB, encoding="utf-8", errors="replace").read() if NB and os.path.exists(NB) else ""
+def abschnitt(text, titel):
+    m = re.search(r"^## " + re.escape(titel) + r"[^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    return m.group(1).strip() if m else ""
+kurz = (re.search(r"^Kurz:\s*(.*)$", nb, re.M) or [None, ""])[1] if nb else ""
+rf_roh = [z for z in abschnitt(nb, "Rückfragen an den Maintainer").split("\n") if re.match(r"\s*(?:-|\d+\.)\s+\S", z)]
+fragen = [frage(z) for z in rf_roh]
+rf_zeile = E("MB_RF_ZEILE") or ""
+sonst = [einfach(re.sub(r"^\w[\w.-]*: ", "", h), 160) for h in zeilen("MB_HANDELN") if h != rf_zeile]
+zustand = E("MB_NACHT_ZUSTAND") or ""
+if nb: nacht = einfach(kurz, 220) or "Bericht ohne Kurzzeile."
+elif zustand == "läuft": nacht = "Der Nachtlauf läuft noch, sein Bericht folgt."
+else: nacht = "Der Nachtlauf hat keinen Bericht geschrieben."
+if nacht and nacht[-1] not in ".!?…": nacht += "."
+# Wunsch des Directors nach einem Release am Tag (Maintainer 15.11.2026: „wenn der fehlgeschlagene release des nachtlaufs
+# wichtig genug ist damit es am tag dennoch released wird sollte der wunsch des direktors im morgenbericht stehen damit ich
+# es weiss“): Zeile „Release unter Tage: Wunsch ja|nein …“ im Nachtlauf-Bericht; fehlt sie, entfällt der Satz
+m = re.search(r"^\W*Release unter Tage:\s*Wunsch (ja|nein)\b[\s:–,;.-]*(.*)$", nb, re.M | re.I)
+if m:
+    g = einfach(m.group(2), 160).rstrip(".")
+    if m.group(1).lower() == "ja":
+        nacht += " Der Director wünscht ein Release heute" + (": " + g if g else "") + ". Die Tagesroutine entscheidet um 09:00."
+    else:
+        nacht += " Der Director wünscht kein Release am Tag" + (": " + g if g else "") + "."
+# Tests: was rot ist
+ci, win = E("MB_CI") or "", E("MB_WIN") or ""
+rot = []
+if ci.endswith(" rot"): rot.append("auf main (Linux/Mac)")
+if win == "failure": rot.append("unter Windows")
+if rot: tests = "Rot " + " und ".join(rot) + " – ohne grüne Tests gibt es kein Release, die Nacht repariert."
+elif ci.startswith("CI main: nicht"): tests = "nicht geprüft."
+elif win == "läuft": tests = "letzter Lauf grün, Windows läuft noch."
+else: tests = "alles grün."
+# Kontingent und Tagesroutine-Stufe
+kw, soll, k5 = E("MB_KW") or "", E("MB_SOLL") or "", E("MB_K5") or ""
+ab = None
+if kw:
+    ab = float(kw) - float(soll)
+    lage = "im Plan" if ab <= float(E("MB_IM_SOLL") or 3) else "über dem Plan"
+    if ab < -float(E("MB_IM_SOLL") or 3): lage = "unter dem Plan, es ist Luft"
+    kont = "Woche %s %% verbraucht, %s jetzt %.0f %% – %s." % (kw, E("MB_SOLL_TEXT") or "Soll", float(soll), lage)
+else:
+    kont = "nicht gelesen."
+# --- Vorschau Tagesroutine ---
+BEREICHE = ["global", "Mail", "Kalender", "Adressbuch", "Aufgaben", "Einstellungen", "Chat", "sonstige"]
+def bereich(t):
+    p = t.split(":", 1)[0].lower() if ":" in t else t.lower()
+    for i, muster in ((1, r"mail|nachricht|konversation|gespräch|verfass|anhäng|posteingang|ordner|konto|import|e-mail|markieren"),
+                      (2, r"kalender|termin|today"), (3, r"adressbuch|kontakt"), (4, r"aufgabe"), (5, r"einstellung"), (6, r"chat"),
+                      (0, r"global|seitenleiste|sidebar|spaces|dialog|menü|symbol|kapsel|css|fenster|darstellung|statusleiste|windows|design")):
+        if re.search(muster, p): return i
+    return 7
+SCHWER = r"absturz|stürzt|abgestürzt|datenverlust|daten.?verlust|crash|falsche mail|nicht (?:senden|empfangen|abrufen)|gelöscht"
+def alter_tage(body, created=None):
+    # Anlagedatum aus board.sh export (createdAt), nur ohne dieses das älteste Datum im Text (Rückfall)
+    if created:
+        try: return max(0, (HEUTE - dt.date.fromisoformat(str(created)[:10])).days)
+        except ValueError: pass
+    ds = []
+    for d, m, j in re.findall(r"\b(\d{1,2})\.(\d{1,2})\.(20\d\d)\b", body):
+        try: ds.append(dt.date(int(j), int(m), int(d)))
+        except ValueError: pass
+    for j, m, d in re.findall(r"\b(20\d\d)-(\d\d)-(\d\d)\b", body):
+        try: ds.append(dt.date(int(j), int(m), int(d)))
+        except ValueError: pass
+    ds = [d for d in ds if d <= HEUTE]
+    return (HEUTE - min(ds)).days if ds else None
+# „wartet auf Push/CI“ nicht glauben: belegt nur, solange die Hashes nicht auf origin/main sind und keine spätere Notiz
+# „auf main seit …“ steht (Belegung aus tests/haeufung.py, director 3.12.2026); ohne haeufung.py oder Repo wie bisher belegt
+try:
+    import importlib.util
+    _sp = importlib.util.spec_from_file_location("haeufung", E("MB_HAEUFUNG") or "")
+    _hf = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(_hf)
+    _git = _hf.Git(E("MB_REPO") or "")
+    def belegt(it):   # wirft belegung() bei einem einzelnen Eintrag: belegt wie bisher, der Brief läuft weiter
+        try: return _hf.belegung(it, _git, {})[2] != "veraltet"
+        except Exception: return True
+except Exception:
+    def belegt(it): return True
+vorschau, liste, hinweis_board = [], [], ""
+B = E("MB_BOARD") or ""
+try:
+    items = json.load(open(B, encoding="utf-8"))["items"] if B else None
+except Exception:
+    items = None
+if items is None:
+    hinweis_board = E("MB_BOARD_INFO") or "Aufgabenliste nicht gelesen"
+else:
+    reihen = {}
+    for it in items:
+        m = re.search(r"\b(\d+)[a-z]?/(\d+)[a-z]?\b", it.get("title", ""))
+        if m and (it.get("status") or "") != "Done":
+            k = (it["title"][:m.start()].strip(" –-:"), m.group(2))
+            if k not in reihen or int(m.group(1)) < reihen[k][0]: reihen[k] = (int(m.group(1)), it["id"])
+    for it in items:
+        t, st, body = it.get("title", ""), it.get("status") or "", it.get("body") or ""
+        if st not in ("Todo", "In Progress"): continue
+        if st == "In Progress" and re.search(r"wartet auf Push/CI", body, re.I) and belegt(it): continue
+        if re.match(r"\s*(Ablauf|Release)\b", t): continue
+        m = re.search(r"\b(\d+)[a-z]?/(\d+)[a-z]?\b", t)
+        if m and reihen.get((t[:m.start()].strip(" –-:"), m.group(2)), (0, it["id"]))[1] != it["id"]: continue
+        schwer = bool(re.search(SCHWER, t + " " + body, re.I))
+        stufe = 2 if m else (0 if (it.get("typ") or "") == "Bug" else 1)
+        a = alter_tage(body, it.get("createdAt")); b = bereich(t)
+        # Alters-Zuschlag wie tests/haeufung.py: +0,5 je volle 7 Tage, höchstens +1,5 (hier in Bereichsstufen)
+        za = min(1.5, (a // 7) * 0.5) if a is not None else 0
+        rang = b - za
+        grund = [BEREICHE[b]] + (["schwer"] if schwer else []) + (["%d Tage offen, +%g" % (a, za)] if za else []) \
+                + (["Bug"] if stufe == 0 else ["Reihe, nächster Schritt"] if stufe == 2 else ["Feature"])
+        liste.append(((0 if schwer else 1, stufe, rang, t.lower()), t, ", ".join(grund)))
+    liste.sort()
+# Überfällige Entscheidungen (Board-Eintrag „Ablauf: Alter der Einträge wirksam machen …“, 20.11.2026; Festlegung des
+# Fable-Agenten, kein Wortlaut): Notiz „Entscheidung fehlt seit <Datum>: <Frage>“ (Aufträge von Nachtlauf und
+# Tagesroutine) oder Status „Wartet auf OK“, jeweils über 7 Tage. Seit wann „Wartet auf OK“: statusSeit aus
+# board.sh export, sonst das jüngste Datum einer Notiz „Rückfrage …“; ohne Datum nicht gezählt.
+DATUM = r"(20\d\d-\d\d-\d\d|\d{1,2}\.\d{1,2}\.20\d\d)"
+def datum_lesen(s):
+    try:
+        if "-" in s: return dt.date.fromisoformat(s[:10])
+        d, m, j = s.split("."); return dt.date(int(j), int(m), int(d))
+    except ValueError: return None
+UE_ENTF = []
+def ueberfaellig(items, heute, grenze=7):
+    aus = []
+    for it in items or []:
+        t, st, body = it.get("title", ""), it.get("status") or "", it.get("body") or ""
+        if st == "Done": continue
+        seit, frage = None, ""
+        m = re.search(r"Entscheidung fehlt seit " + DATUM + r":?\s*([^\n]*)", body)
+        if m: seit, frage = datum_lesen(m.group(1)), m.group(2).strip()
+        if st == "Wartet auf OK":
+            s2 = datum_lesen(it.get("statusSeit") or "") if it.get("statusSeit") else None
+            rf = re.findall(r"Rückfrage[^\n:]*?" + DATUM + r"[^\n:]*:\s*([^\n]*)", body)
+            if s2 is None and rf:
+                ds = [(datum_lesen(d), f) for d, f in rf if datum_lesen(d)]
+                if ds: s2 = max(ds)[0]
+            if not frage and rf: frage = rf[-1][1].strip()
+            if s2 and (seit is None or s2 < seit): seit = s2
+        if seit is None: continue
+        tage = (heute - seit).days
+        if tage <= grenze: continue
+        # gleiche Prüfung wie Abschnitt 8a: Antwort unter der Frage oder „Wartet bewusst bis <Datum ab heute>“ (ohne
+        # Fragezeile zählt „Wartet bewusst“ überall; bis 2.12.2026 schloss es auch abgelaufen aus)
+        g = entschieden(body, heute, frage, ganz=True)
+        if g: UE_ENTF.append("Überfällig: %s – %s" % (t, g))
+        else: aus.append((tage, t, frage or "Frage nicht notiert"))
+    return sorted(aus, key=lambda x: (-x[0], x[1].lower()))
+ueber_e = ueberfaellig(items, HEUTE)
+if ueber_e:
+    sonst.append("%d Entscheidung%s seit über 7 Tagen offen, siehe Details „Überfällig“" % (len(ueber_e), "en" if len(ueber_e) != 1 else ""))
+pause, vd = E("MB_PAUSE") or "", E("MB_VOLLDAMPF") or ""
+start = E("MB_START") or "09:00"
+rot_zuerst = bool(rot) and kurz.lower().startswith("kein release")
+if pause:
+    heute = "Tagesroutine pausiert %s – sie beginnt heute nichts." % pause.split(" – ")[0]
+elif ab is not None and ab > float(E("MB_SPAR_MAX") or 10) and not vd.startswith("Volldampf aktiv"):
+    heute = "Tagesroutine beginnt heute nichts Neues (Kontingent deutlich über dem Plan)."
+else:
+    teil = []
+    if vd.startswith("Volldampf aktiv"): teil.append("Volldampf (ohne Sparmodus)")
+    elif ab is not None and ab > float(E("MB_IM_SOLL") or 3): teil.append("Sparmodus: höchstens kleine Einträge")
+    if k5 and k5.isdigit() and int(k5) >= int(E("MB_5H_MAX") or 80): teil.append("wartet zuerst, bis das 5-Stunden-Fenster frei ist")
+    was = (["zuerst die rote Prüfung der Nacht"] if rot_zuerst else []) + [einfach(x[1], 70) for x in liste[:3 - rot_zuerst]]
+    if was:
+        rest = len(liste) - (3 - rot_zuerst)
+        heute = "ab %s: %s%s" % (start, "; ".join(was), " (+%d weitere)" % rest if rest > 0 else "")
+    elif items is None:
+        heute = "ab %s (%s)" % (start, hinweis_board)
+    else:
+        heute = "ab %s: nichts Passendes offen" % start
+    if teil: heute += " – " + ", ".join(teil)
+    heute += "."
+heute = heute[:1].upper() + heute[1:]
+# --- Bericht ---
+t = HEUTE.strftime("%d.%m.%Y")
+WT = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"][HEUTE.weekday()]
+aufgaben = ["Ja/Nein: " + f for f in fragen] + ["Zu tun: " + s for s in sonst]
+ueber = len(aufgaben) - 5
+kf = ["- **Nacht:** " + nacht, "- **Tests:** " + tests]
+if aufgaben:
+    kf.append("- **Heute von dir (%d):**" % len(aufgaben))
+    kf += ["  %d. %s" % (i + 1, a) for i, a in enumerate(aufgaben[:5 if ueber <= 0 else 4])]
+    if ueber > 0: kf.append("  5. … und %d weitere, siehe Details." % (ueber + 1))
+else:
+    kf.append("- **Heute von dir:** nichts nötig.")
+kf.append("- **Tagesroutine heute (Vorschau, unverbindlich):** " + heute)
+kf.append("- **Kontingent:** " + kont)
+B_ = ["# Bericht %s (%s)" % (t, WT), "", "## Kurzfassung", ""] + kf + ["", "## Details", ""]
+def block(titel, inhalt):
+    if not inhalt.strip(): return
+    B_.extend(["<details><summary>%s</summary>" % titel, "", inhalt.strip(), "", "</details>", ""])
+def tiefer(md):
+    return re.sub(r"^(#{1,4}) ", lambda m: "#" * min(6, len(m.group(1)) + 2) + " ", md, flags=re.M)
+if nb: block("Nachtlauf: ausführlicher Bericht", tiefer(nb))
+else: block("Nachtlauf", "- " + nacht)
+block("Morgenbrief: alle Zeilen", "\n".join("- " + z for z in zeilen("MB_HANDELN") + zeilen("MB_INFO")))
+block("Release, CI und Windows", "\n".join("- " + z for z in zeilen("MB_INFO") if re.match(r"(Release|CI main|Windows):", z)))
+ar = abschnitt(nb, "Aufgeräumt")
+if ar: block("Aufräumen der Nacht", ar)
+for p in zeilen("MB_TB"):
+    try: tb = open(p, encoding="utf-8", errors="replace").read()
+    except OSError: continue
+    d = os.path.basename(p)[:10]
+    block("Tagesroutine %s.%s." % (d[8:10], d[5:7]), tiefer(tb))
+v = ["Unverbindlich: die erste Plan-Runde der Tagesroutine um %s entscheidet. Ändert der Maintainer den Ablauf von Hand " % start
+     + "(Pause, Volldampf, Anweisung im Gespräch), gilt das.", "",
+     "- Pause: " + (pause or "keine"), "- Volldampf: " + (vd or "nicht angemeldet")]
+if rot_zuerst: v.append("- Vorrang: rote Prüfung der Nacht (Tagesroutine Schritt 1b)")
+v += ["", "Reihenfolge nach den Regeln (schwer zuerst; Bugs, Features, Reihen; Bereichsfolge global, Mail, Kalender, Adressbuch, "
+      "Aufgaben, Einstellungen, Chat; Alters-Zuschlag +0,5 Stufe je volle 7 Tage, höchstens +1,5, Alter aus dem Anlagedatum, sonst dem ältesten Datum im Text). Ohne „Wartet auf OK“, "
+      "Ablauf- und Release-Einträge, ohne Einträge, die auf Push/CI warten; von Reihen nur der nächste Schritt.", ""]
+if items is None: v.append("- " + hinweis_board)
+else: v += ["%d. %s (%s)" % (i + 1, x[1], x[2]) for i, x in enumerate(liste[:30])] + (["", "… und %d weitere." % (len(liste) - 30)] if len(liste) > 30 else [])
+block("Vorschau Tagesroutine: offene Einträge in Regel-Reihenfolge", "\n".join(v))
+if ueber_e:
+    block("Überfällig: Entscheidungen über 7 Tage offen", "\n".join("- %s – %d Tage – %s" % (t, n, f) for n, t, f in ueber_e))
+entf = zeilen("MB_ENTFALLEN") + UE_ENTF
+if entf:
+    block("Schon entschieden, nicht mehr gefragt", "Laut Aufgabenliste schon beantwortet, wartend oder nicht mehr offen:\n\n"
+          + "\n".join("- " + z for z in entf))
+if len(sys.argv) > 1 and sys.argv[1]:
+    with open(sys.argv[1], "w", encoding="utf-8", errors="replace") as f: f.write("\n".join(B_).rstrip() + "\n")
+# --- iPhone: höchstens 3 Zeilen plus Hinweis, ohne Pfade und Hashes ---
+print("Du musst heute: %d Punkt%s" % (len(aufgaben), "e" if len(aufgaben) != 1 else "") if aufgaben else "Nichts nötig")
+print("Nacht: " + einfach(nacht, 160))
+print(einfach(aufgaben[0], 160) if aufgaben else ("Tests: " + tests if rot else "Heute: " + einfach(heute, 120)))
+print("Bericht in der Sitzung neon mit /bericht öffnen")
+'
+
+ART=info; (( $#HANDELN )) && ART=handeln
+AUSGABE=$BERICHTE/$HEUTE-bericht.md
+[[ -n $TROCKEN ]] && AUSGABE=${HALO_MB_AUSGABE:-}
+ZEILEN=(${(f)"$(MB_HEUTE=$HEUTE MB_NB=$NB MB_NACHT_ZUSTAND=$NACHT_ZUSTAND MB_HANDELN=${(F)HANDELN} MB_RF_ZEILE=$RF_ZEILE \
+  MB_INFO=${(F)INFO} MB_TB=${(F)TB_LISTE} MB_KW=$KW MB_K5=$K5 MB_SOLL=$T[SOLL] MB_SOLL_TEXT=$SOLL_TEXT MB_WIN=$WIN MB_CI=$CI_ZEILE \
+  MB_PAUSE=$TR_PAUSE MB_VOLLDAMPF=$TR_VD MB_BOARD=$BOARD_JSON MB_BOARD_INFO=$BOARD_INFO MB_START=$TR_START \
+  MB_HAEUFUNG=$HIER/haeufung.py MB_REPO=$ZR \
+  MB_IM_SOLL=$(cv IM_SOLL 3) MB_SPAR_MAX=$(cv SPAR_MAX 10) MB_5H_MAX=$(cv FUENF_STUNDEN_MAX 80) MB_ENTFALLEN=${(F)ENTFALLEN} \
+  python3 -X utf8 -I -c $ENTSCHIEDEN_PY$BERICHT_PY "${AUSGABE:+$AUSGABE.neu}")"})
+[[ -z $HALO_MB_BOARD && -n $BOARD_JSON ]] && rm -f $BOARD_JSON
+(( $#ZEILEN )) || ZEILEN=("Morgenbrief: Bericht ließ sich nicht bauen (python3?)" "Bericht in der Sitzung neon mit /bericht öffnen")
 TEXT="Morgenbrief ${HEUTE[9,10]}.${HEUTE[6,7]}.: ${(j: / :)ZEILEN}"
 
-# --- Wochenende ohne Auffälligkeit: kein Brief, kein Push (Kontingent-Zeile oben ist geschrieben) ---
-if [[ -n $WOCHENENDE && $ART == info ]]; then
-  if [[ -n $TROCKEN ]]; then print "Morgenbrief – Trockenlauf: Wochenende ($T[JETZT]), nichts Auffälliges, kein Brief"
-  else log "Wochenende – nichts Auffälliges, kein Brief"; fi
+# --- Vorprüfung, Teil 2 (Maintainer 7.12.2026 „Variante a“): Brief nur, wenn die erste Zeile „Du musst heute …“ lautet
+# (Punkte aus HANDELN oder überfällige Entscheidungen), der Bericht nicht gebaut wurde oder die Vorprüfung gestört war (im
+# Zweifel Brief). Überfällige Entscheidungen allein (einziger Punkt, kein HANDELN) nur montags (Maintainer 8.12.2026 „ja“).
+# Sonst: kein Bericht, keine Meldung, eine Protokollzeile. kontingent-tage.tsv ist schon geschrieben.
+typeset -A VP_ART; VP_ART=(rueckfragen a abnahme a aufraeumen a release b notfall-hinweis b notfall b nachtlauf b
+  rot-maintainer b kontingent c anmeldung d klasse-c d werkzeug e)
+typeset -a VP_G; VP_G=()
+for g in ${(u)HANDELN_NEU}; do VP_G+=("${VP_ART[$g]:-?} $g"); done
+(( VP_HLOG )) && VP_G+=("c handeln.log ($VP_HLOG)")
+VP_NUR_UE=   # einziger Punkt ist die Zeile „N Entscheidung(en) seit über 7 Tagen offen“ (BERICHT_PY), nichts aus HANDELN
+[[ $#HANDELN -eq 0 && $ZEILEN[1] == "Du musst heute: 1 Punkt" && $ZEILEN[3] == "Zu tun: "*" seit über 7 Tagen offen"* ]] && VP_NUR_UE=1
+[[ -n $VP_NUR_UE ]] && VP_G+=("a überfällige Entscheidungen (montags)")
+[[ $ZEILEN[1] == "Du musst heute"* && $#HANDELN -eq 0 && -z $VP_NUR_UE ]] && VP_G+=("a weitere Punkte im Bericht")
+[[ $ZEILEN[1] == ("Du musst heute"*|"Nichts nötig") ]] || VP_G+=("Bericht nicht gebaut (sicher)")
+(( $#VP_FEHLER )) && VP_G+=("Vorprüfung gestört (sicher)")
+if [[ -n $VP_NUR_UE && $T[WT] -ne 1 && $#VP_FEHLER -eq 0 ]]; then
+  VP_TEXT="kein Brief: nur überfällige Entscheidungen, Erinnerung nur montags (Maintainer 8.12.2026); sonst nichts für den Maintainer (${(j:; :)VP_HINWEIS})"
+  [[ -n $AUSGABE ]] && rm -f $AUSGABE.neu
+  if [[ -n $TROCKEN ]]; then print -r -- "Vorprüfung: $VP_TEXT"; else log "Vorprüfung: $VP_TEXT"; fi
   exit 0
 fi
+if [[ $ZEILEN[1] == "Nichts nötig" && $#HANDELN -eq 0 && $#VP_FEHLER -eq 0 ]]; then
+  VP_TEXT="kein Brief: nichts für den Maintainer (keine offene Frage, keine Meldung „handeln“, keine rote Prüfung nur für ihn, kein wartender Satz; ${(j:; :)VP_HINWEIS})"
+  [[ -n $AUSGABE ]] && rm -f $AUSGABE.neu
+  if [[ -n $TROCKEN ]]; then print -r -- "Vorprüfung: $VP_TEXT"; else log "Vorprüfung: $VP_TEXT"; fi
+  exit 0
+fi
+[[ -n $AUSGABE && -e $AUSGABE.neu ]] && mv -f $AUSGABE.neu $AUSGABE
+if [[ -n $TROCKEN ]]; then print -r -- "Vorprüfung: Brief nötig: ${(j:, :)VP_G}"; else log "Vorprüfung: Brief nötig: ${(j:, :)VP_G}"; fi
+if (( $#VP_FEHLER )); then
+  an_neon "Morgenbrief-Vorprüfung $HEUTE gestört, Brief zur Sicherheit gebaut: ${(j:; :)VP_FEHLER}" morgenbrief \
+    || log "Vorprüfung: Meldung an neon nicht zugestellt"
+fi
 
-# --- Bericht und Push ---
 if [[ -n $TROCKEN ]]; then
-  print "Morgenbrief – Trockenlauf (kein Netz, kein echter Push, nichts in ~/halo-berichte/~/halo-nacht)"
+  print "Morgenbrief – Trockenlauf (kein Netz, kein echter Push, nichts in ~/halo-nacht${HALO_MB_AUSGABE:+, Bericht nach $HALO_MB_AUSGABE})"
   print "Jetzt $T[JETZT], seit $T[SEIT], Art [$ART]; Meldung zeilenweise:"
   print -rl -- "  "${^ZEILEN}
 else
-  { print "# Morgenbrief $HEUTE"; print; print -rl -- $ZEILEN; (( $#INFO + $#HANDELN > MAX_ZEILEN )) && { print; print "## Alle Zeilen"; print -rl -- "- "${^HANDELN} "- "${^INFO} } } > $BERICHTE/$HEUTE-morgenbrief.md
-  log "Brief [$ART]: $TEXT"
+  log "Bericht $AUSGABE, Brief [$ART]: $TEXT"
+fi
+
+# --- Wochenende ohne Auffälligkeit: Bericht ja, Meldung nein ---
+if [[ -n $WOCHENENDE && $ART == info ]]; then
+  if [[ -n $TROCKEN ]]; then print "Wochenende ($T[JETZT]), nichts Auffälliges: Bericht ja, keine Meldung"
+  else log "Wochenende – nichts Auffälliges, keine Meldung (Bericht geschrieben)"; fi
+  exit 0
 fi
 # handeln.log nur um neue Gründe ergänzen: Gründe aus handeln.log sind dort schon gezählt (Pflichtzeit-Messung)
 if [[ $ART == handeln && $#HANDELN_NEU -eq 0 ]]; then

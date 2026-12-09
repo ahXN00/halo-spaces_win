@@ -66,6 +66,7 @@ AREAS = [
 AREA_KEYS = [a[0] for a in AREAS]
 
 KINDS = ("bereich", "fenster", "dialog", "menue", "popup", "zustand")
+POPUP_ARTEN = ("popover", "datum")  # S(…, art=…), ohne Angabe Menü/Auswahlliste/Tooltip
 
 
 # Chat-Konto am IRC-Testserver (Raum #halo) und OpenPGP-Testschlüssel für die Identität der Lokalen Ordner
@@ -111,8 +112,12 @@ def S(id, area, kind, title, open=None, cap="main", close=None, **kw):
             deren Hintergrund macOS zeichnet (dunkel sonst nur eine weiße Fläche)
     after: JS nach dem Öffnen (bei Popups nach der Zeigerbewegung, wenn open {pointer: [x, y]} liefert;
            hover = Wartezeit in s), z. B. Tooltip suchen und als w.__tourPopup merken
+    art:  Art eines Popups für die Rundung (rundgang_vergleich.py, docs/design-vorgaben.md „Popup-Rundung je
+          nach Art“): "popover" (eigener Inhalt, 20 px) oder "datum" (Datumswahl, 6 px); ohne Angabe Menü,
+          Auswahlliste oder Tooltip (12 px)
     """
     assert area in AREA_KEYS and kind in KINDS, id
+    assert kw.get("art") in (None,) + POPUP_ARTEN, id
     return {"id": id, "area": area, "kind": kind, "title": title, "open": open, "cap": cap, "close": close, **kw}
 
 
@@ -309,12 +314,42 @@ const qfbText = async (p, text) => { const inp = p.document.getElementById("qfb-
   inp.dispatchEvent(new p.InputEvent("input", { bubbles: true, composed: true })); await wait(1500); return inp; };
 const qfbOpen = async () => { const p = await pick("Inbox", "Treffen am Donnerstag"); cmd3("cmd_toggleQuickFilterBar"); await wait(800);
   if (!vis(p.document.getElementById("quick-filter-bar"))) throw new Error("Schnellfilter-Leiste nicht sichtbar"); return p; };
-// Termin mit fälliger Erinnerung im Kalender „Halo Test“ (öffnet das Erinnerungsfenster; beim Schließen wieder löschen)
-const addAlarm = async () => { const { CalEvent } = ChromeUtils.importESModule("resource:///modules/CalEvent.sys.mjs"); const { CalAlarm } = ChromeUtils.importESModule("resource:///modules/CalAlarm.sys.mjs");
-  const e = new CalEvent(); e.title = "Erinnerung Test"; const s = cal.dtz.now(); s.minute += 10; const en = s.clone(); en.hour += 1; e.startDate = s; e.endDate = en;
-  const a = new CalAlarm(); a.related = Ci.calIAlarm.ALARM_RELATED_START; a.offset = cal.createDuration("-PT15M"); a.action = "DISPLAY"; e.addAlarm(a);
-  w.__tourAlarm = await testCalendar().addItem(e); };
-const dropAlarm = async () => { if (w.__tourAlarm) { try { await testCalendar().deleteItem(w.__tourAlarm); } catch {} w.__tourAlarm = null; } await wait(500); };
+// Termine mit fälliger Erinnerung im Kalender „Halo Test“ (öffnet das Erinnerungsfenster; beim Schließen wieder löschen).
+// halo.spaces zeigt Erinnerungen als Mitteilung des Systems; Thunderbirds Fenster erscheint nur, wenn der Nutzer
+// calendar.alarms.show selbst eingeschaltet hat – hier für die Dauer der Oberfläche. Die Leiste „Snooze All“/„Dismiss
+// All“ blendet halo.spaces bei nur einer Erinnerung aus (mc-alarm-multi): n = 2 für das Menü „Später erinnern“
+const addAlarm = async (n = 1) => { const { CalEvent } = ChromeUtils.importESModule("resource:///modules/CalEvent.sys.mjs"); const { CalAlarm } = ChromeUtils.importESModule("resource:///modules/CalAlarm.sys.mjs");
+  Services.prefs.setBoolPref("calendar.alarms.show", true); w.__tourAlarms = w.__tourAlarms || [];
+  for (let i = 0; i < n; i++) { const e = new CalEvent(); e.title = i ? "Zweite Erinnerung" : "Erinnerung Test"; const s = cal.dtz.now(); s.minute += 10 + 2 * i; const en = s.clone(); en.hour += 1; e.startDate = s; e.endDate = en;
+    const a = new CalAlarm(); a.related = Ci.calIAlarm.ALARM_RELATED_START; a.offset = cal.createDuration("-PT15M"); a.action = "DISPLAY"; e.addAlarm(a);
+    w.__tourAlarms.push(await testCalendar().addItem(e)); } };
+const dropAlarm = async () => { for (const it of w.__tourAlarms || []) { try { await testCalendar().deleteItem(it); } catch {} } w.__tourAlarms = null;
+  Services.prefs.clearUserPref("calendar.alarms.show"); await wait(500); };
+// Einladung im Kalender „Halo Test“: Anna Beispiel lädt die Test-Identität ein (Teilnahme offen). Der Kalender bekommt die
+// Test-Identität, sonst gilt der Termin nicht als Einladung. Doppelklick auf den Termin öffnet das Einladungsfenster;
+// nur ansehen, keinen Knopf auslösen (würde antworten). Beim Schließen Termin löschen und Identität wieder entfernen
+const inviteEvent = async () => { const { CalEvent } = ChromeUtils.importESModule("resource:///modules/CalEvent.sys.mjs");
+  const { CalAttendee } = ChromeUtils.importESModule("resource:///modules/CalAttendee.sys.mjs");
+  const c = testCalendar(); const acc = MailServices.accounts.findAccountForServer(MailServices.accounts.localFoldersServer);
+  c.setProperty("imip.identity.key", acc.identities[0].key);
+  const person = (mail, name, o = {}) => { const a = new CalAttendee(); a.id = "mailto:" + mail; a.commonName = name; Object.assign(a, o); return a; };
+  const e = new CalEvent(); e.id = "halo-temp-einladung-kalender@example.invalid"; e.title = "Workshop Gestaltung";
+  const s = cal.dtz.now(); s.hour = 11; s.minute = 30; s.second = 0; const en = s.clone(); en.hour += 1; e.startDate = s; e.endDate = en;
+  e.setProperty("LOCATION", "Raum 2.01"); e.setProperty("DESCRIPTION", "Anna Beispiel lädt dich zum Workshop Gestaltung ein (erfundene Einladung).");
+  e.organizer = person("anna@example.invalid", "Anna Beispiel", { isOrganizer: true });
+  e.addAttendee(person("halo@example.invalid", "Halo Test", { role: "REQ-PARTICIPANT", participationStatus: "NEEDS-ACTION", rsvp: "TRUE" }));
+  e.addAttendee(person("anna@example.invalid", "Anna Beispiel", { role: "CHAIR", participationStatus: "ACCEPTED" }));
+  w.__tourInvite = await c.addItem(e);
+  await toCalendar(); w.switchCalendarView("week"); w.currentView().goToDay(cal.dtz.now()); await wait(1200);
+  const b = await until(() => [...d.querySelectorAll("#week-view calendar-event-box")].find(x => x.occurrence?.title == "Workshop Gestaltung" && vis(x)), 4000);
+  if (!b) throw new Error("Einladung nicht in der Wochenansicht"); return b; };
+const dropInviteEvent = async () => { const c = testCalendar();
+  if (w.__tourInvite) { try { await c.deleteItem(w.__tourInvite); } catch {} w.__tourInvite = null; }
+  c.deleteProperty("imip.identity.key"); await wait(500); };
+const dblClick = el => { for (const t of ["mousedown", "mouseup", "click", "dblclick"]) fire(el, t); };
+// Einladungsfenster per Doppelklick öffnen und auf das fertige Fenster warten
+const openInvite = async () => { const b = await inviteEvent(); later(() => dblClick(b));
+  const dw = await winUrl("calendar-summary-dialog"); if (!dw) throw new Error("Einladungsfenster nicht offen"); await wait(1500); return dw; };
 """
 
 # erfundene Testdaten (alle Adressen @example.invalid) – wird beim Start einmal ausgeführt
@@ -704,9 +739,6 @@ SURFACES = [
     S("mail-dichte-gross", "mailliste", "zustand", "Dichte „Touch“ (groß)",
       'Services.prefs.setIntPref("mail.uidensity", 2); await pick("Inbox", "Treffen am Donnerstag"); await wait(800);',
       close='Services.prefs.clearUserPref("mail.uidensity"); await wait(800);'),
-    S("mail-layout-klassisch", "mailliste", "zustand", "Layout „klassisch“ (Liste oben, Mail unten)",
-      'await pick("Inbox", "Treffen am Donnerstag"); cmd3("cmd_viewClassicMailLayout"); await wait(1500);',
-      close='cmd3("cmd_viewVerticalMailLayout"); await wait(800);'),
     S("mail-ohne-leseansicht", "mailliste", "zustand", "Leseansicht ausgeblendet (nur Liste)",
       'await pick("Inbox", "Treffen am Donnerstag"); cmd3("cmd_toggleMessagePane"); await wait(1200);',
       close='cmd3("cmd_toggleMessagePane"); await wait(800);'),
@@ -887,8 +919,6 @@ SURFACES = [
       'const cw = await compose(); return await openBtnPop(cw.document.getElementById("button-savePopup"), cw.document.getElementById("button-save"));', cap="popup"),
     S("verfassen-rechtschreibung-menue", "verfassen", "popup", "Symbolleiste: Rechtschreibung/Sprache",
       'const cw = await compose(); return await openBtnPop(cw.document.getElementById("languageMenuList"), cw.document.getElementById("spellingButton"));', cap="popup"),
-    S("verfassen-weitere-felder", "verfassen", "popup", "Adressfelder: weitere Felder (…)",
-      'const cw = await compose(); const b = cw.document.getElementById("extraAddressRowsMenuButton"); return await openBtnPop(cw.document.getElementById("extraAddressRowsMenu"), b);', cap="popup"),
     S("verfassen-farbe", "verfassen", "dialog", "Verfassen: Textfarbe wählen",
       'const cw = await compose(); later(() => cw.EditorSelectColor("Text", null));', cap="window", win="EdColorPicker"),
     S("verfassen-link", "verfassen", "dialog", "Verfassen: Link einfügen",
@@ -907,7 +937,7 @@ SURFACES = [
     S("verfassen-anhaenge-anordnen", "verfassen", "popup", "Panel „Anhänge neu anordnen“",
       'const cw = await compose(); await attachFiles(cw, ["Angebot-Entwurf.txt", "Zweiter Anhang mit langem Namen.txt", "Dritter Anhang.txt"]);'
       ' cw.document.getElementById("attachmentBucket").selectedIndex = 1;'
-      ' return await pop(cw.document.getElementById("reorderAttachmentsPanel"), () => cw.goDoCommand("cmd_reorderAttachments"));', cap="popup"),
+      ' return await pop(cw.document.getElementById("reorderAttachmentsPanel"), () => cw.goDoCommand("cmd_reorderAttachments"));', cap="popup", art="popover"),
     S("verfassen-anhang-erinnerung", "verfassen", "zustand", "Hinweisleiste „Anhang vergessen?“ (Schlüsselwort im Text)",
       'const cw = await compose({ body: "<p>Hallo Anna,</p><p>im Anhang findest du das Dokument (attached).</p><p>Viele Grüße<br>Halo</p>" });'
       ' await cw.gAttachmentNotifier.checkForAttachmentKeywords?.(); if (!await until(() => cw.document.querySelector(\'notification-message[value="attachmentReminder"]\'), 6000)) throw new Error("keine Leiste"); await wait(800);',
@@ -970,15 +1000,16 @@ SURFACES = [
       close='d.querySelector("#unifiedToolbarContent global-search-bar")?.dispatchEvent(new CustomEvent("autocomplete", { detail: "", cancelable: true })); await wait(1200);'),
     S("suche-globale-ergebnisse", "ordner", "bereich", "Globale Suche (Ergebnis-Tab)",
       'w.openGlodaSearchTab?.(); await wait(3000); if (tm.tabInfo.length < 2) throw new Error("kein Such-Tab");'),
-    # im Mail-Tab fängt halo.spaces die Vorschläge ab – in Kalender, Aufgaben, Chat … erscheint weiter die Gloda-Liste
-    S("suche-vorschlaege", "ordner", "popup", "Suchfeld oben außerhalb der Mailansicht: Vorschlagsliste (Kalender-Tab)",
-      'await toCalendar(); const bar = [...d.querySelectorAll("#unifiedToolbarContent global-search-bar")].find(vis); const inp = bar?.shadowRoot?.querySelector("input");'
+    # Mail, Kalender, Aufgaben, Adressbuch und Einstellungen durchsucht halo.spaces selbst (SEARCH_TARGETS in
+    # implementation.js) – die Gloda-Vorschlagsliste erscheint nur noch im Chat
+    S("suche-vorschlaege", "ordner", "popup", "Suchfeld oben außerhalb der Mailansicht: Vorschlagsliste (Chat-Tab)",
+      '(typeof w.showChatTab == "function" ? w.showChatTab() : await w.toChat()); await wait(2000); const bar = [...d.querySelectorAll("#unifiedToolbarContent global-search-bar")].find(vis); const inp = bar?.shadowRoot?.querySelector("input");'
       ' if (!inp) throw new Error("Suchfeld fehlt"); return await pop("PopupGlodaAutocomplete", async () => { inp.focus(); inp.value = "Anna";'
       ' inp.dispatchEvent(new w.InputEvent("input", { bubbles: true, composed: true })); });', cap="popup",
       close='const inp = [...d.querySelectorAll("#unifiedToolbarContent global-search-bar")].find(vis)?.shadowRoot?.querySelector("input");'
             ' if (inp) { inp.value = ""; inp.dispatchEvent(new w.InputEvent("input", { bubbles: true, composed: true })); inp.blur(); }'
             ' d.getElementById("PopupGlodaAutocomplete")?.hidePopup?.(); await wait(500);',
-      note="PopupGlodaAutocomplete; im Mail-Tab ersetzt halo.spaces die Liste durch die eigene Suche"),
+      note="PopupGlodaAutocomplete; in Mail, Kalender, Aufgaben, Adressbuch und Einstellungen sucht halo.spaces selbst"),
     S("today-pane-zu", "ordner", "zustand", "Mail ohne Today-Pane",
       'await pick("Inbox", "Treffen am Donnerstag"); if (w.TodayPane.isVisible) d.getElementById("calendar_toggle_todaypane_command").doCommand(); await wait(1500);',
       close='if (!w.TodayPane.isVisible) d.getElementById("calendar_toggle_todaypane_command").doCommand(); await wait(1000);'),
@@ -1004,6 +1035,12 @@ SURFACES = [
       'await toMail(); const anchor = toolbarItem("search-bar") || d.getElementById("unifiedToolbarContent"); await w.PanelUI.ensureReady?.();'
       ' await pop("appMenu-popup", async () => { await w.PanelMultiView.openPopup(w.PanelUI.panel, anchor, { position: "bottomright topright" }); });'
       ' const item = d.getElementById("appmenu_View"); if (!item) throw new Error("Eintrag Ansicht fehlt"); item.click(); await wait(1200); return { popup: "appMenu-popup" };', cap="popup",
+      note="Knopf ≡ ist in halo.spaces ausgeblendet – der Rundgang öffnet das Menü am Suchfeld"),
+    S("appmenu-ansicht-layout", "ordner", "popup", "App-Menü → Ansicht → Layout (Unteransicht)",
+      'await toMail(); const anchor = toolbarItem("search-bar") || d.getElementById("unifiedToolbarContent"); await w.PanelUI.ensureReady?.();'
+      ' await pop("appMenu-popup", async () => { await w.PanelMultiView.openPopup(w.PanelUI.panel, anchor, { position: "bottomright topright" }); });'
+      ' const item = d.getElementById("appmenu_View"); if (!item) throw new Error("Eintrag Ansicht fehlt"); item.click(); await wait(1200);'
+      ' const lay = d.getElementById("appmenu_MessagePaneLayout"); if (!lay) throw new Error("Eintrag Layout fehlt"); lay.click(); await wait(1200); return { popup: "appMenu-popup" };', cap="popup",
       note="Knopf ≡ ist in halo.spaces ausgeblendet – der Rundgang öffnet das Menü am Suchfeld"),
 
     # ------------------------------------------------------------ Menüs und Kontextmenüs
@@ -1047,7 +1084,7 @@ SURFACES = [
     S("tooltip-toolbar", "menues", "popup", "Tooltip an einem Toolbar-Knopf („Verfassen“)",
       'await toMail(); const b = toolbarItem("write-message")?.querySelector("button"); if (!b) throw new Error("Knopf fehlt"); return hoverAt(b);',
       cap="popup", after="return await openTip();", hover=1.4,
-      note="Standard-Tooltip des Dokuments (title-Attribut, anonymer Inhalt) – nicht #aHTMLTooltip; gemessen: appearance auto, grau, eckig"),
+      note="Standard-Tooltip des Dokuments (title-Attribut, anonymer Inhalt) – nicht #aHTMLTooltip; gestaltet über extension/tooltip.css (AGENT)"),
 
     # ------------------------------------------------------------ Kalender
     S("kal-tag", "kalender", "bereich", "Kalender: Tag",
@@ -1076,19 +1113,19 @@ SURFACES = [
       'await pick("Inbox", "Treffen am Donnerstag"); if (!w.TodayPane.isVisible) d.getElementById("calendar_toggle_todaypane_command").doCommand(); await wait(1500);'),
     S("kal-schnellfenster", "kalender", "popup", "Kalender: Schnellfenster „Neuer Termin“",
       'await toCalendar(); w.switchCalendarView("week"); await wait(800); const li = toolbarItem("new-event"); if (!li) throw new Error("„+“ fehlt");'
-      ' return await pop("mcQuickPanel", () => li.querySelector("button").click());', cap="popup"),
+      ' return await pop("mcQuickPanel", () => li.querySelector("button").click());', cap="popup", art="popover"),
     # Bild für README und Store (screenshots/quick-event.png, store/shot-quick-event.png): erfundenes Beispiel
     S("kal-schnellfenster-beispiel", "kalender", "popup", "Schnellfenster mit Beispiel (Team Lunch, Café Central, wöchentlich, Erinnerung)",
       'await toCalendar(); w.switchCalendarView("week"); await wait(800); const li = toolbarItem("new-event"); if (!li) throw new Error("„+“ fehlt");'
       ' await pop("mcQuickPanel", () => li.querySelector("button").click()); const p = d.getElementById("mcQuickPanel"), f = p.__mc;'
       ' f.title.value = "Team Lunch"; f.location.value = "Café Central";'
       ' f.repeat.value = "WEEKLY"; f.repeat.dispatchEvent(new Event("change")); f.alert.value = "PT15M"; f.alert.dispatchEvent(new Event("change"));'
-      ' f.title.blur(); await wait(500); w.__tourPopup = p; return p;', cap="popup"),
+      ' f.title.blur(); await wait(500); w.__tourPopup = p; return p;', cap="popup", art="popover"),
     # Schnellfenster: Popups der HTML-Felder (Datum, Auswahlliste) und das eigene Kalendermenü von halo.spaces
     S("kal-schnellfenster-datum", "kalender", "popup", "Schnellfenster: Datum zum Eintippen mit Monatskalender (Klick ins Jahr bei „Beginn“)",
       'const f = await quickPanel(); const s = f.startDate.parentNode.querySelector(\'.mc-date-seg[data-seg="y"]\'); if (!s) throw new Error("Datum zum Eintippen fehlt");'
       ' const p = await until(() => [...d.querySelectorAll(".mc-date-panel")].find(x => x.__mcFor == s.parentNode) || d.querySelector(".mc-date-panel"), 3000);'
-      ' return await pop(p, () => s.dispatchEvent(new w.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })));', cap="popup"),
+      ' return await pop(p, () => s.dispatchEvent(new w.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })));', cap="popup", art="datum"),
     S("kal-schnellfenster-auswahlliste", "kalender", "popup", "Schnellfenster: aufgeklappte Auswahlliste „Wiederholen“",
       'const f = await quickPanel(); const p = d.getElementById("ContentSelectDropdown")?.menupopup; if (!p) throw new Error("Auswahlliste fehlt");'
       ' return await pop(p, () => { d.notifyUserGestureActivation(); f.repeat.showPicker(); });', cap="popup",
@@ -1117,7 +1154,7 @@ SURFACES = [
     S("kal-termin-datum", "kalender", "popup", "Termin-Dialog: Datum zum Eintippen mit Monatskalender (Klick ins Jahr, wie Apple Kalender)",
       'const { iw } = await eventDialog(); const s = iw.document.querySelector(\'#event-starttime .mc-date-seg[data-seg="y"]\'); const p = iw.document.querySelector(".mc-date-panel");'
       ' if (!s || !p) throw new Error("Datum zum Eintippen fehlt");'
-      ' return await pop(p, () => s.dispatchEvent(new iw.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })));', cap="popup"),
+      ' return await pop(p, () => s.dispatchEvent(new iw.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })));', cap="popup", art="datum"),
     S("kal-termin-uhrzeit", "kalender", "dialog", "Termin-Dialog: Uhrzeit zum Eintippen (Stunden gewählt, wie Apple Kalender)",
       'const { iw } = await eventDialog(); const s = iw.document.querySelector("#event-starttime timepicker .mc-time-seg"); if (!s) throw new Error("Uhrzeitfeld fehlt");'
       ' s.dispatchEvent(new iw.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));', cap="window", win="calendar-event-dialog"),
@@ -1139,18 +1176,36 @@ SURFACES = [
       ' ml.value = "custom"; later(() => iw.updateReminder());', cap="window", win="calendar-event-dialog-reminder"),
     S("kal-zusammenfassung", "kalender", "fenster", "Termin aus schreibgeschütztem Kalender (Zusammenfassung)",
       'await toCalendar(); const it = await anyItem("Nationalfeiertag"); w.modifyEventWithDialog(it, true);', cap="window", win="calendar-summary-dialog"),
+    # Einladung im Kalender per Doppelklick (wie im Alltag): Thunderbird öffnet die Übersicht mit Zusagen/Absagen statt des Termin-Dialogs
+    S("kal-einladung-doppelklick", "kalender", "fenster", "Kalender: Einladung per Doppelklick (Übersicht mit Teilnahme: Zusagen, Vielleicht, Absagen)",
+      'const b = await inviteEvent(); later(() => dblClick(b));',
+      cap="window", win="calendar-summary-dialog", close="await dropInviteEvent();", note="nur geöffnet, keine Antwort gewählt; Termin wird danach gelöscht"),
+    S("kal-einladung-zusagen-menue", "kalender", "popup", "Einladungsfenster: Menü am Knopf „Zusagen“",
+      'const dw = await openInvite(); const btn = dw.document.getElementById("acceptButton"); if (!vis(btn)) throw new Error("Knopf „Zusagen“ fehlt");'
+      ' return await pop(dw.document.getElementById("acceptDropdown"), p => p.openPopup(btn, "after_start"));', cap="popup",
+      close="await dropInviteEvent();", note="nur geöffnet, kein Eintrag gewählt; Termin wird danach gelöscht"),
+    S("kal-einladung-vielleicht-menue", "kalender", "popup", "Einladungsfenster: Menü am Knopf „Vielleicht“",
+      'const dw = await openInvite(); const btn = dw.document.getElementById("tentativeButton"); if (!vis(btn)) throw new Error("Knopf „Vielleicht“ fehlt");'
+      ' return await pop(dw.document.getElementById("tentativeDropdown"), p => p.openPopup(btn, "after_start"));', cap="popup",
+      close="await dropInviteEvent();", note="nur geöffnet, kein Eintrag gewählt; Termin wird danach gelöscht"),
+    S("kal-einladung-absagen-menue", "kalender", "popup", "Einladungsfenster: Menü am Knopf „Absagen“",
+      'const dw = await openInvite(); const btn = dw.document.getElementById("declineButton"); if (!vis(btn)) throw new Error("Knopf „Absagen“ fehlt");'
+      ' return await pop(dw.document.getElementById("declineDropdown"), p => p.openPopup(btn, "after_start"));', cap="popup",
+      close="await dropInviteEvent();", note="nur geöffnet, kein Eintrag gewählt; Termin wird danach gelöscht"),
     S("kal-erinnerung", "kalender", "fenster", "Erinnerungsfenster (Alarm)",
       'await addAlarm();', cap="window", win="calendar-alarm-dialog", close='await dropAlarm();'),
     S("kal-erinnerung-spaeter", "kalender", "popup", "Erinnerungsfenster: Menü „Später erinnern“ (Schlummern für alle)",
-      'await addAlarm(); const aw = await winUrl("calendar-alarm-dialog", 15000); if (!aw) throw new Error("Erinnerungsfenster nicht offen"); await wait(1500);'
+      'await addAlarm(2); const aw = await winUrl("calendar-alarm-dialog", 15000); if (!aw) throw new Error("Erinnerungsfenster nicht offen"); await wait(1500);'
       ' const b = aw.document.getElementById("alarm-snooze-all-button"); if (!vis(b)) throw new Error("Knopf „Später erinnern“ fehlt");'
       ' return await pop(aw.document.getElementById("alarm-snooze-all-popup"), p => p.openPopup(b, "after_start"));', cap="popup",
       close='await dropAlarm();', note="nur geöffnet, kein Eintrag gewählt; Termin wird danach gelöscht"),
-    # Tooltip eines Termins: Marionette fährt mit dem Zeiger über die Terminbox (tooltip="itemTooltip")
-    S("kal-termin-tooltip", "kalender", "popup", "Kalender: Tooltip eines Termins (Titel, Zeit, Ort, Kalender)",
-      'await toCalendar(); w.switchCalendarView("week"); w.currentView().goToDay(cal.dtz.now()); await wait(1200);'
-      ' const b = [...d.querySelectorAll("#week-view calendar-event-box")].find(x => x.occurrence?.title == "Teamrunde" && vis(x)); if (!b) throw new Error("Termin fehlt");'
-      ' return hoverAt(b);', cap="popup", after="return await openTip();", hover=1.4),
+    # Tooltip eines Termins: Marionette fährt mit dem Zeiger über den Termin (tooltip="itemTooltip"). In Tag, Woche und
+    # Monat zeigt halo.spaces keinen Tooltip mehr (Details per Klick, hookItemTooltip), in der Today-Pane bleibt er
+    S("kal-termin-tooltip", "kalender", "popup", "Today-Pane: Tooltip eines Termins (Titel, Zeit, Ort, Kalender)",
+      'await toMail(); if (!w.TodayPane.isVisible) d.getElementById("calendar_toggle_todaypane_command").doCommand(); await wait(1200);'
+      ' const b = [...d.querySelectorAll("#agenda li")].find(li => vis(li) && /Teamrunde/.test(li.textContent)); if (!b) throw new Error("Termin fehlt in der Today-Pane");'
+      ' return hoverAt(b);', cap="popup", after="return await openTip();", hover=1.4,
+      note="in Tag, Woche und Monat ohne Tooltip (Details per Klick)"),
     S("kal-eigenschaften", "kalender", "dialog", "Kalender-Eigenschaften",
       'w.openDialog("chrome://calendar/content/calendar-properties-dialog.xhtml", "_blank", "centerscreen,chrome,titlebar,resizable", { calendar: testCalendar() });', cap="window", win="calendar-properties-dialog"),
     S("kal-neuer-kalender", "kalender", "dialog", "Neuer Kalender (Assistent)",
@@ -1189,18 +1244,22 @@ SURFACES = [
       'await toTasks(); const f = d.getElementById("task-text-filter-field"); f.value = "xyzxyz"; f.dispatchEvent(new w.Event("input")); f.dispatchEvent(new w.Event("command")); await wait(1500);',
       close='const f = d.getElementById("task-text-filter-field"); if (f) { f.value = ""; f.dispatchEvent(new w.Event("input")); f.dispatchEvent(new w.Event("command")); } await wait(500);'),
     S("aufg-dialog", "aufgaben", "fenster", "Neue Aufgabe (Dialog)",
-      'await toTasks(); w.createTodoWithDialog(testCalendar());', cap="window", win="calendar-event-dialog"),
-    S("aufg-bearbeiten", "aufgaben", "fenster", "Aufgabe bearbeiten",
-      'await toTasks(); const it = await anyItem("Präsentation vorbereiten"); w.modifyEventWithDialog(it, true);', cap="window", win="calendar-event-dialog"),
+      'await toTasks(); (w.createTodoWithDialog.__mcOrig || w.createTodoWithDialog)(testCalendar());', cap="window", win="calendar-event-dialog"),
+    # „Bearbeiten“ öffnet das Aufgabenfenster von halo.spaces (leeres Chrome-Dokument dummy.xhtml, hookTaskOpen) statt des Dialogs
+    S("aufg-bearbeiten", "aufgaben", "fenster", "Aufgabe bearbeiten (Aufgabenfenster)",
+      'await toTasks(); const it = await anyItem("Präsentation vorbereiten"); w.modifyEventWithDialog(it, true);', cap="window", win="dummy.xhtml", settle=2.5),
     S("aufg-schnellfenster", "aufgaben", "popup", "Aufgaben: Schnellfenster „Neue Aufgabe“",
       'await toTasks(); const li = toolbarItem("new-event") || toolbarItem("new-task"); if (!li) throw new Error("„+“ fehlt");'
-      ' return await pop("mcQuickPanel", () => li.querySelector("button").click());', cap="popup"),
+      ' return await pop("mcQuickPanel", () => li.querySelector("button").click());', cap="popup", art="popover"),
     S("aufg-kontext", "aufgaben", "popup", "Kontextmenü: Aufgabe",
       'await toTasks(); const t = d.getElementById("calendar-task-tree"); await until(() => t.view?.rowCount > 0, 5000); t.view.selection.select(0); await wait(500);'
       ' const tc = t.querySelector("treechildren"); return await ctxPop("taskitem-context-menu", tc, { oy: 8 });', cap="popup"),
     S("aufg-prioritaet-menue", "aufgaben", "popup", "Aufgabe: Priorität (Menü)",
       'await toTasks(); const t = d.getElementById("calendar-task-tree"); await until(() => t.view?.rowCount > 0, 5000); t.view.selection.select(0); await wait(800);'
-      ' const b = d.getElementById("task-actions-priority"); return await pop("task-actions-priority-menupopup", p => p.openPopup(b, "after_start"));', cap="popup"),
+      ' const r = [...d.querySelectorAll(\'.mc-ti-row[data-icon="star"]\')].find(vis); if (!r) throw new Error("Zeile „Priority“ fehlt"); r.scrollIntoView({ block: "center" });'
+      ' return await pop("mcTaskInfoMenu", () => r.click());', cap="popup",
+      close='d.getElementById("mcTaskInfoMenu")?.hidePopup(); await wait(300);',
+      note="Zeile „Priority“ der Detailspalte (Thunderbirds Knopf task-actions-priority ist ausgeblendet); nur geöffnet, kein Eintrag gewählt"),
 
     # ------------------------------------------------------------ Adressbuch
     S("ab-kontakt", "kontakte", "bereich", "Adressbuch: Kontakt ansehen",
@@ -1236,15 +1295,6 @@ SURFACES = [
       # in halo.spaces über „…“ im Listenkopf oben (der Knopf im Kartenkopf ist ausgeblendet)
       'const ab = await toBook(); const more = [...d.querySelectorAll("#mcListHeader .mc-lh-more")].find(vis);'
       ' const b = more || ab.document.getElementById("displayButton"); return await pop(ab.document.getElementById("sortContext"), () => b.click());', cap="popup"),
-    # Listenoptionen → Tabellenansicht (bleibt im xulStore – beim Schließen zurück auf Karten)
-    S("ab-tabelle", "kontakte", "zustand", "Adressbuch als Tabelle (Listenoptionen → Tabellenansicht)",
-      'const ab = await toBook(); ab.cardsPane.toggleLayout(true); await wait(1200); await selectCard(ab, "Anna Beispiel");',
-      close='const ab = tm.currentTabInfo.browser?.contentWindow; ab?.cardsPane?.toggleLayout(false); await wait(600);'),
-    S("ab-tabelle-spalten", "kontakte", "popup", "Adressbuch-Tabelle: Spaltenauswahl",
-      'const ab = await toBook(); ab.cardsPane.toggleLayout(true); await wait(1200);'
-      ' const b = [...ab.document.querySelectorAll("#cards .button-column-picker")].find(vis); if (!b) throw new Error("Spaltenknopf fehlt");'
-      ' return await pop(ab.document.querySelector("#cards menupopup.menupopup-column-picker"), () => b.click());', cap="popup",
-      close='const ab = tm.currentTabInfo.browser?.contentWindow; ab?.cardsPane?.toggleLayout(false); await wait(600);'),
     S("ab-toolbar-neues-buch", "kontakte", "popup", "Adressbuch-Toolbar: „Neues Adressbuch“ (Menü)",
       'await toBook(); const li = toolbarItem("create-address-book"); if (!li) throw new Error("Knopf fehlt");'
       ' return await pop("unifiedToolbarCreateBook", () => (li.querySelector("button") || li.firstElementChild).click());', cap="popup"),
@@ -1270,14 +1320,14 @@ SURFACES = [
 
     # ------------------------------------------------------------ Chat
     S("chat-start", "chat", "bereich", "Chat ohne Konto (Startseite)",
-      'w.showChatTab(); await wait(2000);'),
+      '(typeof w.showChatTab == "function" ? w.showChatTab() : await w.toChat()); await wait(2000);'),
 
     # ------------------------------------------------------------ Einstellungen
     *_prefs_pages(),
     S("einst-suche", "einstellungen", "zustand", "Einstellungen: Suche („font“)",
       'const cw = await prefs("paneGeneral"); const s = cw.document.getElementById("searchInput"); s.value = "font"; s.dispatchEvent(new cw.Event("command")); s.dispatchEvent(new cw.Event("input")); await wait(2000);'),
-    S("einst-menue-darstellung", "einstellungen", "popup", "Einstellungen: Auswahl Hell/Dunkel (halo.spaces)",
-      'const cw = await prefs("paneAppearance"); const ml = cw.document.getElementById("mcAppearance"); if (!ml) throw new Error("Auswahl fehlt"); ml.scrollIntoView({ block: "center" }); await wait(300); return await openBtnPop(ml.menupopup, ml);', cap="popup"),
+    S("einst-menue-darstellung", "einstellungen", "popup", "Einstellungen: Auswahl Hell/Dunkel (halo.spaces)", cap="native",
+      skip="von halo.spaces ersetzt: Hell, Dunkel und Automatisch sind Kacheln auf der Seite Darstellung (radiogroup mcAppearance), kein Menü mehr"),
     S("einst-menue-schrift", "einstellungen", "popup", "Einstellungen: Auswahlliste Schriftart",
       'const cw = await prefs("paneGeneral"); const ml = cw.document.getElementById("defaultFont"); ml.scrollIntoView({ block: "center" }); await wait(300); return await openBtnPop(ml.menupopup, ml);', cap="popup"),
     S("einst-menue-woche", "einstellungen", "popup", "Einstellungen: Auswahlliste Wochenbeginn",
@@ -1366,8 +1416,15 @@ SURFACES = [
       'await pick("Inbox", "Treffen am Donnerstag"); later(() => cmd3("cmd_print")); await wait(4500);'),
     S("dlg-ueber", "dialoge", "fenster", "Über Thunderbird",
       'later(() => w.openAboutDialog());', cap="window", win="aboutDialog"),
-    S("dlg-aktivitaeten", "dialoge", "fenster", "Aktivitäten",
-      'later(() => w.openActivityMgr());', cap="window", win="activity"),
+    # zwei erfundene Ereignisse, damit die Liste nicht leer ist (beim Aufräumen wieder entfernt)
+    S("dlg-aktivitaeten", "dialoge", "fenster", "Aktivitäten (zwei erfundene Ereignisse)",
+      'const am = Cc["@mozilla.org/activity-manager;1"].getService(Ci.nsIActivityManager); w.__tourAct = [];'
+      ' for (const [t, i] of [["Checked for new messages", "syncMail"], ["Deleted 6 messages from Inbox", "deleteMail"]]) {'
+      ' const e = Cc["@mozilla.org/activity-event;1"].createInstance(Ci.nsIActivityEvent); e.init(t, null, "Local Folders", Date.now(), Date.now());'
+      ' e.iconClass = i; w.__tourAct.push(am.addActivity(e)); }'
+      ' later(() => w.openActivityMgr());', cap="window", win="activity",
+      close='const am = Cc["@mozilla.org/activity-manager;1"].getService(Ci.nsIActivityManager);'
+      ' for (const id of w.__tourAct || []) { try { am.removeActivity(id); } catch {} } w.__tourAct = null;'),
     S("dlg-downloads", "dialoge", "bereich", "Gespeicherte Dateien (about:downloads)",
       'await toMail(); await w.openSavedFilesWnd(); await wait(2500); if (tm.tabInfo.length < 2) throw new Error("kein Tab");'),
     S("dlg-openpgp", "dialoge", "fenster", "OpenPGP-Schlüssel verwalten",
@@ -1701,18 +1758,28 @@ class Tour:
 
     def capture_prompt(self, s, before_wins):
         """Rückfragen (commonDialog) per screencapture: Marionette würde sie beim nächsten Befehl darin schließen."""
-        win = None
+        # Ebene 8: modales Fenster – seit halo.spaces den Titel in den Dialog holt, ohne Fenstertitel. Ohne Titel
+        # passen auch kurzlebige Fenster (Aufbau/Animation): nach dem Warten neu wählen, bei Fehlschlag erneut
+        def candidates():
+            return [w for w in windows_of(self.pid) if w["id"] not in before_wins and w["w"] > 80 and w["h"] > 40 and (w["name"] or w["layer"] == 8)]
         for _ in range(40):
-            new = [w for w in windows_of(self.pid) if w["id"] not in before_wins and w["w"] > 80 and w["h"] > 40 and w["name"]]
-            if new:
-                win = max(new, key=lambda w: w["id"])
+            if candidates():
                 break
             time.sleep(0.25)
-        if not win:
+        else:
             raise RuntimeError("keine Rückfrage (kein neues Fenster der Test-PID)")
         time.sleep(s.get("settle", 1.2))
-        path = capture_window(self.pid, win["id"], self.path(s["id"]))
-        return self.report(s, True, [path])
+        for attempt in range(4):
+            new = candidates()
+            if not new:
+                raise RuntimeError("Rückfrage wieder zu (kein neues Fenster der Test-PID)")
+            try:
+                path = capture_window(self.pid, max(new, key=lambda w: w["id"])["id"], self.path(s["id"]))
+                return self.report(s, True, [path])
+            except (subprocess.CalledProcessError, RuntimeError):
+                if attempt == 3:
+                    raise
+                time.sleep(0.5)
 
     def find_new_window(self, before, part, timeout=15):
         """Neues Fenster (nicht in before), dessen URL part enthält – Handle oder None."""
@@ -1787,6 +1854,8 @@ class Tour:
 
     def report(self, s, ok, detail):
         entry = {"id": s["id"], "area": s["area"], "kind": s["kind"], "title": s["title"], "ok": ok}
+        if s.get("art"):
+            entry["art"] = s["art"]
         if ok:
             entry["files"] = [os.path.relpath(f, ROOT) for f in detail]
         else:

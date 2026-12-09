@@ -22,7 +22,9 @@
 # offene Issues mit Fix auf main und grüner CI ohne „behoben“-Antwort zählen als Fund; die Liste
 # steht danach in ~/halo-aufgaben/issue-abgleich.txt (Zeilen „antworten #n …“). Ist der Abgleich
 # nicht möglich, steht nur ein Hinweis in der Ausgabe (kein Fund).
-# Die Datei wird nach ~/.config/halo-spaces/ kopiert (tests/mac-mini-setup.sh).
+# Dazu die Inaktivitätsregel (tests/inaktivitaet.sh, Maintainer 15.11.2026): schließt Issues, deren Nachfrage
+# über 7 Tage unbeantwortet ist (nicht mit --trocken), und meldet fällige Nachfragen als Fund.
+# Die Datei wird nach ~/.config/halo-spaces/ kopiert (tests/mac-mini-setup.sh), inaktivitaet.sh daneben.
 emulate -L zsh
 setopt pipe_fail
 path=(~/.local/bin /opt/homebrew/bin /usr/local/bin $path)
@@ -105,6 +107,37 @@ if ABGL=$(zsh ${0:A:h}/issue-abgleich.sh ${TROCKEN:+--trocken} 2>&1); then
   FUNDE+=(${(f)"$(print -r -- $ABGL | sed -n 's/^antworten \(#[0-9]*\) \([0-9a-f]*\) .*/Issue \1: Fix \2 auf main mit grüner CI, Antwort „behoben“ fehlt (Liste ~\/halo-aufgaben\/issue-abgleich.txt)/p')"})
 else
   HINWEIS="Hinweis: Issue-Abgleich nicht möglich (${${(f)ABGL}[-1]})"
+fi
+# Inaktivitätsregel (tests/inaktivitaet.sh, Maintainer 15.11.2026, docs/github-komm.md „Inaktivität“): Issues,
+# deren Nachfrage mit Markierung über 7 Tage ohne Antwort ist, schließt das Skript hier selbst (--trocken: nur
+# anzeigen); fällige Nachfragen („anfrage #n …“), Zusagen ohne Board-Eintrag („zusage #n …“) und Geschlossenes zählen als Fund (die Routine postet die
+# Nachfrage bzw. trägt das Schließen in den Stand ein). Nicht möglich: nur ein Hinweis.
+if [[ -r ${0:A:h}/inaktivitaet.sh ]]; then
+  INA=$(zsh ${0:A:h}/inaktivitaet.sh ${TROCKEN:+--trocken} 2>&1); ina_rc=$?
+  FUNDE+=(${(f)"$(print -r -- $INA | sed -n \
+    -e 's/^anfrage \(#[0-9]*\) \(.*\)/Issue \1: letzte Antwort von '$EIGENER' am \2, seit über 7 Tagen keine Antwort – Nachfrage mit „we will close this issue due to inactivity“ fällig (Inaktivitätsregel)/p' \
+    -e 's/^zusage \(#[0-9]*\) \(.*\)/Issue \1: letzte Antwort von '$EIGENER' am \2 ohne Rückfrage und ohne offenen Board-Eintrag – der Nutzer wartet auf uns: Zusage über neon-board mit einem Eintrag „GitHub \1“ verknüpfen, sonst selbst schließen; keine Nachfrage (Inaktivitätsregel)/p' \
+    -e 's/^würde schließen \(#[0-9]*\) \(.*\)/Issue \1: würde wegen Inaktivität geschlossen \2 (tests\/inaktivitaet.sh)/p' \
+    -e 's/^geschlossen \(#[0-9]*\) \(.*\)/Issue \1: wegen Inaktivität geschlossen \2 (tests\/inaktivitaet.sh), im Stand vermerken/p' \
+    -e 's/^weiter \(#[0-9]*\) .*/Issue \1: wegen Inaktivität geschlossen, verlinkter Board-Eintrag läuft weiter (Maintainer 20.11.2026), im Stand vermerken/p')"})
+  (( ina_rc == 1 )) && FUNDE+=(${(f)"$(print -r -- $INA | sed -n 's/^\(FEHLER .*\)/Inaktivität: \1/p')"})
+  (( ina_rc == 2 )) && HINWEIS+="${HINWEIS:+ }Hinweis: Inaktivitätsregel nicht prüfbar (${${(f)INA}[-1]})"
+fi
+# Ausnahmen der Inaktivitätsregel regelmäßig prüfen (Maintainer 17.11.2026: „ja natürlich. machst du das nicht regelmässig
+# automatisch?“): ein geschlossenes Issue in tests/inaktivitaet-ausnahmen.txt ist ein Fund (Zeile veraltet), offene Ausnahmen
+# stehen mit Alter der letzten Aktivität im Hinweis (kein Fund, damit die Routine nicht ständig geweckt wird).
+AUSN=${HALO_INA_AUSNAHMEN:-${0:A:h}/inaktivitaet-ausnahmen.txt}
+if [[ -r $AUSN ]] && command -v gh >/dev/null; then
+  for n in ${(f)"$(sed -n 's/^\([0-9][0-9]*\) |.*/\1/p' $AUSN)"}; do
+    z=$(gh issue view $n --json state,updatedAt --jq '.state+" "+.updatedAt' 2>/dev/null) || continue
+    if [[ ${z%% *} == CLOSED ]]; then
+      FUNDE+=("Issue #$n: geschlossen, Zeile in tests/inaktivitaet-ausnahmen.txt entfernen (Ausnahme-Prüfung)")
+    else
+      alt=$(( ( $(date +%s) - $(date -j -f %Y-%m-%dT%H:%M:%SZ ${z#* } +%s 2>/dev/null || date +%s) ) / 86400 ))
+      AUSN_TXT+="#$n ($alt T) "
+    fi
+  done
+  [[ -n $AUSN_TXT ]] && HINWEIS+="${HINWEIS:+ }Hinweis: Ausnahmen der Inaktivitätsregel offen, Tage seit letzter Aktivität: ${AUSN_TXT% }, prüfen, ob noch nötig."
 fi
 FUNDE=(${(u)FUNDE:#})
 

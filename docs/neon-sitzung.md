@@ -12,6 +12,8 @@ from your trusted devices“), scheitern immer und schicken dem Maintainer eine 
 und Hintergrundläufe im selben Zug warten (`gh run view` in einer kurzen Schleife, Hintergrundbefehl mit
 Benachrichtigung) oder dem Maintainer sagen, dass beim nächsten Gespräch nachgesehen wird. Wiederkehrende Arbeit
 gehört in die LaunchAgents auf neon (Nachtlauf, Tagesroutine, Morgenbrief), nicht in geplante Aufgaben dieser Sitzung.
+Nach dem Start eines Wartebefehls im Hintergrund einmal prüfen, dass er läuft und etwas ausgibt. Endet er ohne
+Ergebnis, einmal neu starten und im Bericht nennen (Fable 6.12.2026).
 
 **Antworten von neon:** neon muss im Modus „Auto“ laufen wie die
 Cloud-Sitzungen (in der Cloud gibt es kein `bypassPermissions`). Bei
@@ -70,6 +72,12 @@ für Nachtlauf und andere Läufe; `neon-board` arbeitet ebenso, nur mit
   Fehlerzeilen und das Ende), Testläufe dabei im Hintergrund. Board nur über
   `tests/board.sh` (`liste [Muster]`, `zeige`, `neu`, `status`, `notiz`,
   `archiv`, `suche <Begriff>`, `archiv-zeige <id>`), nie `gh project item-list` ungefiltert.
+- **Testläufe zu Ende laufen lassen** (Vorfall 24./25.11.2026: ein abgebrochener Lauf ließ Thunderbird verwaist zurück und
+  hielt den Nachtlauf eine Stunde auf). Muss ein Lauf doch abgebrochen werden: `halo_test.py` mit SIGTERM beenden
+  (`kill`/`pkill`, nie `kill -9`), es räumt dann selbst auf; danach mit `pgrep -fl -- '-profile .*/halo-test-'` prüfen,
+  nicht mit dem Port (der steht nur im Profil, nicht in der Befehlszeile). Übrig gebliebene Prozesse nur mit
+  `halo-test-`-Profil beenden, nie Nutzerprofile oder andere Programme; den Rest erledigt `verwaiste_tb_beenden`
+  (`tests/lauf-hilfen.zsh`) vor Nachtlauf und Tagesroutine.
 - Antworten knapp: Ergebnis, Fehlerzeilen, Pfad zum Log. Zitate und
   Entscheidungen weiter wörtlich (siehe „Aufgabenliste“).
 - **Keine festen Kennungen, nur Namen** (wiederholt 9.11.2026, Regel in `docs/github-komm.md`): Sitzungen
@@ -78,7 +86,8 @@ für Nachtlauf und andere Läufe; `neon-board` arbeitet ebenso, nur mit
   `~/halo-aufgaben/sitzungen.json`).
 - **Modelle: Routine mit Sonnet, Komplexes mit Opus, im Zweifel Opus**
   (Entscheidung des Maintainers vom 6.11.2026, Wortlaut in `ENTSCHEIDUNGEN.md`;
-  ersetzt die frühere Regel „Unteragenten immer Sonnet“):
+  ersetzt die frühere Regel „Unteragenten immer Sonnet“; Übersicht aller Stellen und Sitzungen:
+  `docs/alltagsmodus.md` „Modelle je Stelle und Sitzung“):
   - `neon` selbst läuft mit Sonnet (Reasoning-Stufe medium; `neon-board` und
     `github.comm.routine` Sonnet low): Aufträge annehmen und in
     `neon-stand.md` führen, Testläufe starten und OK/FEHLER melden, Bilder
@@ -143,6 +152,18 @@ für Nachtlauf und andere Läufe; `neon-board` arbeitet ebenso, nur mit
     Befund (Messwerte, verworfene Hypothesen, Zweige). Der Nachtlauf behält
     seine Grenze von zwei Reparaturrunden; die Zählung läuft in der nächsten
     Sitzung weiter.
+    Sperrt das Rot ein Release oder wird deswegen etwas zurückgenommen (auch
+    wenn der Rest veröffentlicht wird), gilt zusätzlich `docs/release.md` „Rote Änderung auf einen Nebenzweig“
+    (Maintainer 18.11.2026): belegter trennbarer Verursacher auf einen
+    Nebenzweig, Rest neu prüfen und veröffentlichen. Zurückgenommen wird nur
+    über `zsh tests/rot-nebenzweig.sh --lauf <ID>` (bzw. `--commit <Hash>` mit
+    belegter Ursache), nie mit nacktem `git revert`: es legt den Verursacher auf
+    `pruef/rot-<Karte>`, zählt ihn im Zähler `~/halo-nacht/rot-zaehler.txt`
+    (Schlüssel Board-Karte, ersatzweise patch-id), schreibt die Board-Notiz und
+    nennt die Modellstufe. Meldet `nachtlauf.sh` einen neuen Zweig
+    `pruef/rot-*`, startet neon die Untersuchung auf diesem Zweig mit dem
+    genannten Modell und Skill `systematic-debugging`; der Fix kommt mit dem
+    Zweig zurück nach main.
   - **Im Zweifel Opus.** Gilt für jede Einstufung.
   - Scheitert ein Auftrag mit Sonnet einmal, sofort mit Opus wiederholen.
   - Kein `/model`-Wechsel in neon selbst (der Zwischenspeicher ginge
@@ -168,6 +189,9 @@ für Nachtlauf und andere Läufe; `neon-board` arbeitet ebenso, nur mit
   eingerichtet (`mac-mini-setup.sh` meldet nur, falls er doch geladen ist). Den
   Kontext leert der Maintainer täglich selbst mit `/clear` in neon, vorher
   fragt er mit `/bereit`.
+  Automatisches Leeren ist seit 30.11.2026 gebaut, aber noch nicht eingeschaltet
+  (anderer Weg: interaktive Sitzung in tmux, `/clear` wird getippt; Befund und
+  Einschaltplan in `docs/sitzungen-leeren.md`). Bis dahin gilt dieser Punkt weiter.
 - **`/bereit`: ist neon frei für `/clear`?** (Frage des Maintainers vom 6.11.2026,
   Wortlaut in `ENTSCHEIDUNGEN.md`; die Umsetzung ist die Deutung der Cloud-Sitzung): Projekt-Befehl
   `.claude/commands/bereit.md` und Regel im Hinweis von `tests/neon-hook.sh`. Bei
@@ -228,6 +252,18 @@ GitHub-Kommunikation), bleiben, wie sie sind (Deutung in `ENTSCHEIDUNGEN.md`). `
 Auftragsliste `~/halo-aufgaben/board-stand.md` und zählt für Nachtlauf,
 Rundgang und Wochenprüfung nie als „belegt“. Einrichtung
 `tests/MAC-MINI.md` Abschnitt 12.
+
+**Gesprächskanal `designer`** (Auftrag des Maintainers vom 15.11.2026: „bitte erstelle mir eine eigene
+remote session welche auf neon läuft und "designer" heisst. diese session soll wie ein
+kommunikationskanal zum designer sein und vor allem fragen zum thema design behandeln.“): vierte
+dauerhafte Remote-Control-Sitzung, Arbeitsordner `~/halo-designer` (Rolle in der dort von
+`mac-remote-control.sh` erzeugten `CLAUDE.md`, Opus mit hoher Reasoning-Stufe). Sie beantwortet Fragen
+zum Design nach `tests/designer-auftrag.md` und `docs/design-vorgaben.md`, macht auf Wunsch
+Vorschaubilder (`~/halo-aufgaben/vorschau/`, private Artifact-Seite), liest Designer-Berichte und
+Abschnitt 10 als Gedächtnis; sie ändert keinen Code, committet und pusht nicht. Umsetzungen gehen als
+Board-Eintrag an `neon-board`, Testprofil-Screenshots als Auftrag an `neon`. Der SessionStart-Hook
+erkennt sie am Namen bzw. Ordner und lädt ihre Rolle auch nach `/clear`; sie zählt für Nachtlauf und
+Prüfungen nie als „belegt“. Einrichtung `tests/MAC-MINI.md` Abschnitt 12.
 
 **Sitzung nicht unter ihrem Namen gefunden?** Reihenfolge: Name in `ListAgents` → ähnlicher Name
 (Teilstring, gleicher Arbeitsordner) → `list_sessions` nach Titel → zuletzt bekannte Sitzungs-ID

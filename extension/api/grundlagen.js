@@ -265,8 +265,77 @@ function searchDate(text, now = new Date()) {
   return null;
 }
 
-// Suchbegriff in einem Element gelb hinterlegen (nur Text, per DOM)
-function markHits(el, term) {
+// Fundstellen von needle (schon klein geschrieben) in text als [Anfang, Ende]
+// im Originaltext. Wird ein Zeichen klein geschrieben länger („İ“ → „i̇“),
+// stimmen die Positionen der Kleinschreibung nicht mehr mit dem Original
+// überein; dann je Zeichen klein schreiben und zurückrechnen.
+function hitRanges(text, needle) {
+  const ranges = [];
+  if (!needle) {
+    return ranges;
+  }
+  let lower = text.toLowerCase();
+  let start = null;
+  let end = null;
+  if (lower.length != text.length) {
+    lower = "";
+    start = [];
+    end = [];
+    let pos = 0;
+    for (const ch of text) {
+      const low = ch.toLowerCase();
+      for (let i = 0; i < low.length; i++) {
+        start.push(pos);
+        end.push(pos + ch.length);
+      }
+      lower += low;
+      pos += ch.length;
+    }
+  }
+  let at = lower.indexOf(needle);
+  while (at >= 0) {
+    const last = at + needle.length;
+    ranges.push(start ? [start[at], end[last - 1]] : [at, last]);
+    at = lower.indexOf(needle, last);
+  }
+  return ranges;
+}
+
+// Zu markierende Stellen in text, jede Wort für Wort (Leerraum bleibt frei,
+// wie in Apple Mail): die Fundstellen von needle (klein
+// geschrieben) und dazu jeder Name aus wholes ganz, Wort für Wort (die
+// Lücken bleiben frei). So wird wie in Apple Mail der angezeigte Name
+// markiert, wenn der Suchbegriff nur auf die nicht sichtbare Adresse passt.
+// Sortiert, Überlappungen zusammengelegt
+function markRanges(text, needle, wholes = []) {
+  const ranges = [];
+  // jede Fundstelle Wort für Wort: Leerraum innerhalb bleibt ungefärbt
+  const words = ([at, to]) => {
+    for (const word of text.slice(at, to).matchAll(/\S+/g)) {
+      ranges.push([at + word.index, at + word.index + word[0].length]);
+    }
+  };
+  hitRanges(text, needle).forEach(words);
+  for (const whole of wholes) {
+    const name = (whole || "").trim().toLowerCase();
+    (name ? hitRanges(text, name) : []).forEach(words);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const range of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && range[0] <= last[1]) {
+      last[1] = Math.max(last[1], range[1]);
+    } else {
+      merged.push([...range]);
+    }
+  }
+  return merged;
+}
+
+// Suchbegriff in einem Element gelb hinterlegen (nur Text, per DOM); Namen
+// in wholes ganz (siehe markRanges)
+function markHits(el, term, wholes = []) {
   if (!el) {
     return;
   }
@@ -286,21 +355,19 @@ function markHits(el, term) {
   }
   for (const node of nodes) {
     const text = node.nodeValue;
-    const lower = text.toLowerCase();
-    let at = lower.indexOf(needle);
-    if (at < 0) {
+    const ranges = markRanges(text, needle, wholes);
+    if (!ranges.length) {
       continue;
     }
     const frag = doc.createDocumentFragment();
     let from = 0;
-    while (at >= 0) {
+    for (const [at, to] of ranges) {
       frag.append(text.slice(from, at));
       const mark = doc.createElementNS("http://www.w3.org/1999/xhtml", "mark");
       mark.className = "mc-hit";
-      mark.textContent = text.slice(at, at + needle.length);
+      mark.textContent = text.slice(at, to);
       frag.append(mark);
-      from = at + needle.length;
-      at = lower.indexOf(needle, from);
+      from = to;
     }
     frag.append(text.slice(from));
     node.replaceWith(frag);
@@ -673,7 +740,6 @@ function blockNativeSplitter(event) {
 // ab. An den Kontakten selbst ändert sich nichts.
 const MAC_PHOTOS_PREF = "extensions.mailcards.macContactPhotos";
 // Updates beim Start suchen und installieren (höchstens alle 6 Stunden)
-const AUTO_UPDATE_PREF = "extensions.mailcards.autoUpdate";
 const AUTO_UPDATE_LAST_PREF = "extensions.mailcards.autoUpdateLast";
 // reine Textmails in der Systemschrift (plaintext.css)
 const PLAIN_TEXT_PREF = "extensions.mailcards.plainTextSystemFont";
@@ -1418,7 +1484,11 @@ function squeezeToolbar(doc, fits) {
   // (Mail, 1620 → 1580 px) und sprang beim Ziehen hin und her. Erst wenn alle
   // Pillen wieder passen, gibt die Messung oben das Feld wieder frei
   // (Maintainer 11.11.2026).
-  lockSearch(content, search, true);
+  // Ausnahme: per Klick auf die Lupe geöffnet (mc-search-open, wie Apple Mail)
+  // bleibt es offen, dafür weichen die Pillen (GitHub #67)
+  if (!search?.hasAttribute("mc-search-open")) {
+    lockSearch(content, search, true);
+  }
   if (fits()) {
     return;
   }
@@ -1440,6 +1510,29 @@ function squeezeToolbar(doc, fits) {
       break;
     }
   }
+}
+
+// Wie viele px fehlen dem Suchfeld (0 = genug Platz)? Zu genügt alles über
+// der Lupe (40 px) bzw. die festgehaltene Lupe. Per Klick geöffnet
+// (mc-search-open) braucht es Lupe + Platzhalter (160 px bzw.
+// --mc-search-fit, wenn kürzer) – sonst hörten die Pillen auf zu weichen,
+// sobald es 42 px breit war, und man tippte weiter in ein fast unsichtbares
+// Feld (GitHub #67; reine Funktion, siehe tests/logik/ueberlauf.test.mjs)
+function searchLack(width, open, lupe, fit) {
+  if (open) {
+    return Math.max(0, Math.min(160, fit || 160) - 1 - width);
+  }
+  return lupe || width > 41 ? 0 : 42 - width;
+}
+
+// … gemessen am Suchfeld der Leiste (fehlt es, fehlt ihm nichts)
+function searchLackOf(content, search) {
+  const width = search?.getBoundingClientRect().width;
+  if (!width) {
+    return 0;
+  }
+  return searchLack(width, search.hasAttribute("mc-search-open"), content.hasAttribute("mc-search-lupe"),
+    parseFloat(search.style.getPropertyValue("--mc-search-fit")));
 }
 
 // Suchfeld auf die Lupe festhalten (mc-search-lupe), solange Pillen weichen
@@ -1556,7 +1649,6 @@ function removeOverflowButton(doc) {
 }
 
 const UNREAD_TINT_PREF = "extensions.mailcards.unreadTint";
-const SOLID_MENUS_PREF = "extensions.mailcards.solidMenus";
 const BDAY_PREF = "extensions.mailcards.birthdays";
 const BDAY_CAL_PREF = "extensions.mailcards.birthdayCalendarId";
 // iCloud hängt alten Erinnerungslisten nach dem Update der Erinnerungen-App
@@ -1657,6 +1749,33 @@ const EarlyTheme = {
     const at = (head || "").indexOf(this.HEAD);
     return at < 0 ? null : head.slice(at + this.HEAD.length).split(" ")[0];
   },
+  // Stand des Designs in der Kopfzeile („Stand <Prüfsumme>“), sonst null (ältere Kopie ohne Stand)
+  stampOf(head) {
+    const at = (head || "").indexOf(this.HEAD);
+    const m = at < 0 ? null : / Stand ([0-9a-f]{8}) /.exec(head.slice(at, at + this.HEAD.length + 80));
+    return m ? m[1] : null;
+  },
+  // Prüfsumme (FNV-1a, 32 Bit) über den Text von theme.css: ein Paket mit derselben Version, aber anderem
+  // Design (Testpaket über /vorab, gleiche Versionsnummer wie das letzte Release) galt sonst als aktuell –
+  // Thunderbird lud dann die alte Kopie und theme.css gar nicht, neue Regeln (Lichtschein) fehlten
+  hash(css) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < css.length; i++) {
+      h = Math.imul(h ^ css.charCodeAt(i), 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  },
+  css() {
+    const channel = NetUtil.newChannel({ uri: "resource://mailcards/theme.css", loadUsingSystemPrincipal: true });
+    const stream = channel.open();
+    const css = NetUtil.readInputStreamToString(stream, stream.available(), { charset: "UTF-8" });
+    stream.close();
+    return css;
+  },
+  // Kopie im Profil gehört genau zu diesem Paket: gleiche Version und gleicher Stand
+  current(head, css = this.css()) {
+    return this.versionOf(head) == extensionVersion && this.stampOf(head) == this.hash(css);
+  },
   async head() {
     const path = this.file().path;
     if (!(await IOUtils.exists(path))) {
@@ -1681,17 +1800,14 @@ const EarlyTheme = {
       log("early theme: eigene userChrome.css des Nutzers – nicht überschrieben");
       return false;
     }
-    if (head !== null && this.versionOf(head) == extensionVersion) {
+    const css = this.css();
+    if (head !== null && this.current(head, css)) {
       this.legacyOn();
       return true;
     }
-    const channel = NetUtil.newChannel({ uri: "resource://mailcards/theme.css", loadUsingSystemPrincipal: true });
-    const stream = channel.open();
-    const css = NetUtil.readInputStreamToString(stream, stream.available(), { charset: "UTF-8" });
-    stream.close();
     const file = this.file();
     await IOUtils.makeDirectory(file.parent.path, { ignoreExisting: true });
-    await IOUtils.writeUTF8(file.path, `${this.HEAD}${extensionVersion} – nicht von Hand ändern, wird ersetzt */\n${css}`);
+    await IOUtils.writeUTF8(file.path, `${this.HEAD}${extensionVersion} Stand ${this.hash(css)} – nicht von Hand ändern, wird ersetzt */\n${css}`);
     this.legacyOn();
     return true;
   },
@@ -1711,6 +1827,41 @@ const EarlyTheme = {
       Services.prefs.clearUserPref(LEGACY_PREF);
       Services.prefs.clearUserPref(EARLY_LEGACY_PREF);
     }
+  },
+  // Altes Design aus dem Profil stilllegen, sobald theme.css gilt (ThemeSheet.apply): Thunderbird lädt die Kopie im
+  // Profil nur beim Programmstart und behält sie bis zum Beenden – nach einem Update ohne Neustart galten sonst die
+  // alte und die neue Fassung zugleich, und Regeln, die es in der neuen nicht mehr gibt, griffen weiter (3.30.0: bei
+  // ausgeblendeter Seitenleiste lag der Seitenleisten-Knopf auf den Fensterknöpfen, gemessen 12 statt 84 px).
+  // Thunderbird hält dafür EIN Stilblatt für alle Fenster (auch für später geöffnete); abschalten (disabled) wirkt
+  // an ihm nicht (gemessen), leeren schon. Nur unser eigenes Design (erste Regel setzt --mt-accent) – ein fremdes
+  // Stilblatt des Nutzers bleibt unberührt. Ebenso die Kopie, die die vorige Fassung selbst in Inhaltsseiten
+  // (Adressbuch, Einstellungen) geladen hat (__mcSheet)
+  retire(win) {
+    try {
+      if (win.__mcSheet) {
+        try {
+          win.windowUtils.removeSheetUsingURIString(win.__mcSheet, win.windowUtils.USER_SHEET);
+        } catch {} // gewollt: Kopie schon entfernt
+        delete win.__mcSheet;
+      }
+      const url = (this.url ??= Services.io.newFileURI(this.file()).spec);
+      for (const sheet of win.InspectorUtils.getAllStyleSheets(win.document, false)) {
+        if (sheet.href == url && sheet.cssRules.length && this.ours(sheet)) {
+          win.InspectorUtils.parseStyleSheet(sheet, "");
+          log("early theme: alte Kopie aus dem Profil stillgelegt");
+        }
+      }
+    } catch (e) {
+      log("early theme retire error", e);
+    }
+  },
+  ours(sheet) {
+    for (let i = 0; i < Math.min(sheet.cssRules.length, 3); i++) {
+      if (sheet.cssRules[i].style?.getPropertyValue("--mt-accent")) {
+        return true;
+      }
+    }
+    return false;
   },
 };
 
@@ -1732,10 +1883,14 @@ const ThemeSheet = {
         const head = NetUtil.readInputStreamToString(stream, Math.min(stream.available(), 4096));
         stream.close();
         // eigene Kopie für den Start ohne Aufblitzen (EarlyTheme): gilt nur in der
-        // aktuellen Fassung – nach einem Update lud Thunderbird noch die alte
+        // aktuellen Fassung – nach einem Update lud Thunderbird noch die alte; gleiche Version mit anderem
+        // Design (Testpaket) zählt ebenfalls als alt (Stand in der Kopfzeile)
         const managed = EarlyTheme.versionOf(head);
         if (managed !== null) {
-          if (managed == extensionVersion) {
+          // (erst in diesem Programmlauf geschrieben – nach einem neuen Paket startet die Erweiterung zweimal, der
+          // erste Start schreibt die Datei –: Thunderbird hat beim Öffnen der Fenster noch die alte geladen)
+          const started = Services.startup.getStartupInfo().process?.getTime() || 0;
+          if (EarlyTheme.current(head) && !(started && file.lastModifiedTime > started)) {
             log("theme: eigene userChrome.css (Start ohne Aufblitzen) ist aktuell");
             return;
           }
@@ -1750,9 +1905,15 @@ const ThemeSheet = {
     this.active = true;
   },
   // alle Thunderbird-eigenen Dokumente (wie userChrome.css: chrome://-Seiten)
-  // sowie die Inhalts-Tabs Adressbuch, Einstellungen, Add-ons …
+  // sowie die Inhalts-Tabs Adressbuch, Einstellungen, Add-ons …; nicht die leere
+  // Seite dummy.xhtml: sie trägt unsichtbar die Hintergrundseiten der Erweiterungen
+  // (dort lud das Design nur die Schrift und scheiterte an ihrer Sicherheitsregel);
+  // das Aufgabenfenster auf derselben Seite lädt das Design selbst (openTaskWindow)
   wanted(doc) {
     const url = doc?.documentURI || "";
+    if (url == "chrome://extensions/content/dummy.xhtml") {
+      return false;
+    }
     return url.startsWith("chrome://") ||
       /^about:(addressbook|preferences|addons|accountsettings|accountsetup|message|3pane|import|profiling|downloads|support|config)/.test(url);
   },
@@ -1760,6 +1921,7 @@ const ThemeSheet = {
     if (!this.active || !win || win.__mcTheme == this.uri || !this.wanted(win.document)) {
       return;
     }
+    EarlyTheme.retire(win);
     try {
       // nach einem Update: die alte Fassung in schon offenen Seiten ersetzen
       if (win.__mcTheme) {

@@ -4,7 +4,8 @@
 Liest aus einem Rundgang-Ordner (~/halo-tour/<datum>/) die Ergebnisse von
 ui_tour.py (<hell|dunkel>-ergebnis.json) und die Messwerte (--messung,
 <hell|dunkel>-messung.json) und vergleicht
-  a) je Kategorie und Maß gegen den häufigsten Wert (Modus) – Ausreißer,
+  a) je Kategorie und Maß gegen den häufigsten Wert (Modus) – Ausreißer;
+     die Rundung von Popups und Panels gegen den Sollwert ihrer Art (SOLL_RADIUS),
   b) mit dem vorigen Rundgang: neue und behobene Ausreißer, geänderte Werte,
      neu nicht erreichte Oberflächen, neue Original-Symbole.
 Bilder werden nur informativ verglichen (geändert ja/nein), daraus entsteht
@@ -20,6 +21,37 @@ import glob
 import hashlib
 import json
 import os
+import re
+
+# Popup-Rundung je nach Art (docs/design-vorgaben.md Abschnitt 10, „Popup-Rundung je nach Art“, 15.11.2026):
+# Menüs, Auswahllisten und Tooltips 12 px (--mt-radius-popup), Popover mit eigenem Inhalt 20 px
+# (--mt-popover-radius), Datumswahl 6 px wie Apple. Die Art steht in ui_tour.py (S(…, art=…)) und im Ergebnis.
+SOLL_RADIUS = {"menue": "12px", "popover": "20px", "datum": "6px"}
+ART_NAME = {"menue": "Menü, Auswahlliste oder Tooltip", "popover": "Popover", "datum": "Datumswahl"}
+_ARTEN = None
+
+
+def arten_aus_tour():
+    """Art je Oberfläche aus ui_tour.py (für Ergebnisse älterer Rundgänge, die sie noch nicht enthalten)."""
+    global _ARTEN
+    if _ARTEN is None:
+        _ARTEN = {}
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_tour.py")
+        if os.path.exists(p):
+            src = open(p, encoding="utf-8").read()
+            starts = [(m.start(), m.group(1)) for m in re.finditer(r'^\s+S\("([^"]+)",', src, re.M)]
+            for n, (pos, sid) in enumerate(starts):
+                ende = starts[n + 1][0] if n + 1 < len(starts) else len(src)
+                m = re.search(r'\bart="([a-z]+)"', src[pos:ende])
+                if m:
+                    _ARTEN[sid] = m.group(1)
+    return _ARTEN
+
+
+def popup_art(i, e):
+    art = e.get("art") or arten_aus_tour().get(i) or "menue"
+    return art if art in SOLL_RADIUS else "menue"
+
 
 KATEGORIEN = [("popup", "Popups und Kontextmenüs"), ("panel", "Panels und Popover"), ("dialog", "Dialoge und Rückfragen"),
               ("fenster", "Eigene Fenster"), ("bereich", "Bereiche"), ("zustand", "Zustände"), ("suchfeld", "Suchfelder")]
@@ -55,19 +87,31 @@ def popup_werte(p):
 def doc_werte(p):
     v = {"Hintergrund": p.get("bg"), "Schrift": p.get("font")}
     bs = p.get("buttons") or []
-    nb = [b for b in bs if not b.get("dflt")]
-    db = [b for b in bs if b.get("dflt")]
+    # Hauptknopf: der leuchtende Knopf, sonst der Standardknopf. halo.spaces macht auch Knöpfe ohne Merkmal
+    # „Standard“ zum Hauptknopf (Save Changes, Close) und Thunderbirds Standardknopf mitunter zum Textknopf (Allow)
+    db = [b for b in bs if b.get("accent")] or [b for b in bs if b.get("dflt")]
+    nb = [b for b in bs if b not in db[:1]]
     if nb:
         v["Knopf Höhe"] = nb[-1].get("h")
         v["Knopf Radius"] = nb[-1].get("radius")
         v["Knopf Hintergrund"] = nb[-1].get("bg")
     if db:
-        v["Hauptknopf Höhe"] = db[0].get("h")
-        v["Hauptknopf Radius"] = db[0].get("radius")
-        v["Hauptknopf in Akzentfarbe"] = "ja" if db[0].get("accent") else "nein (" + str(db[0].get("bg")) + ")"
-        unten = [b for b in bs if abs(b.get("h", 0) - db[0].get("h", 0)) <= 4]
+        h = db[0]
+        v["Hauptknopf Höhe"] = h.get("h")
+        v["Hauptknopf Radius"] = h.get("radius")
+        if h.get("dis"):
+            # gesperrt (leerer Dialog): nach G15 grau und flach, nicht in der Akzentfarbe (Rundgang 28.11.2026)
+            v["Hauptknopf gesperrt grau"] = "nein (" + str(h.get("bg")) + ")" if h.get("accent") else "ja"
+        else:
+            v["Hauptknopf in Akzentfarbe"] = "ja" if h.get("accent") else "nein (" + str(h.get("bg")) + ")"
+        # nur Knöpfe derselben Zeile (Knopfzeile unten); Listenaktionen daneben (New, Edit, Reload) zählen nicht.
+        # Ältere Messungen ohne Zeile: wie bisher nach der Höhe
+        if "y" in h:
+            unten = [b for b in bs if abs(b.get("y", -99) - h["y"]) <= 4 and abs(b.get("h", 0) - h.get("h", 0)) <= 4]
+        else:
+            unten = [b for b in bs if abs(b.get("h", 0) - h.get("h", 0)) <= 4]
         if len(unten) > 1:
-            v["Hauptknopf ganz rechts"] = "ja" if db[0].get("x", 0) >= max(b.get("x", 0) for b in unten) else "nein"
+            v["Hauptknopf ganz rechts"] = "ja" if h.get("x", 0) >= max(b.get("x", 0) for b in unten) else "nein"
     elif bs:
         v["Hauptknopf in Akzentfarbe"] = "kein Hauptknopf"
     ins = p.get("inputs") or []
@@ -88,6 +132,7 @@ def text(v):
 def auswerten(ordner):
     """Ausreißer je Schema: {(schema, kategorie, maß, id): wert}, dazu Modus je Maß."""
     aus, modi, nicht, orig, suchfelder, bilder, gemessen = {}, {}, {}, collections.defaultdict(set), {}, {}, {}
+    soll = {}  # (schema, kategorie, maß, id) → Sollwert mit Art, nur für Maße mit festem Soll (Popup-Radius)
     schemata = [s for s in ("hell", "dunkel") if lade(ordner, s, "ergebnis") is not None]
     for sc in schemata:
         erg = lade(ordner, sc, "ergebnis")
@@ -121,6 +166,17 @@ def auswerten(ordner):
             for v in reihen.values():
                 masse += [k for k in v if k not in masse]
             for k in masse:
+                if kat in ("popup", "panel") and k == "Radius":
+                    # nicht gegen den Modus: 6 px und 20 px sind je nach Art richtig, nur Abweichung vom Soll der Art
+                    gem = {i: text(v[k]) for i, v in reihen.items() if v.get(k) not in (None, "")}
+                    falsch = {i: w for i, w in gem.items() if w != SOLL_RADIUS[popup_art(i, erg[i])]}
+                    if gem:
+                        modi[(sc, kat, k)] = {"modus": "Soll je Art", "anteil": f"{len(gem) - len(falsch)}/{len(gem)}"}
+                    for i, w in falsch.items():
+                        art = popup_art(i, erg[i])
+                        aus[(sc, kat, k, i)] = w
+                        soll[(sc, kat, k, i)] = f"{SOLL_RADIUS[art]} ({ART_NAME[art]})"
+                    continue
                 c = collections.Counter(text(v[k]) for v in reihen.values() if v.get(k) not in (None, ""))
                 if not c:
                     continue
@@ -129,7 +185,7 @@ def auswerten(ordner):
                 for i, v in reihen.items():
                     if v.get(k) not in (None, "") and text(v[k]) != modus:
                         aus[(sc, kat, k, i)] = text(v[k])
-    return {"schemata": schemata, "ausreisser": aus, "modi": modi, "nicht": nicht,
+    return {"schemata": schemata, "ausreisser": aus, "modi": modi, "soll": soll, "nicht": nicht,
             "orig": {k: sorted(v) for k, v in orig.items()}, "bilder": bilder, "gemessen": gemessen,
             "messung": any(lade(ordner, s, "messung") for s in schemata)}
 
@@ -180,7 +236,8 @@ def main():
                             "neu": sum(1 for k in neu if k[0] == sc), "behoben": sum(1 for k in behoben if k[0] == sc)}
                        for sc in jetzt["schemata"]},
         "ausreisser": [{"schema": k[0], "kategorie": k[1], "mass": k[2], "id": k[3], "wert": w,
-                        **(jetzt["modi"].get(k[:3]) or {})} for k, w in sorted(a.items())],
+                        **(jetzt["modi"].get(k[:3]) or {}),
+                        **({"soll": jetzt["soll"][k]} if k in jetzt["soll"] else {})} for k, w in sorted(a.items())],
         "neu": [schluessel(k) + " = " + w for k, w in sorted(neu.items())],
         "behoben": [schluessel(k) + " (war " + w + ")" for k, w in sorted(behoben.items())],
         "geaendert": [schluessel(k) + f": {x} → {y}" for k, (x, y) in sorted(geaendert.items())],
@@ -207,7 +264,9 @@ def main():
         zeilen = [x for x in erg["ausreisser"] if x["kategorie"] == kat]
         if zeilen:
             z += ["", f"### {name}", ""] + [
-                f"- {x['schema']} {x['mass']}: {x['id']} = {x['wert']}" + (f" (Modus {x['modus']}, {x['anteil']})" if x.get("modus") else "")
+                f"- {x['schema']} {x['mass']}: {x['id']} = {x['wert']}" + (
+                    f" (Soll {x['soll']}, {x['anteil']} wie Soll)" if x.get("soll")
+                    else f" (Modus {x['modus']}, {x['anteil']})" if x.get("modus") else "")
                 for x in zeilen]
     z += ["", f"Bilder geändert (nur Information): {len(bilder_geaendert)}", ""]
     open(os.path.join(args.ordner, "vergleich.md"), "w").write("\n".join(z) + "\n")

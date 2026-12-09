@@ -6,7 +6,7 @@ export HALO_LAUF=rundgang
 # tests/rundgang_vergleich.py gegen den häufigsten Wert und den vorigen
 # Rundgang und lässt Claude (Auftrag tests/rundgang-auftrag.md) Ausreißer ins
 # Board tragen, den Bericht schreiben und die Ergebnisseite aktualisieren.
-# Gestartet vom LaunchAgent at.halo-spaces.rundgang samstags 10:00; die Datei
+# Gestartet vom LaunchAgent at.halo-spaces.rundgang samstags 22:15; die Datei
 # wird wie die anderen Läufe nach ~/.config/halo-spaces/ kopiert.
 #   rundgang-woche.sh [--trocken] [--only <ids>] [<Repo-Ordner>]
 #   --trocken    Rundgang und Vergleich, aber kein Claude (kein Board, kein Bericht)
@@ -47,8 +47,10 @@ FERTIG=$DIR/$TAG-rundgang.fertig
 LOCK=$DIR/rundgang.lock
 KENNZAHLEN=$HOME/halo-aufgaben/rundgang-kennzahlen.json
 START=$(date +%s)
-SPAETESTENS=$(date -j -v14H -v0M -v0S +%s)   # nach 14:00 nicht mehr anfangen
-HART=$(( START + 9 * 3600 ))                  # claude spätestens nach 9 Stunden beenden
+SPAETESTENS=$(date -j -v23H -v30M -v0S +%s)  # nach 23:30 nicht mehr anfangen (Nachtlauf 01:30)
+HART=$(( START + 9 * 3600 ))                  # claude spätestens nach 9 Stunden beenden (Probelauf)
+# abends gestartet: spätestens 01:15 beenden, damit um 01:30 nichts mehr läuft (Maintainer 15.11.2026, AGENTS.md)
+[[ -n $ONLY ]] || (( $(date +%H) < 12 )) || HART=$(date -j -v+1d -v0H -v30M -v0S +%s)   # Ende spätestens 00:30 (Maintainer 26.11.2026 „1. ja“, Plan Z6; vorher 01:15)
 PORT_HELL=2853 PORT_DUNKEL=2854
 # zeit, log, push (Zeile aufs iPhone) und belegt: gemeinsam mit den anderen Läufen
 source ${0:A:h}/lauf-hilfen.zsh
@@ -100,7 +102,7 @@ trap 'rm -f $LOCK' EXIT
 
 # Warten, bis neon frei ist: Nachtlauf, Wochen- und Doku-Prüfung, CI,
 # Testläufe, andere Sitzungen in einer Runde (belegt() aus lauf-hilfen.zsh).
-# Spätester Start 14:00, sonst auslassen.
+# Spätester Start 23:30, sonst auslassen.
 belegt_rundgang() {
   local l
   for l in lauf:Nachtlauf woche:Wochenprüfung doku:Doku-Prüfung; do
@@ -112,17 +114,22 @@ belegt_rundgang() {
 # nicht neben CI oder anderen Testläufen
 if [[ -n $ONLY ]]; then
   belegt_rundgang() {
-    pgrep -f Runner.Worker >/dev/null && { print "CI-Lauf auf dem GitHub-Runner"; return 0 }
+    pgrep -f 'actions-runner/bin[^/ ]*/Runner\.Worker' >/dev/null && { print "CI-Lauf auf dem GitHub-Runner"; return 0 }
     pgrep -f "tests/(halo_test|ui_tour|update_test|store_shots)\.py" >/dev/null && { print "Testlauf"; return 0 }
     return 1
   }
 fi
+# vorher verwaiste Test-Thunderbird beenden (verwaiste_tb_beenden, lauf-hilfen.zsh; Umbau P2 K2, Satz P2 des Maintainers
+# 25.11.2026), danach in jeder Warterunde, die an Thunderbird mit Marionette bzw. einem belegten Port hängt; tut nichts,
+# solange ein Testlauf (auch ui_tour.py) oder die CI läuft. Probelauf (--only) von Hand: nicht
+[[ -z $ONLY ]] && verwaiste_tb_beenden >/dev/null
 while GRUND=$(belegt_rundgang); do
+  [[ -z $ONLY && $GRUND == (Thunderbird\ mit\ Marionette*|Marionette-Port*) ]] && verwaiste_tb_beenden >/dev/null
   if (( $(date +%s) >= SPAETESTENS )); then
-    log "Rundgang ausgelassen (14:00 erreicht): $GRUND"
-    notbericht "ausgelassen" "bis 14:00 belegt: $GRUND"
+    log "Rundgang ausgelassen (23:30 erreicht): $GRUND"
+    notbericht "ausgelassen" "bis 23:30 belegt: $GRUND"
     kennzahl ausgelassen "{\"grund\": $(print -r -- $GRUND | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip()))')}"
-    push "Design-Rundgang $TAG ausgelassen: bis 14:00 belegt ($GRUND)"
+    push "Design-Rundgang $TAG ausgelassen: bis 23:30 belegt ($GRUND)"
     exit 0
   fi
   log "Rundgang wartet: $GRUND"
@@ -184,6 +191,9 @@ for sc in $SCHEMATA; do
 done
 
 python3 $STAND/tests/rundgang_vergleich.py $OUT ${VORHER:+--vorher} ${VORHER:+$VORHER} >> $LOG 2>&1 || log "Vergleich gescheitert"
+# Gesamtverzeichnis aller Fenster, Dialoge und Seiten mit Abdeckung „x von y“ (außerhalb des Repos)
+python3 $STAND/tests/fenster_verzeichnis.py --rundgang $OUT --aus $OUT/fenster-verzeichnis.md >> $LOG 2>&1 \
+  && cp $OUT/fenster-verzeichnis.md ~/halo-aufgaben/fenster-verzeichnis.md || log "Gesamtverzeichnis gescheitert"
 ZAHLEN=$(python3 -c '
 import json, sys
 v = json.load(open(sys.argv[1]))
@@ -191,11 +201,9 @@ print(json.dumps({"commit": sys.argv[2][:7], "schemata": v["schemata"], "kennzah
   "neue_original_symbole": len(v["neue_original_symbole"]), "dauer_min": json.loads(sys.argv[3])}))' \
   $OUT/vergleich.json $COMMIT "{$(for k v in ${(kv)DAUER}; do print -n "\"$k\": $v,"; done | sed 's/,$//')}" 2>/dev/null)
 
-# Ältere Läufe nach 8 Wochen ausdünnen: Bilder weg, Mess-, Ergebnis- und Vergleichsdateien bleiben
-for d in $TOUR/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*(N/m+56); do
-  rm -f $d/*.png(N) $d/tour-*.log(N)
-  log "Rundgang: Bilder in ${d:t} gelöscht (älter als 8 Wochen)"
-done
+# Ältere Läufe nach 8 Wochen ausdünnen: Bilder weg, Mess-, Ergebnis- und Vergleichsdateien bleiben;
+# Ordner mit der Datei DAUERHAFT bleiben ganz (rundgang_ausduennen in vorpruefung.zsh)
+rundgang_ausduennen $TOUR | while IFS= read -r z; do log "$z"; done
 
 if [[ -n $TROCKEN || -n $ONLY ]]; then
   log "Rundgang: ohne Claude beendet (${TROCKEN:+trocken}${ONLY:+Probelauf})"

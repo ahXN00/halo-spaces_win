@@ -11,6 +11,8 @@ name: Test
 # Workflow nicht (Entscheidung des Maintainers vom 6.11.2026, Wortlaut: „alle
 # änderungen, die nichts mit thunderbird direkt zu tun haben, benötigen keinen
 # ci lauf mehr“). Gleiche Liste in tests/ci-noetig.sh – bei Änderungen beide anpassen.
+# Daneben die Datumsreihe (.github/workflows/datumsreihe.yml, Plan Prüfzeit Nr. 8): Prüfungen mit Datumsbezug an
+# sieben Grenztagen, nur von Hand (workflow_dispatch), löst bei Push nichts aus.
 on:
   push:
     branches: [main, 'pruef/**']
@@ -25,6 +27,7 @@ on:
       - 'tests/testserver.py'
       - 'tests/adressen.py'
       - 'tests/addon_lint.py'
+      - 'tests/teile_test.py'
       - 'tests/logik/**'
       - '!**.md'
   pull_request:
@@ -39,6 +42,7 @@ on:
       - 'tests/testserver.py'
       - 'tests/adressen.py'
       - 'tests/addon_lint.py'
+      - 'tests/teile_test.py'
       - 'tests/logik/**'
       - '!**.md'
   # Von Hand auch gezielt: nur bestimmte Prüfungen und/oder nur ein System –
@@ -54,7 +58,10 @@ on:
       ziel:
         description: Nur dieses System bzw. diese Thunderbird-Version
         type: choice
-        options: [alle, linux, linux-release, linux-beta, linux-esr, mac, windows]
+        # mac-windows: Mac (hell und dunkel) und Windows in einem Lauf, ohne Linux – für die gezielte Reparaturrunde
+        # (docs/release.md, Plan Prüfzeit Nr. 3) mit only
+        # mac-hell: nur Mac hell, für den Abendlauf des Tageszweigs (tests/abendlauf.zsh, Plan Prüfzeit Nr. 4)
+        options: [alle, linux, linux-release, linux-beta, linux-esr, mac, windows, mac-windows, mac-hell]
         default: alle
 
 jobs:
@@ -99,13 +106,16 @@ jobs:
       - id: dark
         env:
           GH_TOKEN: ${{ github.token }}
+          ZIEL: ${{ inputs.ziel }}
         run: |
           dark=true
+          [ "$ZIEL" = mac-hell ] && dark=false
           if [ "${{ github.event_name }}" = push ]; then
             # zuletzt dunkel grün getesteter Stand: Lauf auf main, dessen Schritt „Test dunkel“ gelang
             base=""
-            for id in $(gh run list -R "$GITHUB_REPOSITORY" -w test.yml -b main -L 30 --json databaseId --jq '.[].databaseId' 2>/dev/null); do
-              base=$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json headSha,jobs --jq 'select(any(.jobs[]; .name == "mac" and any(.steps[]?; .name == "Test dunkel" and .conclusion == "success"))) | .headSha' 2>/dev/null)
+            # ein kurzer Fehler von gh (bash -e) darf den Schritt nicht abbrechen: dann gilt „unbekannt“ = dunkel testen
+            for id in $(gh run list -R "$GITHUB_REPOSITORY" -w test.yml -b main -L 30 --json databaseId --jq '.[].databaseId' 2>/dev/null || true); do
+              base=$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json headSha,jobs --jq 'select(any(.jobs[]; .name == "mac" and any(.steps[]?; .name == "Test dunkel" and .conclusion == "success"))) | .headSha' 2>/dev/null) || base=""
               [ -n "$base" ] && break
             done
             echo "zuletzt dunkel getestet: ${base:-unbekannt}"
@@ -115,16 +125,23 @@ jobs:
       - id: ziel
         env:
           ZIEL: ${{ inputs.ziel }}
+          NACHRICHT: ${{ github.event.head_commit.message }}
         run: |
           linux='["release","beta","esr"]'; mac=true; windows=true
           # bei Push kein Windows: den Lauf startet der Nachtlauf vor dem Release per ziel=windows
           # (tests/nachtlauf-auftrag.md Schritt 4a; release.sh verlangt ihn zusätzlich)
           [ "${{ github.event_name }}" = push ] && windows=false
+          # gezielte Reparaturrunde (docs/release.md, Plan Prüfzeit Nr. 3): „[gezielt]“ in der Nachricht des letzten
+          # Commits – bei Push Linux voll, kein mac (die zuvor roten Prüfungen prüft danach ein Lauf ziel=mac-windows);
+          # der Lauf zählt dann nicht als vollständig grün (release.sh, tests/ci-runde.zsh)
+          if [ "${{ github.event_name }}" = push ] && printf '%s' "$NACHRICHT" | grep -qF '[gezielt]'; then mac=false; fi
           case "$ZIEL" in
             linux) mac=false; windows=false ;;
             linux-*) linux="[\"${ZIEL#linux-}\"]"; mac=false; windows=false ;;
             mac) linux='[]'; windows=false ;;
             windows) linux='[]'; mac=false ;;
+            mac-windows) linux='[]' ;;
+            mac-hell) linux='[]'; windows=false ;;
           esac
           echo "Linux: $linux, Mac: $mac, Windows: $windows"
           { echo "linux=$linux"; echo "mac=$mac"; echo "windows=$windows"; } >> "$GITHUB_OUTPUT"
@@ -143,16 +160,24 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: echo "Nur Prüfungen „$ONLY“ – zählt nicht als vollständiger Windows-Lauf"
 
+  # Je Kanal vier Jobs „linux (<kanal>, 1/4)“ bis „linux (<kanal>, 4/4)“: jeder führt ein Viertel der Prüfungen aus
+  # (halo_test.py --teil, Zuordnung nach dem Namen), zusammen jede genau einmal – das prüft danach der Job teile
+  # (Plan Prüfzeit Nr. 7, Fable 4.12.2026 im Auftrag des Maintainers).
+  # Die Jobnamen lesen release.sh (12 grüne linux-Jobs), tests/ci-runde.zsh (kernjobs) und tests/ci-waechter.sh.
   linux:
+    name: linux (${{ matrix.channel }}, ${{ matrix.teil }}/4)
     needs: changes
     if: needs.changes.outputs.test == 'true' && needs.changes.outputs.linux != '[]'
     runs-on: ubuntu-24.04
-    # ein Testlauf dauert rund 18 Minuten (Stand 3.18.0, gut 340 Prüfungen) – mit Luft für langsame Läufer
-    timeout-minutes: 50
+    # ungeteilt dauerte ein Testlauf rund 35 Minuten (Stand 28.11.2026, rund 600 Prüfungen), eine Hälfte 18 bis 22
+    # (4.12.2026, 643 Prüfungen), ein Viertel erwartet rund 10 bis 13; die Grenzen (Testschritt 45, Job 60) bleiben
+    # vorerst wie bei der Notlösung vom 29.11.2026
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         channel: ${{ fromJSON(needs.changes.outputs.linux) }}
+        teil: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
 
@@ -169,18 +194,37 @@ jobs:
           tb/thunderbird/thunderbird --version
 
       - name: Test
-        timeout-minutes: 35
+        timeout-minutes: 45
         env:
           ONLY: ${{ inputs.only }}
-        run: mkdir -p shots && xvfb-run -a -s "-screen 0 1920x1200x24" python3 -u tests/halo_test.py --tb tb/thunderbird/thunderbird --shots shots --tb-log shots/thunderbird.log ${ONLY:+--only "$ONLY"}
+        run: mkdir -p shots && xvfb-run -a -s "-screen 0 1920x1200x24" python3 -u tests/halo_test.py --wiederholen --tb tb/thunderbird/thunderbird --teil "${{ matrix.teil }}/4" --shots shots --tb-log shots/thunderbird.log ${ONLY:+--only "$ONLY"}
 
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: test-${{ matrix.channel }}
+          name: test-${{ matrix.channel }}-${{ matrix.teil }}
           path: shots/
           if-no-files-found: ignore
+
+  # Alle vier Teile zusammen = alle Prüfungen: je Kanal liegt aus jedem Teil die Liste teil-<k>-von-4.json (gelaufen und
+  # den anderen Teilen überlassen); rot, wenn eine Prüfung in keinem oder in zwei Teilen lief oder ein Teil fehlt.
+  # Nur nach grünem linux (bei Rot fehlen Listen ohnehin oder sind unvollständig, der Lauf ist dann schon rot)
+  teile:
+    needs: [changes, linux]
+    if: ${{ !cancelled() && needs.linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: test-*
+          path: teile
+
+      - name: Jede Prüfung genau einmal
+        run: python3 tests/halo_test.py --teile-pruefen teile
 
   # Prüfungen ohne Thunderbird (rund 1 Minute): Logik-Tests (tests/logik/,
   # Node), Mozillas Add-on-Prüfung (addons-linter, wie beim Store) und die
@@ -197,75 +241,17 @@ jobs:
       - name: Logik-Tests (ohne Thunderbird)
         run: node --test tests/logik/*.test.mjs
 
+      - name: Aufteilung der Prüfungen (Anker, vier Teile)
+        run: python3 tests/teile_test.py
+
       - name: Adressen (Datenschutz)
         run: python3 tests/adressen.py
 
       - name: Add-on-Prüfung (addons-linter)
         run: python3 tests/addon_lint.py
 
-  # Windows auf einem Rechner von GitHub (Entscheidung des Maintainers vom 4.11.2026):
-  # läuft gleichzeitig mit mac und belegt neon nicht. Vorerst neben dem Job
-  # windows in der VM zum Vergleich; ist er zwei bis drei Läufe gleich
-  # zuverlässig, ersetzt er ihn. Ohne Grafikkarte zählen Prüfungen am Bildtakt
-  # nur als Warnung (HALO_FRAMES_WARN), Bewegungsabläufe bleiben Fehler.
-  # Seit 9.11.2026 nur noch von Hand (workflow_dispatch), nie bei Push: von 34
-  # gelaufenen Läufen war keiner grün (Stand 9.11.2026). Freigabe des Maintainers
-  # (Sitzung project.analysis.control, 9.11.2026): „deine empfehlungen durchführen“
-  # (Empfehlung: windows-github abschalten, nur von Hand lauffähig).
-  windows-github:
-    needs: changes
-    if: needs.changes.outputs.test == 'true' && needs.changes.outputs.windows == 'true' && github.event_name == 'workflow_dispatch'
-    runs-on: windows-latest
-    timeout-minutes: 60
-    # zum Vergleich: ein Fehler hier macht den Lauf noch nicht rot
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-
-      - name: Thunderbird
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri "https://download.mozilla.org/?product=thunderbird-latest-SSL&os=win64&lang=en-US" -OutFile tb-setup.exe
-          Start-Process -FilePath .\tb-setup.exe -ArgumentList "/S" -Wait
-          & "C:\Program Files\Mozilla Thunderbird\thunderbird.exe" --version | Out-String
-
-      - name: Bildschirm 1920 × 1080
-        shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tests\win-display.ps1 display.txt; Get-Content display.txt -ErrorAction SilentlyContinue
-
-      # Paket wie build.sh (ohne zsh): Bereiche-CSS einfügen, theme.css, zip
-      - name: Paket
-        shell: pwsh
-        run: |
-          python chrome/merge_spaces.py | Out-Null
-          Copy-Item chrome/userChrome.css extension/theme.css
-          New-Item -ItemType Directory -Force dist | Out-Null
-          python -c "import shutil; shutil.make_archive('dist/halo-spaces', 'zip', 'extension')"
-          Move-Item dist/halo-spaces.zip dist/halo-spaces-ci.xpi -Force
-
-      - name: Test Windows hell
-        timeout-minutes: 45
-        shell: pwsh
-        env:
-          ONLY: ${{ inputs.only }}
-          HALO_FRAMES_WARN: '1'
-          PYTHONIOENCODING: utf-8
-        run: |
-          New-Item -ItemType Directory -Force shots | Out-Null
-          $only = @(); if ($env:ONLY) { $only = @("--only", $env:ONLY) }
-          python -u tests/halo_test.py --xpi dist/halo-spaces-ci.xpi --shots shots --tb-log shots/thunderbird.log @only
-
-      - name: Screenshots
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: test-windows-github
-          path: shots/
-          if-no-files-found: ignore
+  # Der Versuchsjob windows-github (Windows auf GitHub-Rechner) ist entfernt: seit 9.11.2026 nur von Hand,
+  # nie grün (Maintainer 18.11.2026: „ich folge deinen empfehlungen“, Empfehlung: entfernen).
 
   mac:
     # Mac mini mit self-hosted runner (Label halo-mac, Einrichtung: tests/MAC-MINI.md).
@@ -299,14 +285,14 @@ jobs:
         timeout-minutes: 45
         env:
           ONLY: ${{ inputs.only }}
-        run: mkdir -p shots/hell && python3 -u tests/halo_test.py --xpi "$XPI" $PORT_OPT --shots shots/hell --tb-log shots/hell/thunderbird.log ${ONLY:+--only "$ONLY"}
+        run: mkdir -p shots/hell && python3 -u tests/halo_test.py --wiederholen --xpi "$XPI" $PORT_OPT --shots shots/hell --tb-log shots/hell/thunderbird.log ${ONLY:+--only "$ONLY"}
 
       - name: Test dunkel
         if: ${{ !cancelled() && needs.changes.outputs.dark == 'true' }}
         timeout-minutes: 45
         env:
           ONLY: ${{ inputs.only }}
-        run: mkdir -p shots/dunkel && python3 -u tests/halo_test.py --xpi "$XPI" $PORT_OPT --dark --shots shots/dunkel --tb-log shots/dunkel/thunderbird.log ${ONLY:+--only "$ONLY"}
+        run: mkdir -p shots/dunkel && python3 -u tests/halo_test.py --wiederholen --xpi "$XPI" $PORT_OPT --dark --shots shots/dunkel --tb-log shots/dunkel/thunderbird.log ${ONLY:+--only "$ONLY"}
 
       - name: Screenshots
         if: always()
@@ -327,7 +313,7 @@ jobs:
     needs: [changes, linux, mac]
     if: ${{ !cancelled() && (needs.linux.result == 'success' || needs.linux.result == 'skipped') && needs.changes.outputs.test == 'true' && needs.changes.outputs.windows == 'true' && github.event_name == 'workflow_dispatch' }}
     runs-on: [self-hosted, macOS, halo-mac]
-    # ein Lauf rund 19 Minuten, dazu Fortsetzen der VM
+    # ein Lauf rund 19 Minuten, dazu Start der VM (bis 5 Minuten)
     timeout-minutes: 60
     # (ohne concurrency-Gruppe, siehe Job mac)
     steps:
@@ -336,12 +322,20 @@ jobs:
       - name: Paket
         run: echo "XPI=$(./build.sh | tail -n 1)" >> "$GITHUB_ENV"
 
-      # vorerst nur hell; setzt die VM fort und pausiert sie danach (gibt den Speicher frei)
+      # vorerst nur hell; startet die VM (sie steht nach jedem Test, Maintainer 21.11.2026), danach wird sie im
+      # Hintergrund heruntergefahren (gibt den Speicher frei)
       - name: Test Windows hell
+        id: windows
         timeout-minutes: 45
         env:
           ONLY: ${{ inputs.only }}
-        run: mkdir -p shots/windows && python3 -u tests/halo_test.py --xpi "$XPI" --vm --port 2845 --shots shots/windows --tb-log shots/windows/thunderbird.log ${ONLY:+--only "$ONLY"}
+        run: mkdir -p shots/windows && python3 -u tests/halo_test.py --wiederholen --xpi "$XPI" --vm --port 2845 --shots shots/windows --tb-log shots/windows/thunderbird.log ${ONLY:+--only "$ONLY"}
+
+      # VM herunterfahren auch nach Zeitüberschreitung oder Abbruch (sonst tut es schon halo_test.py; dann tut dieser
+      # Schritt nichts), gelöst vom Job im Hintergrund
+      - name: VM frisch
+        if: ${{ always() && steps.windows.outcome != 'skipped' }}
+        run: zsh tests/vm-frisch.sh --nach-lauf
 
       - name: Screenshots
         if: always()

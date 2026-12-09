@@ -19,7 +19,7 @@
 // erinnert. Ist eine Erinnerung fällig, bekommt das Symbol von Hilfe →
 // halo.spaces einen Punkt in der Spendenfarbe und „Danke sagen“ im
 // Info-Fenster und in den Einstellungen einen Ring. Ein Klick auf „Danke
-// sagen“ gilt als erledigt (höchstens einmal am Tag), ebenso eine Erinnerung,
+// sagen“ und dann auf PayPal oder Buy Me a Coffee gilt als erledigt (höchstens einmal am Tag), ebenso eine Erinnerung,
 // die THANKS_SHOW_DAYS Nutzungstage unbeachtet blieb – sie leuchtet also nie
 // dauerhaft. Ob jemand wirklich spendet, wissen wir nicht (gewollt).
 const THANKS_BRANCH = "extensions.mailcards.thanks.";
@@ -91,17 +91,19 @@ const Thanks = {
     Services.prefs.setStringPref(THANKS_ACK_DAY_PREF, today);
     Services.prefs.setIntPref(THANKS_COUNT_PREF, this.count() + 1);
   },
-  // Spendenseite im Standardbrowser öffnen (loadURI braucht seit Thunderbird
-  // 140 einen Principal und tat ohne ihn nichts)
-  open(w) {
+  // Spendenseite im Standardbrowser öffnen: „paypal“ oder sonst Buy Me a
+  // Coffee (loadURI braucht seit Thunderbird 140 einen Principal und tat ohne
+  // ihn nichts)
+  open(w, provider = "bmc") {
     this.ack();
+    const url = provider == "paypal" ? PAYPAL_URL : DONATE_URL;
     const main = Services.wm.getMostRecentWindow("mail:3pane") || w;
     if (typeof main?.openLinkExternally == "function") {
-      main.openLinkExternally(DONATE_URL);
+      main.openLinkExternally(url);
     } else {
       Cc["@mozilla.org/uriloader/external-protocol-service;1"]
         .getService(Ci.nsIExternalProtocolService)
-        .loadURI(Services.io.newURI(DONATE_URL), Services.scriptSecurityManager.getSystemPrincipal());
+        .loadURI(Services.io.newURI(url), Services.scriptSecurityManager.getSystemPrincipal());
     }
   },
   // Symbol mit Punkt für Hilfe → halo.spaces (macOS-Menüleiste kann nur ein
@@ -199,6 +201,33 @@ const Weather = {
   enabled() {
     return Services.prefs.getBoolPref(WEATHER_PREF, false);
   },
+  // Einheit der Temperatur nach der Region des Systems, keine eigene Option:
+  // Fahrenheit in den Regionen, für die Unicode (CLDR, Wetter) sie vorsieht,
+  // sonst Celsius; eine ausdrückliche Wahl im Gebietsschema (-u-mu-…) geht vor
+  tempUnit(locale = regionLocale()) {
+    const tag = String(locale || "");
+    const mu = /-u(?:-[a-z0-9]{2,8})*?-mu-(celsius|fahrenhe)\b/i.exec(tag);
+    if (mu) {
+      return mu[1].toLowerCase() == "celsius" ? "C" : "F";
+    }
+    let region = "";
+    try {
+      region = new Intl.Locale(tag).maximize().region || "";
+    } catch {
+      // ungültiges Gebietsschema: Celsius
+    }
+    return ["US", "BS", "BZ", "KY", "PR", "PW"].includes(region) ? "F" : "C";
+  },
+  // Temperatur aus Open-Meteo (immer Celsius) als „12 °C“ bzw. „54 °F“,
+  // unter null mit echtem Minuszeichen (U+2212) statt Bindestrich: „−1 °C“
+  tempText(celsius, locale = regionLocale()) {
+    if (celsius == null || !Number.isFinite(Number(celsius))) {
+      return "";
+    }
+    const f = this.tempUnit(locale) == "F";
+    const n = Math.round(f ? celsius * 9 / 5 + 32 : celsius);
+    return `${n < 0 ? "\u2212" + -n : n} ${f ? "°F" : "°C"}`;
+  },
   // WMO-Wettercode → Symbol
   kind(code, isDay) {
     if (code <= 1) return isDay ? "clear-day" : "clear-night";
@@ -217,7 +246,9 @@ const Weather = {
       this.observer = { observe: () => this.refresh(true) };
       Services.prefs.addObserver(WEATHER_PREF, this.observer);
       Services.prefs.addObserver(WEATHER_PLACE_PREF, this.observer);
-      this.timer = Services.wm.getMostRecentWindow("mail:3pane")?.setInterval(() => this.refresh(), 5 * 60 * 1000);
+      // Zeitgeber im Erweiterungs-Scope, nicht an einem Fenster: schließt das
+      // Fenster, an dem er hing, liefe sonst kein Abruf mehr bis zum Neustart
+      this.timer = setInterval(() => this.refresh(), 5 * 60 * 1000);
       enhancer?.restorers.push(() => this.stop());
     }
     this.show();
@@ -229,9 +260,8 @@ const Weather = {
       Services.prefs.removeObserver(WEATHER_PLACE_PREF, this.observer);
       this.observer = null;
     }
-    for (const w of Services.wm.getEnumerator("mail:3pane")) {
-      w.clearInterval(this.timer);
-    }
+    clearInterval(this.timer);
+    this.timer = null;
     for (const t of this.titles) {
       t.removeAttribute("data-weather");
       t.removeAttribute("data-temp");
@@ -258,8 +288,9 @@ const Weather = {
         } else {
           t.removeAttribute("data-temp");
         }
-        // derselbe Text wie unter „Place“ in den Einstellungen
-        icon?.setAttribute("title", this.status().text);
+        // Temperatur und Wetter wie unter „Place“ in den Einstellungen, ohne Ort
+        const ws = this.status();
+        icon?.setAttribute("title", ws.tip || ws.text);
       } else {
         t.removeAttribute("data-weather");
         t.removeAttribute("data-temp");
@@ -281,8 +312,11 @@ const Weather = {
       return { tone: "", text: "" };
     }
     if (st.status == "ok" && st.kind) {
-      const temp = st.temp != null ? `${Math.round(st.temp)} °C, ` : "";
-      return { tone: "ok", text: `${st.place || tr("Current Location")} · ${temp}${tr(WEATHER_WORDS[st.kind] || "Clear")}` };
+      const temp = this.tempText(st.temp) ? `${this.tempText(st.temp)}, ` : "";
+      const word = tr(WEATHER_WORDS[st.kind] || "Clear");
+      // text mit Ort für die Zeile unter „Place“ und die Begrüßung; tip ohne Ort
+      // für den Tooltip des Symbols (sonst zu breit)
+      return { tone: "ok", text: `${st.place || tr("Current Location")} · ${temp}${word}`, tip: `${temp}${word}` };
     }
     if (st.status == "denied") {
       return { tone: "warn", text: tr("Location access is off."), link: !!LOCATION_SETTINGS_URL };
@@ -405,7 +439,9 @@ const Weather = {
       if (wanted) {
         where = st.for == wanted && st.lat != null ? { lat: st.lat, lon: st.lon, place: st.place } : await this.geocode(win, wanted);
         if (!where) {
-          if (latest()) this.save({ ...st, for: wanted, status: "notfound", time: Date.now(), kind: null });
+          // Koordinaten des alten Orts verwerfen, sonst gälte beim nächsten
+          // Abruf wieder er statt des Hinweises „City not found“
+          if (latest()) this.save({ ...st, for: wanted, status: "notfound", time: Date.now(), kind: null, lat: null, lon: null, place: null });
           this.show();
           return;
         }
@@ -518,18 +554,16 @@ const SpacesOrder = {
 const FIFTH_PREF = "extensions.mailcards.fifthSpace"; // chat | addon | web | none
 const FIFTH_ADDON_PREF = "extensions.mailcards.fifthSpaceAddon"; // Name des Bereichs (Knopf-ID)
 const FIFTH_URL_PREF = "extensions.mailcards.fifthSpaceUrl";
-const FIFTH_ICON_PREF = "extensions.mailcards.fifthSpaceIcon"; // mask | original
+// Symbol immer einfarbig in der Bereichsfarbe wie alle Kacheln (die Wahl
+// „Original“ entfiel am 17.11.2026, extensions.mailcards.fifthSpaceIcon wird
+// beim Start gelöscht): Erweiterung mit ihrem Leistensymbol als Maske,
+// Webseite mit dem halo-Symbol (kein Favicon)
 const FIFTH_CHOICES = ["chat", "addon", "web", "none"];
-const FIFTH_ICONS = ["mask", "original"];
 
 const FifthSpace = {
   mode() {
     const m = Services.prefs.getStringPref(FIFTH_PREF, "chat");
     return FIFTH_CHOICES.includes(m) ? m : "chat";
-  },
-  icon() {
-    const m = Services.prefs.getStringPref(FIFTH_ICON_PREF, "mask");
-    return FIFTH_ICONS.includes(m) ? m : "mask";
   },
   // nur http(s); ohne Schema wird https:// vorangestellt
   normalizeURL(text) {
@@ -556,12 +590,19 @@ const FifthSpace = {
     return (w?.gSpacesToolbar?.spaces || []).filter(s => s.isExtensionSpace && s.button)
       .map(s => ({ name: s.name, title: s.button.title || s.name, space: s }));
   },
-  // wirksamer Zustand: Erweiterung fehlt oder Adresse ungültig → wie „keiner“
+  // gewählter Bereich; fehlt dessen Erweiterung (entfernt, abgeschaltet), der erste vorhandene – so,
+  // wie ihn die Auswahl in den Einstellungen zeigt (vorher zeigte sie ihn, der Platz blieb aber leer).
+  // Die Wahl bleibt gespeichert und gilt wieder, sobald die Erweiterung zurück ist.
+  addonChoice(w) {
+    const spaces = this.addonSpaces(w);
+    const want = Services.prefs.getStringPref(FIFTH_ADDON_PREF, "");
+    return spaces.find(s => s.name == want) || spaces[0] || null;
+  },
+  // wirksamer Zustand: keine Erweiterung mit Bereich oder Adresse ungültig → wie „keiner“
   target(w) {
     const mode = this.mode();
     if (mode == "addon") {
-      const want = Services.prefs.getStringPref(FIFTH_ADDON_PREF, "");
-      const hit = this.addonSpaces(w).find(s => s.name == want);
+      const hit = this.addonChoice(w);
       return hit ? { mode, space: hit.space, title: hit.title } : { mode: "none" };
     }
     if (mode == "web") {
@@ -626,6 +667,134 @@ const FifthSpace = {
     // Toolbar-Zeile, der Seite und dem Today-Knopf; neu bei jeder Größenänderung
     // der Seite (Fenster, Today-Pane)
     const webTabs = new Set();
+    // Leiste in der Farbe der Seite wie Safari mit Website-Färbung: eine
+    // Fläche hinter der Toolbar-Zeile über der Breite der Seite (#mcWebBand),
+    // Farbe am oberen Rand der Seite (Bildprobe nach dem Laden), Pfeile und
+    // Name im Kontrast; keine eindeutige Farbe → neutrale Leiste. Die Leiste
+    // folgt der Seite, nicht dem Erscheinungsbild der App. Nur der Host als
+    // Name, volle Adresse im Tooltip, kein Schloss (CSS)
+    const XHTML = "http://www.w3.org/1999/xhtml";
+    const band = () => {
+      let b = d.getElementById("mcWebBand");
+      if (!b) {
+        b = d.createElementNS(XHTML, "div");
+        b.id = "mcWebBand";
+        d.getElementById("unifiedToolbarContainer")?.prepend(b);
+      }
+      return b;
+    };
+    // vorherrschende Farbe einer Pixelreihe: mindestens 85 % gleich (auf
+    // 8er-Stufen gerundet), sonst null (Bild, Verlauf); Seiten ohne eigene
+    // Hintergrundfarbe zeigt Thunderbird weiß, sie bekommen die weiße Leiste
+    const dominant = px => {
+      const n = px.length / 4, count = new Map();
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i + 3] < 250) {
+          return null;
+        }
+        const k = (px[i] >> 3) << 10 | (px[i + 1] >> 3) << 5 | px[i + 2] >> 3;
+        const c = count.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+        c.n++;
+        c.r += px[i];
+        c.g += px[i + 1];
+        c.b += px[i + 2];
+        count.set(k, c);
+      }
+      const top = [...count.values()].sort((a, b) => b.n - a.n)[0];
+      return top && top.n >= n * 0.85 ? [top.r, top.g, top.b].map(v => Math.round(v / top.n)) : null;
+    };
+    const luminance = rgb => {
+      const [r, g, b] = rgb.map(v => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const paintWeb = rgb => {
+      if (!rgb) {
+        for (const a of ["mc-web-color", "mc-web-dark", "mc-web-white"]) {
+          root.removeAttribute(a);
+        }
+        return;
+      }
+      const l = luminance(rgb);
+      root.style.setProperty("--mc-web-bg", `rgb(${rgb.join(", ")})`);
+      root.setAttribute("mc-web-color", "");
+      // Schwelle etwa 0,4: darüber dunkle Schrift, darunter weiße
+      root.toggleAttribute("mc-web-dark", l < 0.4);
+      // fast weiß: Haarlinie zur Seite
+      root.toggleAttribute("mc-web-white", l > 0.9);
+    };
+    const probeWeb = async tab => {
+      const wg = tab?.browser?.browsingContext?.currentWindowGlobal;
+      // (nur fertig geladen und mit Größe: sonst scheitert die Bildprobe mit „Data conversion failed“; nach dem
+      // Laden folgt ohnehin eine)
+      const br = tab.browser.getBoundingClientRect();
+      if (!wg || tm.currentTabInfo != tab || target.mode != "web" || tab.browser.webProgress?.isLoadingDocument || !br.width || !br.height) {
+        return;
+      }
+      let rgb = null;
+      try {
+        // nur ein schmaler Streifen am oberen Rand (die ganze Seite zu zeichnen ist teuer und scheitert bei
+        // großen Seiten mit „Data conversion failed“)
+        const bmp = await wg.drawSnapshot(new w.DOMRect(0, 0, Math.max(1, Math.round(br.width)), 4), 0.5, "white");
+        const c = d.createElementNS(XHTML, "canvas");
+        c.width = bmp.width;
+        c.height = 1;
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(bmp, 0, 0);
+        bmp.close?.();
+        rgb = dominant(g.getImageData(0, 0, c.width, 1).data);
+      } catch (e) {
+        log("web bar color", String(e).slice(0, 120));
+      }
+      if (tm.currentTabInfo == tab && webTabs.has(tab)) {
+        paintWeb(rgb);
+      }
+    };
+    // Laden: statt des Kreisels (fällt mit dem Schloss weg) eine feine Linie
+    // am unteren Rand der Leiste, von Start bis Ende des Ladens (CSS
+    // mc-web-loading); nur für die gerade gezeigte Seite
+    const loadingWeb = tab => {
+      const on = tm.currentTabInfo == tab && webTabs.has(tab) && !!tab?.browser?.webProgress?.isLoadingDocument;
+      root.toggleAttribute("mc-web-loading", on);
+    };
+    const nameWeb = tab => {
+      const uri = tab?.browser?.currentURI, url = tab?.urlbar;
+      if (!url || !uri?.schemeIs?.("http") && !uri?.schemeIs?.("https")) {
+        return;
+      }
+      url.value = uri.host.replace(/^www\./, "");
+      url.closest(".contentTabAddress")?.setAttribute("tooltiptext", uri.spec);
+    };
+    const NOTIFY = Ci.nsIWebProgress.NOTIFY_LOCATION | Ci.nsIWebProgress.NOTIFY_STATE_WINDOW;
+    const webListener = tab => ({
+      QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+      // nach Thunderbirds eigenem Listener (setzt die volle Adresse)
+      onLocationChange(wp) {
+        if (wp?.isTopLevel !== false) {
+          w.setTimeout(() => nameWeb(tab), 0);
+        }
+      },
+      // Farbe erst nach dem Laden messen (bis dahin bleibt die alte: kein
+      // Flackern); zweite Probe für Seiten, die ihren Kopf nachträglich färben
+      onStateChange(wp, req, state) {
+        const L = Ci.nsIWebProgressListener;
+        if (wp?.isTopLevel !== false && state & L.STATE_IS_WINDOW && state & (L.STATE_START | L.STATE_STOP)) {
+          if (tm.currentTabInfo == tab) {
+            root.toggleAttribute("mc-web-loading", !!(state & L.STATE_START));
+          }
+        }
+        if (wp?.isTopLevel !== false && state & L.STATE_STOP && state & L.STATE_IS_WINDOW) {
+          w.setTimeout(() => probeWeb(tab), 50);
+          w.setTimeout(() => probeWeb(tab), 800);
+        }
+      },
+      onProgressChange() {},
+      onStatusChange() {},
+      onSecurityChange() {},
+      onContentBlockingEvent() {},
+    });
     const placeWeb = tab => {
       const box = tab?.root?.querySelector?.(".contentTabToolbox");
       const row = d.getElementById("unifiedToolbarContainer")?.getBoundingClientRect();
@@ -645,6 +814,10 @@ const FifthSpace = {
       st.setProperty("--mc-web-left", `${Math.round(left)}px`);
       st.setProperty("--mc-web-w", `${Math.max(120, Math.round(right - left))}px`);
       tab.root.setAttribute("mc-web-bar", "");
+      // Fläche der Leiste: Breite der Seite, Höhe der Toolbar-Zeile
+      band();
+      root.style.setProperty("--mc-web-band-l", `${Math.round(br.left - row.left)}px`);
+      root.style.setProperty("--mc-web-band-w", `${Math.round(br.width)}px`);
       // Adresse nur zur Anzeige: kein Fokus über die Tabulatortaste
       if (tab.urlbar) {
         tab.urlbar.tabIndex = -1;
@@ -653,11 +826,27 @@ const FifthSpace = {
         webTabs.add(tab);
         tab.__mcWebRo = new w.ResizeObserver(() => placeWeb(tab));
         tab.__mcWebRo.observe(tab.browser);
+        tab.__mcWebPl = webListener(tab);
+        tab.browser.addProgressListener(tab.__mcWebPl, NOTIFY);
+        nameWeb(tab);
+        probeWeb(tab);
       }
     };
     const unplaceWeb = tab => {
       tab.__mcWebRo?.disconnect();
       delete tab.__mcWebRo;
+      if (tab.__mcWebPl) {
+        try {
+          tab.browser?.removeProgressListener(tab.__mcWebPl);
+        } catch {}
+        delete tab.__mcWebPl;
+      }
+      // volle Adresse und Thunderbirds Tooltip-loses Adressfeld zurück
+      const uri = tab.browser?.currentURI;
+      if (tab.urlbar && uri && !uri.schemeIs("about")) {
+        tab.urlbar.value = uri.spec;
+      }
+      tab.urlbar?.closest(".contentTabAddress")?.removeAttribute("tooltiptext");
       tab.root?.removeAttribute?.("mc-web-bar");
       for (const v of ["--mc-web-top", "--mc-web-h", "--mc-web-left", "--mc-web-w"]) {
         tab.root?.style?.removeProperty(v);
@@ -679,6 +868,20 @@ const FifthSpace = {
           unplaceWeb(t);
         }
       }
+      if (!webTabs.size) {
+        paintWeb(null);
+        d.getElementById("mcWebBand")?.remove();
+        for (const v of ["--mc-web-bg", "--mc-web-band-l", "--mc-web-band-w"]) {
+          root.style.removeProperty(v);
+        }
+      } else if (on && target.mode == "web") {
+        probeWeb(tm.currentTabInfo);
+      }
+      if (on && target.mode == "web") {
+        loadingWeb(tm.currentTabInfo);
+      } else {
+        root.removeAttribute("mc-web-loading");
+      }
     };
     const reset = () => {
       for (const e of d.querySelectorAll("[mc-fifth-hidden]")) {
@@ -687,7 +890,6 @@ const FifthSpace = {
       for (const e of [chat, item()].filter(Boolean)) {
         e.style.removeProperty("--mc-fifth-img");
         e.style.removeProperty("--mc-fifth-img-dark");
-        e.removeAttribute("mc-fifth-icon");
       }
     };
     const apply = () => {
@@ -711,11 +913,8 @@ const FifthSpace = {
           const s = target.space.button.querySelector("img")?.style;
           img = s?.getPropertyValue("--webextension-toolbar-image") || "";
           dark = s?.getPropertyValue("--webextension-toolbar-image-dark") || "";
-        } else if (this.icon() == "original") {
-          img = `url("${Services.io.newURI(target.url).resolve("/favicon.ico")}")`;
         }
         for (const e of [chat, mi].filter(Boolean)) {
-          e.setAttribute("mc-fifth-icon", this.icon());
           if (img) {
             e.style.setProperty("--mc-fifth-img", img);
           }
@@ -764,6 +963,10 @@ const FifthSpace = {
       onTabSwitched: () => w.setTimeout(sync, 0),
     };
     tm.registerTabMonitor(monitor);
+    // Seiten mit eigenem Dunkelmodus wechseln ihre Farbe mit dem System
+    const scheme = w.matchMedia("(prefers-color-scheme: dark)");
+    const onScheme = () => w.setTimeout(() => webTabs.size && probeWeb(tm.currentTabInfo), 300);
+    scheme.addEventListener("change", onScheme);
     // Bereiche anderer Erweiterungen entstehen erst nach dem Start
     const addons = d.getElementById("spacesToolbarAddonsContainer");
     let pending = false;
@@ -778,19 +981,30 @@ const FifthSpace = {
     };
     const mo = addons ? new w.MutationObserver(later) : null;
     mo?.observe(addons, { childList: true });
-    const prefs = [FIFTH_PREF, FIFTH_ADDON_PREF, FIFTH_URL_PREF, FIFTH_ICON_PREF];
+    const prefs = [FIFTH_PREF, FIFTH_ADDON_PREF, FIFTH_URL_PREF];
     const obs = { observe: later };
     prefs.forEach(p => Services.prefs.addObserver(p, obs));
+    // geschlossenes Hauptfenster: gleich austragen, nicht erst beim Deaktivieren
+    const unobserve = () => prefs.forEach(p => Services.prefs.removeObserver(p, obs));
+    w.addEventListener("unload", unobserve, { once: true });
     apply();
     restorers?.push(() => {
       bar.removeEventListener("click", onBarClick, true);
       d.removeEventListener("command", onCommand, true);
       tm.unregisterTabMonitor(monitor);
+      scheme.removeEventListener("change", onScheme);
       mo?.disconnect();
-      prefs.forEach(p => Services.prefs.removeObserver(p, obs));
+      unobserve();
+      w.removeEventListener("unload", unobserve);
       reset();
       for (const t of [...webTabs]) {
         unplaceWeb(t);
+      }
+      paintWeb(null);
+      root.removeAttribute("mc-web-loading");
+      d.getElementById("mcWebBand")?.remove();
+      for (const v of ["--mc-web-bg", "--mc-web-band-l", "--mc-web-band-w"]) {
+        root.style.removeProperty(v);
       }
       if (item()) {
         item().hidden = false;
@@ -834,12 +1048,25 @@ const UpdateNote = {
       if (this.pending) {
         btn.dataset.mcTitle ??= btn.getAttribute("title") || "";
         btn.setAttribute("title", tr("halo.spaces {version} is available", { version: this.pending.version }));
+      } else {
+        this.unmark(btn);
       }
     }
     // Einstellungen (falls offen): Punkt am Eintrag „halo.spaces“
     for (const tab of d.getElementById("tabmail")?.tabInfo || []) {
       const cat = tab.browser?.contentDocument?.getElementById("mcCat-" + HALO_PANE);
       cat?.toggleAttribute("mc-update", !!this.pending);
+    }
+  },
+  // ursprünglichen Tooltip der Kachel zurück (kein Update mehr bzw. Deaktivieren)
+  unmark(btn) {
+    if (btn.dataset.mcTitle != null) {
+      if (btn.dataset.mcTitle) {
+        btn.setAttribute("title", btn.dataset.mcTitle);
+      } else {
+        btn.removeAttribute("title");
+      }
+      delete btn.dataset.mcTitle;
     }
   },
   // Kachel „Einstellungen“ führt bei bereitliegendem Update gleich zu halo.spaces
@@ -862,6 +1089,7 @@ const UpdateNote = {
     restorers.push(() => {
       btn.removeEventListener("click", onClick, true);
       btn.removeAttribute("mc-update");
+      this.unmark(btn);
       delete btn.__mcUpdateHook;
     });
   },

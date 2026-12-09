@@ -43,7 +43,7 @@ Features
 
 What this fork changes for Windows
 -----------------------------------
-- **Font**: Segoe UI Variable, Windows 11's UI font and the closest match to Apple's SF Pro. Windows 10 falls back to Segoe UI
+- **Font**: Inter, bundled with the add-on and drawn to match Apple's SF Pro, so text looks the same as on the Mac
 - **Menus like the Mac**: the ≡ menu button is hidden, as on macOS. Press **Alt** for the menu bar (File, Edit, View …), shown as a full-width strip at the top of the window, which also works in the compose and event windows. ≡ comes back by itself when Thunderbird has something to tell you, such as an update that needs a restart
 - **Today pane**: its top strip leaves room for the Windows minimise, maximise and close buttons, so the title and the "+" never overlap them
 - **Help window** (Help → halo.spaces…) sizes itself to its content, also at 125 % and 150 % display scaling

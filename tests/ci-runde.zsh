@@ -11,8 +11,10 @@
 #
 # Begriffe (über die Job-Ergebnisse, nie über die Gesamt-Conclusion – ein Lauf mit lauter
 # übersprungenen Jobs, z. B. reiner Release-Commit, endet auch mit „success“):
-#   Testjobs     linux (release), linux (beta), linux (esr), mac, windows (windows-github nicht:
-#                Versuchsjob mit continue-on-error)
+#   Testjobs     linux (release, 1/4) bis linux (release, 4/4), dasselbe für beta und esr, teile, mac, windows
+#                (windows-github nicht: Versuchsjob mit continue-on-error); Läufe vom 29.11. bis 4.12.2026 mit zwei
+#                Hälften „, 1/2“ und „, 2/2“; Läufe vor der Teilung des Linux-Tests (ohne „, k/n“ im Namen) mit
+#                linux (release), linux (beta), linux (esr), mac, windows
 #   Windows      läuft nicht mehr bei Push, sondern im Lauf von Hand (ziel=alle) bzw. im Windows-Lauf
 #                des Nachtlaufs (ziel=windows, gezielt, ohne „Nur Teil der Prüfungen“). Ein Lauf ohne
 #                eigenen Job windows zählt als Vollrunde bzw. grün nur, wenn ein solcher Windows-Lauf
@@ -27,13 +29,20 @@
 
 CI_R=sruf79/halo-spaces
 CI_HIER=${0:A:h}
+# gh bei Abfragelimit warten und wiederholen (tests/gh-wdh.zsh; ältere Kopie ohne die Datei: ohne Wiederholen)
+source $CI_HIER/gh-wdh.zsh 2>/dev/null || gh_wdh() { gh "$@" }
 CI_CACHE=${HALO_CI_CACHE:-$HOME/halo-nacht/ci-jobs}
 CI_GRENZE=${HALO_CI_GRENZE:-0430}          # nach 04:30 (Wiener Zeit) keine Vollrunde neu beginnen
 CI_TROCKEN=${CI_TROCKEN:-}
 
 # Eingabe jedes Programms ist die Liste aller Läufe ($alle, für den Windows-Lauf zum selben Commit)
 CI_JQ='. as $alle |
-def kernjobs: ["linux (release)", "linux (beta)", "linux (esr)", "mac"];
+# Linux geteilt (je Kanal vier Teile, bis 4.12.2026 zwei Hälften, und Job teile, test.yml), ältere Läufe ungeteilt –
+# erkennbar am Jobnamen; die Zahl der Teile steht im Namen („, k/n)“)
+def geteilt: any(.jobs[]?; .name | test("^linux \\([a-z]+, [0-9]+/[0-9]+\\)$"));
+def teilzahl: [.jobs[]? | .name | capture("^linux \\([a-z]+, [0-9]+/(?<n>[0-9]+)\\)$")? | .n | tonumber] | max // 2;
+def kernjobs: if geteilt then (teilzahl as $n | [("release", "beta", "esr") as $k | range(1; $n + 1) as $t | "linux (\($k), \($t)/\($n))"]) + ["teile", "mac"]
+              else ["linux (release)", "linux (beta)", "linux (esr)", "mac"] end;
 def testjobs: kernjobs + ["windows"];
 def job($n): [.jobs[]? | select(.name == $n)][0];
 def gezielt: any(.jobs[]?; .name == "changes" and any(.steps[]?; .name == "Gezielter Lauf" and .conclusion == "success"));
@@ -45,6 +54,7 @@ def windows_success: (job("windows") | . != null and .conclusion == "success") o
 def gelaufen: (. as $l | [kernjobs[] | . as $n | $l | job($n) | lief] | all) and windows_gelaufen;
 def alle_uebersprungen: . as $l | [testjobs[] | . as $n | $l | job($n) | (. == null or .conclusion == "skipped")] | all;
 def vollrunde: .status == "completed" and (gezielt | not) and gelaufen;
+def abgeschlossen: .status == "completed" and (gezielt | not);
 def gruen: vollrunde and (. as $l | [kernjobs[] | . as $n | $l | job($n) | .conclusion == "success"] | all) and windows_success;
 def rot: .status == "completed" and (gezielt | not) and any(.jobs[]?; .conclusion == "failure" and .name != "windows-github");
 def zeit: (.createdAt | fromdate);
@@ -72,7 +82,7 @@ ci_fehler() {   # <VOLLRUNDE-FEHLER|EINTRAG-FEHLER> <Grund>
 # Zwischenspeicher (ändern sich nicht mehr). Rückgabe 1, wenn gh nicht lesbar ist.
 ci_laeufe_holen() {   # <Datei> [<Anzahl>, Standard 40]
   local datei=$1 n=${2:-40} liste id st jobs
-  liste=$(gh run list -R $CI_R -w test.yml -b main -L $n \
+  liste=$(gh_wdh run list -R $CI_R -w test.yml -b main -L $n \
     --json databaseId,createdAt,updatedAt,status,conclusion,event,headSha,displayTitle 2>/dev/null) || return 1
   [[ -n $liste ]] || return 1
   mkdir -p $CI_CACHE
@@ -81,7 +91,7 @@ ci_laeufe_holen() {   # <Datei> [<Anzahl>, Standard 40]
     if [[ $st == completed && -s $CI_CACHE/$id.json ]]; then
       jobs=$(<$CI_CACHE/$id.json)
     else
-      jobs=$(gh run view $id -R $CI_R --json jobs --jq '.jobs | map({name, conclusion, status, steps: [.steps[]? | {name, conclusion}]})' 2>/dev/null) || return 1
+      jobs=$(gh_wdh run view $id -R $CI_R --json jobs --jq '.jobs | map({name, conclusion, status, steps: [.steps[]? | {name, conclusion}]})' 2>/dev/null) || return 1
       [[ $st == completed ]] && print -r -- $jobs > $CI_CACHE/$id.json
     fi
     jq --argjson i $id --argjson j "$jobs" '. + [{id: $i, jobs: $j}]' $datei.jobs > $datei.tmp && mv $datei.tmp $datei.jobs
@@ -176,7 +186,7 @@ ci_lauf_aus_treffern() {   # <JSON von gh run list> <SHA>
 ci_lauf_finden() {   # <Start ISO UTC> <SHA>; wiederholt (HALO_CI_VERSUCHE, Standard 9 × 20 s)
   local i treffer rc=1
   for i in {1..${HALO_CI_VERSUCHE:-9}}; do
-    treffer=$(gh run list -R $CI_R --workflow test.yml --event workflow_dispatch --created ">=$1" \
+    treffer=$(gh_wdh run list -R $CI_R --workflow test.yml --event workflow_dispatch --created ">=$1" \
       --json databaseId,headSha,createdAt 2>/dev/null) || treffer='[]'
     ci_lauf_aus_treffern "$treffer" $2; rc=$?
     (( rc == 1 )) || return $rc
@@ -189,7 +199,7 @@ ci_lauf_finden() {   # <Start ISO UTC> <SHA>; wiederholt (HALO_CI_VERSUCHE, Stan
 ci_lauf_abwarten() {   # <ID> <bis-Epoch>
   local st
   while true; do
-    st=$(gh run view $1 -R $CI_R --json status --jq .status 2>/dev/null) || return 1
+    st=$(gh_wdh run view $1 -R $CI_R --json status --jq .status 2>/dev/null) || return 1
     [[ $st == completed ]] && return 0
     (( $(ci_jetzt) + ${HALO_CI_POLL:-300} > $2 )) && return 2
     sleep ${HALO_CI_POLL:-300}
@@ -216,7 +226,7 @@ ci_pruef_log() {   # <Lauf-ID>
   local f=$CI_CACHE/$1.pruef
   if [[ ! -e $f ]]; then
     mkdir -p $CI_CACHE
-    gh run view $1 -R $CI_R --log 2>/dev/null | ci_pruefzeilen > $f.tmp && mv $f.tmp $f || { rm -f $f.tmp; return 1 }
+    gh_wdh run view $1 -R $CI_R --log 2>/dev/null | ci_pruefzeilen > $f.tmp && mv $f.tmp $f || { rm -f $f.tmp; return 1 }
   fi
   print -r -- $f
 }
@@ -234,17 +244,24 @@ ci_pruef_ergebnis() {   # <Läufe-Datei> <Lauf-ID> <Job> <Schritt> <Prüfung>
     if ($3 == "FEHLER") e = "FEHLER"; else if (e == "") e = "OK" } END { print e }' $f
 }
 # Zustand einer roten Prüfung am Ende der Nacht: „repariert <Lauf> <Commit>“, „flackert <Lauf> <Commit>“ oder „rot“.
-# Je Paar Job|Schritt, in dem sie rot war, die späteren Vollrunden (nicht gezielt) bis <bis> der Reihe nach:
+# Je Paar Job|Schritt, in dem sie rot war, die späteren abgeschlossenen Läufe (nicht gezielt) bis <bis> der Reihe nach:
 # FEHLER → rot (Bezug: dieser Commit); OK nach rot auf anderem Commit → repariert, auf demselben → flackert (bleibt
 # vermerkt, auch wenn später ein anderer Commit grün ist). Repariert nur, wenn alle Paare repariert sind.
+# „entfernt <Lauf> <Commit>“ (19.11.2026, Bericht ~/halo-berichte/2026-11-19-rot-regel.md L7): in einem späteren Lauf
+# fehlt die Prüfung, während derselbe Job grün ist und derselbe Schritt andere Prüfungen zeigt – sie wurde entfernt
+# (Rücknahme über tests/rot-nebenzweig.sh, die Änderung liegt auf pruef/rot-*). Kein „rot“ mehr: sonst entstünde ein
+# Board-Eintrag „CI rot“ für eine Prüfung, die es auf main nicht gibt. Taucht sie später wieder rot auf: rot.
 ci_reparatur() {   # <Läufe-Datei> <Commit des roten Laufs> <Beginn-Epoch des roten Laufs> <bis-Epoch> <Prüfung> <Job|Schritt …>
-  local datei=$1 rsha=$2 von=$3 bis=$4 name=$5 z y ysha p r gid= gsha= fid= fsha=
+  local datei=$1 rsha=$2 von=$3 bis=$4 name=$5 z y ysha p r f gid= gsha= fid= fsha= eid= esha=
   shift 5
   local -a paare=($@) laeufe
   local -A zst bezug flat
   (( ${#paare} )) || { print rot; return }
   for p in $paare; do zst[$p]=rot bezug[$p]=$rsha; done
-  laeufe=(${(f)"$(jq -r --argjson v $von --argjson b $bis "$CI_JQ"' [.[] | select(vollrunde and zeit > $v and zeit <= $b)]
+  # jeder abgeschlossene, nicht gezielte Lauf zählt, auch ohne Windows (nachts läuft Windows nur einmal vor dem
+  # Release; mit „vollrunde“ zählte der grüne Mac-Lauf 43555831729 vom 14.11. nicht, die schon reparierte Prüfung
+  # kam als neuer Eintrag ins Board). Lief der Job bzw. die Prüfung dort nicht, bleibt der Stand (ci_pruef_ergebnis leer)
+  laeufe=(${(f)"$(jq -r --argjson v $von --argjson b $bis "$CI_JQ"' [.[] | select(abgeschlossen and zeit > $v and zeit <= $b)]
     | sort_by(zeit) | .[] | "\(.databaseId) \(.headSha)"' $datei)"})
   for z in $laeufe; do
     y=${z%% *} ysha=${z#* }
@@ -258,11 +275,17 @@ ci_reparatur() {   # <Läufe-Datei> <Commit des roten Laufs> <Beginn-Epoch des r
             else
               zst[$p]=flackert flat[$p]=1 fid=$y fsha=$ysha
             fi ;;
+        "") [[ ${zst[$p]} == rot && $name != "Schritt „"*"“ abgebrochen" ]] || continue
+            [[ $(jq -r --argjson y $y --arg j "${p%%|*}" '[.[] | select(.databaseId == $y) | .jobs[] | select(.name == $j) | .conclusion][0] // ""' $datei) == success ]] || continue
+            f=$(ci_pruef_log $y) || continue
+            J=${p%%|*} S=${p#*|} awk -F'\t' '$1 == ENVIRON["J"] && $2 == ENVIRON["S"] { n++ } END { exit !n }' $f || continue
+            zst[$p]=entfernt eid=$y esha=$ysha ;;
       esac
     done
   done
   for p in $paare; do [[ ${zst[$p]} == rot ]] && { print rot; return }; done
   (( ${#flat} )) && { print "flackert $fid ${fsha[1,7]}"; return }
+  [[ -n $eid && ${(M)${(v)zst}:#entfernt} ]] && { print "entfernt $eid ${esha[1,7]}"; return }
   print "repariert $gid ${gsha[1,7]}"
 }
 
@@ -311,7 +334,7 @@ ci_nacht_abschluss() {   # <Start-Epoch> <spätestes Ende Epoch, z. B. 09:00>
       print "(trocken) würde starten: gh workflow run test.yml -R $CI_R -f ziel=alle, dann abwarten (bis 90 Minuten, längstens $(ci_wien $hart %H:%M))"
       print -r -- "- Vollrunde: ${ent#starten: } – Probelauf, nicht gestartet"
     else
-      sha=$(gh api repos/$CI_R/commits/main --jq .sha 2>/dev/null)
+      sha=$(gh_wdh api repos/$CI_R/commits/main --jq .sha 2>/dev/null)
       t0=$(TZ=UTC date -r $(( $(date +%s) - 60 )) +%Y-%m-%dT%H:%M:%SZ)
       if [[ -z $sha ]] || ! gh workflow run test.yml -R $CI_R -f ziel=alle >/dev/null 2>&1; then
         ci_fehler VOLLRUNDE-FEHLER "gh workflow run test.yml -f ziel=alle scheiterte"

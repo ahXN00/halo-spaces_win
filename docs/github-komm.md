@@ -57,6 +57,9 @@ Die Kommunikation mit Nutzern auf GitHub übernimmt der Agent selbstständig.
   - **`publish.sh`** schließt beim Release (Nachtlauf wie tagsüber) alle Issues aus den
     Commits seit dem vorigen Release-Tag mit „Fixed in x.y.z“ (`completed`); Fehler meldet
     es laut und im Bericht, die Veröffentlichung bleibt. Probe: `./publish.sh --trocken x.y.z`.
+  - **`tests/aufraeumen-nach-release.zsh`** (nach jedem Release im Hintergrund, Maintainer 21.11.2026) prüft mit Opus
+    alle offenen Issues gegen das Release und schließt belegt Erledigtes auch ohne „(GitHub #n)“ im Commit mit festem
+    „Fixed in x.y.z“-Text (Commit auf `main` und im Tag); Fragen gehen in den Morgenbrief, nie auf GitHub (`docs/release.md`).
   - Zeilen „board-hinweis“ der Liste: Board-Eintrag erledigt bzw. committet, Issue offen ohne
     Antwort, aber kein Commit mit „(GitHub #n)“ – von Hand nachholen. Die Wochenprüfung
     zählt Issues, die länger als einen Tag ohne Antwort bleiben.
@@ -73,7 +76,12 @@ Die Kommunikation mit Nutzern auf GitHub übernimmt der Agent selbstständig.
   Bericht ist nur ein Hinweis. Probe: `zsh tests/pr-schliessen.sh x.y.z --trocken`.
   Der Director des Nachtlaufs schlägt im Nachtbericht („Pull Requests zum Schließen vorgeschlagen“)
   schließbare PRs mit fertiger Zeile für `tests/pr-freigaben.txt` vor; eingetragen wird erst mit Zitat
-  des Maintainers (13.11.2026). Einen eigenen Hinweis an die GitHub-Routine gibt es nicht: Nach einem
+  des Maintainers (13.11.2026). Ausnahme (Dauerfreigabe 14.11.2026, „ja bitte“, `ENTSCHEIDUNGEN.md`):
+  Der Director trägt selbst ein (Issue-Feld `director`, Vermerk „Director <Datum>, Nachweis: <Hashes>,
+  Release <x.y.z>“), wenn der Inhalt nachweislich in `main` ist (kein nicht übernommener Fremdcode),
+  die Hashes in einem Release liegen bzw. mit dem laufenden kommen und der Dank „Fixed in x.y.z“ nennt;
+  `tests/pr-schliessen.sh` schließt erst, wenn jeder Hash im Tag `v<x.y.z>` liegt. Abgelehnt, unklar
+  oder Inhalt nicht in `main`: weiter nur Vorschlag. Einen eigenen Hinweis an die GitHub-Routine gibt es nicht: Nach einem
   Release des Nachtlaufs hat `publish.sh` die Issues schon mit „Fixed in x.y.z“ geschlossen, Fixes vor
   dem Release meldet `issue-abgleich.txt`; die Routine bleibt bei ihren Zeiten.
   Lehnt der Maintainer einen PR ab (Feature nicht geplant), steht statt der Issue-Nummer `abgelehnt` in der
@@ -115,6 +123,11 @@ Die Kommunikation mit Nutzern auf GitHub übernimmt der Agent selbstständig.
   endet sie sofort, siehe „Claude nur bei Arbeit“ in `docs/testrechner.md`, Umstellung
   durch den Maintainer `tests/MAC-MINI.md` Abschnitt 17a). Keine zweite
   Routine anlegen; die frühere Cloud-Routine gleichen Namens ist abgeschaltet.
+- **Rolle von github.comm.routine nach /clear:** Der SessionStart-Hook `tests/neon-hook.sh`
+  (Kopie `~/.config/halo-spaces/neon-hook.sh`, eingetragen in `~/halo-github/.claude/settings.json`)
+  erkennt die Weiterleitungs-Sitzung an `~/.claude/sessions/<pid>.json` (name `github.comm.routine`)
+  und gibt statt der neon-Hinweise ihren Rollenblock aus („PUSH:“ unverändert per PushNotification,
+  Ausnahmen, Stand-Datei, Antworten selbst posten). Test: `zsh tests/neon_hook_test.zsh`.
 - **Keine festen Kennungen, nur Namen** (Sitzungen, in Aufträgen, Dateien und Notizen; wiederholt 9.11.2026): Andere Sitzungen (`neon`, `neon-board`, die
   Weiterleitung für Pushs aufs iPhone …) immer nur über ihren Namen ansprechen
   (`SendMessage` an den Namen aus `ListAgents`). Die Kennungen in eckigen Klammern, die
@@ -127,6 +140,9 @@ Die Kommunikation mit Nutzern auf GitHub übernimmt der Agent selbstständig.
   Codes, wo es nicht nötig ist; Rückfragen konkret stellen. Nie auf die
   private Aufgabenliste verweisen, keine Interna (Testrechner, VM, Tokens)
   und keine Zusagen zu Terminen.
+- **Schreibstil** (Maintainer 18.11.2026, über `github.comm.routine` übermittelt und von ihm
+  mit „ja“ als sein Wortlaut bestätigt; gilt für alle Antworten an Nutzer auf GitHub, Issues und
+  PRs; `ENTSCHEIDUNGEN.md`): „1. Wir schreiben wie ein professioneller System Engineer mit hohem Ticket Count. 2. Wir versuchen den Text menschlich aussehen zu lassen, vermeiden aber unnötige Füllwörter. 3. Wir benutzen keine Bindestriche (auch keine Gedankenstriche).“
 
 ## Vollständiger Wortlaut aus `AGENTS.md` (Stand 9.11.2026, vor der Kürzung)
 
@@ -141,6 +157,37 @@ Forks, Nachsehen und die feste Routine: `docs/github-komm.md` (vor jeder Bearbei
   „Reihenfolge eines Laufs“), neue oder geänderte kurz nennen. Fix auf `main` mit grüner CI: dem
   Nutzer antworten (GitHub-Routine, Liste aus `tests/issue-abgleich.sh`), das Issue erst beim
   Release mit „Fixed in x.y.z“ schließen (`publish.sh`).
-- Pull Requests mergen, schließen oder Teile übernehmen nur mit Freigabe des Maintainers.
+- Pull Requests mergen, schließen oder Teile übernehmen nur mit Freigabe des Maintainers (Ausnahme:
+  Director-Einträge in `tests/pr-freigaben.txt` nach der Dauerfreigabe vom 14.11.2026, oben).
+- Abgelehnte PRs (Maintainer 18.11.2026): Ist die Ablehnung auf dem PR geschrieben, schließt neon ihn auf Meldung von `github.comm.routine` ohne Merge mit kurzem englischem Kommentar (ohne Apple, ohne Gedankenstriche) und trägt es in den Stand ein; die Routine selbst schließt nie.
 - Ton und Inhalt: Englisch, freundlich, knapp; nie auf die private Aufgabenliste verweisen, keine
   Interna (Testrechner, VM, Tokens), keine Zusagen zu Terminen.
+
+## Inaktivität (Maintainer 15.11.2026)
+
+Wartet ein Issue auf die Antwort eines Nutzers, fragt die Routine nach 1 Woche erneut nach; die Nachfrage enthält den Satz „we will close this issue due to inactivity“ innerhalb einer Woche (Markierung). Kommt danach wieder 1 Woche lang keine Antwort, wird das Issue mit Hinweis auf Inaktivität (inactivity) geschlossen, automatisch und ohne Rückfrage. Zuständig ist allein die GitHub-Routine (9/14/19 Uhr), nicht der Nachtlauf (Maintainer 15.11.2026, „wir sollten nicht zuviel in den nachtlauf hineinpacken …“). Ausnahmen: Der Nutzer wartet auf einen Fix von uns (z. B. #45) und bewusst offene Issues (z. B. #59). Gilt rückwirkend. Wortlaut: `ENTSCHEIDUNGEN.md` (15.11.2026, zwei Einträge).
+
+Automatismus (allgemeingültig, keine Einzel-Fristen, keine Erinnerungen):
+- `tests/inaktivitaet.sh` leitet den Zustand jedes offenen Issues bei jedem Aufruf aus GitHub ab: Markierung = Kommentar von `sruf79` (dem Konto, mit dem die Routine postet) mit dem Satz oben; Antwort = Kommentar eines anderen Kontos danach (Bots zählen nicht). Schließbar ist ein Issue, wenn die letzte Markierung älter als 7 Tage ist, danach kein Kommentar mehr kam (auch ein eigener späterer Kommentar, etwa eine Zusage, hebt die Markierung auf) und es nicht ausgenommen ist; Pull Requests und eigene Issues nie. Geschlossen wird mit `not planned` und festem englischen Kommentar („Closing due to inactivity … Feel free to reopen …“), je Issue eine Zeile in `~/halo-nacht/inaktivitaet.log`; vor dem Schließen prüft das Skript erneut, ob das Issue noch offen ist (nie doppelt). `--trocken` zeigt nur, `--anfragen` listet Issues, deren letzter Kommentar von `sruf79` eine Rückfrage ohne Markierung ist und älter als 7 Tage (Nachfrage fällig); das Skript postet nie selbst Nachfragen. Ist dieser Kommentar keine Rückfrage und gibt es keinen offenen Board-Eintrag, meldet es „zusage #n“: der Nutzer wartet auf uns (siehe „Wann Ausnahme“), es gibt keine Nachfrage; die Routine verknüpft die Zusage über `neon-board` mit einem Eintrag „GitHub #n“ oder schließt das Issue selbst, wenn nichts mehr offen ist.
+- Aufruf: `tests/github-vorpruefung.sh` (in jedem Lauf der Routine, aus `~/.config/halo-spaces/`, Kopie über `tests/mac-mini-setup.sh`) ruft das Skript auf; ohne `--trocken` schließt es dabei. Fällige Nachfragen („Nachfrage … fällig (Inaktivitätsregel)“) und Geschlossenes („wegen Inaktivität geschlossen …, im Stand vermerken“) sind Funde und wecken die Routine: sie postet die Nachfrage mit Markierung (kurz, englisch, mit Bitte um die offene Antwort) bzw. vermerkt das Schließen im Stand. Der Morgenbrief nennt Geschlossenes in einer Zeile aus dem Log.
+- Ausnahmen: Label `keep-open` (bewusst offen) bzw. `waiting-on-us` (Nutzer wartet auf unseren Fix) am Issue; solange es die Labels nicht gibt, Zeile „<Nummer> | <Grund>“ in `tests/inaktivitaet-ausnahmen.txt` (z. B. #54, #59). Fehlt die Datei, schließt das Skript nichts. Automatisch ausgenommen ist ein Issue, solange auf der Aufgabenliste ein offener Eintrag (nicht archiviert, Status nicht Done, auch „Wartet auf OK“) auf „GitHub #n“ verweist (im Titel, Text oder in Notizen, auch „[GitHub #n]“, „GitHub-Issue #n“, Aufzählungen wie „GitHub #45 und #67“; nach einer Zusammenlegung genügt der Verweis im Text des verbleibenden Eintrags); Zeile „ausgenommen #n (offener Board-Eintrag)“, endet mit Done bzw. Archivieren von selbst (Maintainer 18.11.2026, `ENTSCHEIDUNGEN.md`). Der offene Eintrag allein ist keine Ausnahme: sie gilt nur, solange wir nicht auf den Nutzer warten (Zeile „ausgenommen #n (Nutzer wartet auf uns, offener Board-Eintrag)“); steht eine Markierung ohne Antwort oder ist unser letzter Kommentar eine Rückfrage („?“ außerhalb von Links, Deutung nach „Wann Ausnahme“ unten), läuft der normale Ablauf trotz Eintrag: Rückfrage, nach 7 Tagen Nachfrage mit Markierung, nach weiteren 7 Tagen ohne Antwort Schließen. Die verlinkten Einträge bleiben dabei unverändert und laufen weiter (Maintainer 20.11.2026, `ENTSCHEIDUNGEN.md` „GitHub-Issues: Bug oder Feature, Bewertung, Schließen“, Antwort 2: „das issue schliesst und die einträge laufen weiter da von einem guten feature oder einem gefixten bug alle user profitieren.“); das Skript schreibt nie ins Board, es meldet „weiter #n (offener Board-Eintrag läuft weiter)“ (Fund, im Stand vermerken), im Trockenlauf steht der Zusatz hinter „würde schließen #n“. Das frühere Abräumen (Done und Archiv vor dem Schließen, 18.11.2026) entfällt. Das Skript fragt das Board nie selbst, es liest nur `~/halo-aufgaben/board-issue-nummern.json` (schreibt `tests/board-nummern.zsh`, aufgerufen vom Bilder-Eingang, wenn die Datei älter als 6 Stunden ist); fehlt die Datei oder ist sie älter als 24 Stunden, schließt es nichts (Grund im Protokoll, wird Fund; Fable 28.11.2026). Board-Inhalte nur in der Skriptausgabe, nie auf GitHub. Ausnahmedatei und Labels nur noch für bewusst offene Issues ohne Eintrag und mit offener Rückfrage (Sonderfall; Labels sind nicht angelegt, Maintainer 15.11.2026). Hält die Routine eine fällige Nachfrage für falsch (Nutzer wartet auf uns), postet sie nichts und lässt die Zusage über `neon-board` mit einem Eintrag „GitHub #n“ verknüpfen, statt die Ausnahmedatei zu ergänzen (Maintainer 18.11.2026: „anstelle weitere ausnahmen in die liste einzutragen würde ich lieber die logik … anpassen“).
+- Test ohne Netz: `zsh tests/inaktivitaet_test.zsh` (gh-Attrappe; läuft in der Doku-Prüfung).
+
+## Wünsche mit mehreren Punkten (Maintainer 16.11.2026, Anlass GitHub #66)
+
+Gilt für jedes Issue mit einem Wunsch, auch wenn es mehrere Einzelpunkte enthält (bei #66: Chat-Ansicht, Suche über alle Mails einer Person, Kontaktliste nach letzter Mail).
+
+1. **Wann Ausnahme von der Inaktivitätsregel:** Wenn unsere letzte Antwort keine Rückfrage enthält und wir noch etwas schulden (Entscheidung oder zugesagte Umsetzung), wartet der Nutzer auf uns: Label `waiting-on-us` am Issue, Eintrag in `tests/inaktivitaet-ausnahmen.txt` nur als Notweg. Wortlaut des Maintainers: „1. sehe ich genauso“ (zu dieser Aussage der neon-Sitzung).
+2. **Jeder Wunsch wird bewertet, der Nutzer bekommt Rückmeldung** (je Einzelpunkt zugesagt, abgelehnt mit freundlichem Grund oder Rückfrage; abgelehnt erst nach der Antwort des Nutzers, wo wir gefragt haben). Wortlaut: „jeder wunsch wird evaluiert und der user erhält feedback. wenn ein wunsch sinn macht kommt er auf unsere to-do liste und das issue ist auf waiting gesetzt, egal wieviele andere wünsche innerhalb des selben requests bereits von uns abgelehnt wurden.“
+3. **Schließen:** Wortlaut: „wir schliessen das issue erst wenn alle im issue erwähnten einzelnen punkte entweder abgelehnt oder umgesetzt wurden.“ Umgesetzt heißt: im Release (Commit „(GitHub #n)“ bzw. bei Teil-Fixen „(GitHub #n, teilweise)“, `publish.sh` schließt nur Vollständiges); abgelehnt heißt: Nutzer hat die Absage mit Grund erhalten.
+4. **Wer bewertet, wer entscheidet** (Wortlaut des Maintainers 16.11.2026): „der designer bewertet nur wünsche das design, die optik oder das user interface betreffend aber nicht grundsätzliche funktionalitäten. der wunsch nach funktionalität bewertet der direktor.“ und: „1. komplette abwegige ideen wie einen 3d-simulator in thunderbird einzubauen sollten sofort vom direktor abgelehnt werden. 2. feature requests die interessant genug sind sollen mir vom direktor vorgelegt werden. 3. wenn ich einverstanden bin kommt der feature request zum designer falls der feature request mit dem thema design zu tun hat. 4. das bedeutet also dass entweder der direktor oder der designer den board eintrag vornimmt. 5. ja github.comm.routine bleibt weiterhin kommunikationsstelle nach aussen.“ Ablauf (Deutung von neon aus diesen Sätzen): Funktionswunsch → Director bewertet; offensichtlich abwegig: sofort ablehnen (Rückmeldung an den Nutzer über github.comm.routine, mit Grund); interessant: dem Maintainer vorlegen, ohne OK kein Board-Eintrag; mit OK: Eintrag durch den Director, hat der Wunsch Design-Anteile, gibt er ihn an den Designer, der das Design bewertet und den Design-Eintrag auf die Arbeitsliste setzt (zwei Einträge mit Verweis aufeinander, Deutung von neon, offen). Reine Design-Wünsche bewertet der Designer; Rückmeldung nach außen nur über github.comm.routine.
+
+## Schließen auf Bitte des Nutzers (Maintainer 17.11.2026)
+
+Schreibt ein Nutzer „you can close the ticket“ oder sinngemäß, dass das Issue geschlossen werden kann, gilt (Wortlaute in `ENTSCHEIDUNGEN.md`):
+
+1. Antwort an den Nutzer (Dank, kurze Begründung).
+2. Zugehörigen Board-Eintrag („[GitHub #n]“) suchen und, falls vorhanden, sofort archivieren (Done mit Notiz, über neon-board).
+3. Erst dann das Issue auf GitHub schließen (`gh issue close` mit Kommentar).
+
+Kann das Board nicht geladen werden (Limit) oder fehlt die Bestätigung des Archivierens, das Issue nicht schließen, den Maintainer informieren und später wiederholen. Gilt nur bei ausdrücklicher Bitte des Nutzers; Inaktivität und Ablehnungen laufen wie bisher.

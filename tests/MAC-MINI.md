@@ -385,7 +385,7 @@ Paket aus `dist/`, hell oder dunkel, Screenshots zurück auf den Mac.
 |---|---|---|
 | VM | Name `Windows 11` (anderer Name: `HALO_VM=…`), Windows-Hostname `win11` | |
 | Größe | fest 4 Kerne, 6 GB | daneben laufen die macOS-Tests (16 GB im Mini) |
-| Start | `--autostart start-host`, `--autostop shutdown` | startet mit dem Mac, auch nach Stromausfall (`pmset autorestart 1`) |
+| Start | `--autostart off`, `--autostop shutdown` | läuft nur während eines Tests: vor dem Test starten, danach herunterfahren (Maintainer 21.11.2026, gilt für jede VM auf neon) |
 | Freigabe | nur `~/halo-vm` (in Windows `\\Mac\halo`), kein geteiltes Profil, keine geteilten Programme | die VM sieht nichts vom Benutzerordner |
 | Windows | automatische Anmeldung, kein Ruhezustand, keine Bildschirmsperre, kein Sperrbildschirm, kein Update-Neustart bei angemeldetem Benutzer | Thunderbird braucht eine Sitzung |
 | Programme | Thunderbird (x64, `C:\Program Files\Mozilla Thunderbird`), Beta (`C:\Program Files\Thunderbird Beta`), Python 3.15 (ARM64), Git für Windows (für `openssl`) | Mozilla baut Thunderbird nicht für ARM64 – läuft unter der Windows-Emulation |
@@ -402,7 +402,8 @@ VM-Einstellungen am Mac und über `tests/win-vm-setup.ps1` die Windows-Seite
 GitHub (Git für Windows) und startet ein Installationsprogramm nur mit gültiger
 Signatur des Herausgebers. Thunderbird aktualisiert sich nicht selbst
 (`distribution/policies.json`); neue Versionen holt ein erneuter Aufruf des
-Skripts. Mit `--check` wird eine pausierte VM nicht geweckt.
+Skripts. Mit `--check` wird eine gestoppte VM nicht gestartet; was die Einrichtung startet, fährt sie am Ende
+wieder herunter.
 
 ```bash
 python3 tests/halo_test.py --vm --port 2851 --shots /tmp/win-hell           # hell
@@ -410,13 +411,18 @@ python3 tests/halo_test.py --vm --port 2851 --dark --shots /tmp/win-dunkel  # du
 python3 tests/halo_test.py --vm --beta --port 2851                          # Thunderbird Beta
 ```
 
-- Ablauf: VM fortsetzen bzw. starten und auf die Windows-Sitzung warten,
-  Paket, `halo_test.py`, `perf.js` und `extension/` in einen Ordner unter
+- Grundsatz für jede VM auf neon (Maintainer 21.11.2026, `ENTSCHEIDUNGEN.md` „VMs: nach jedem Test
+  herunterfahren …“): am Ende des Tests herunterfahren, vor dem Test starten; nie pausieren.
+- Ablauf: VM starten (aus „stopped“, bis 5 Minuten) und auf die Windows-Sitzung warten, Kurztest
+  Bildtakt (gestört: ein kalter Neustart, sonst „FEHLER VM gestört“), Paket, `halo_test.py`, `perf.js` und `extension/` in einen Ordner unter
   `~/halo-vm` legen, Farbschema per Registry (`AppsUseLightTheme`,
   `SystemUsesLightTheme`) setzen, in der VM `python halo_test.py` als
   angemeldeter Benutzer starten (`prlctl exec --current-user`), Screenshots
-  zurückkopieren, Farbschema zurücksetzen, VM pausieren (`prlctl suspend`,
-  gibt die 6 GB frei; `--vm-weiter` lässt sie laufen).
+  zurückkopieren, Farbschema zurücksetzen, VM im Hintergrund herunterfahren
+  (`prlctl stop`, bei Zeitüberschreitung `--kill`; gibt die 6 GB frei;
+  `--vm-weiter` lässt sie für Handarbeit laufen). Täglich 00:45 startet der
+  CI-Wächter sie einmal zur Probe (`tests/vm-frisch.sh --taeglich`) und fährt
+  sie danach wieder herunter (`docs/testrechner.md` „Frische VM“).
 - Marionette läuft nur in der VM auf `127.0.0.1`, kein Port ist im VM-Netz offen.
   Die Port-Regeln gelten trotzdem (`--port`, ab 2850 von Hand).
 - Mac- und Windows-Läufe nie gleichzeitig: ein Lauf mit `--vm` wartet, bis kein
@@ -424,13 +430,43 @@ python3 tests/halo_test.py --vm --beta --port 2851                          # Th
   `~/halo-vm/lauf.lock` (höchstens eine Stunde).
 - `prlctl exec` reicht keine Anführungszeichen weiter; deshalb gehen die
   Optionen als `args.json` über die Freigabe in die VM.
-- CI: Job `windows` in `.github/workflows/test.yml` läuft nach `mac` mit
-  derselben Bedingung (nur Push auf `main` und von Hand) auf demselben Runner
+- CI: Job `windows` in `.github/workflows/test.yml` läuft nur von Hand
+  (`workflow_dispatch`, `ziel=alle|windows`), nach `mac` auf demselben Runner
   und Wächter, vorerst nur hell (`--vm --port 2845`), Screenshots als Artefakt
   `test-windows`.
 - Windows-Abweichungen werden wie die Linux-Abweichungen behandelt: in der VM
   ist `sys.platform` `win32`, Prüfungen mit `sys.platform != "darwin"` gelten
   dort genauso.
+
+## 11a. Linux-VM (Parallels)
+
+Zweite VM `Ubuntu` (Ubuntu 26.04 ARM64, GNOME unter Wayland), nur als Werkzeug für einen Linux-Rundgang und
+Design-Entscheidungen mit echter Oberfläche (Maintainer 21.11.2026); GitHub-Linux bleibt die einzige Quelle für grün,
+die VM zählt nie für die Testmarke.
+
+| Was | Einstellung | Warum |
+|---|---|---|
+| VM | Name `Ubuntu` (anderer Name: `HALO_LINUX_VM=…`), Benutzer `parallels`, automatische Anmeldung | Thunderbird braucht eine Sitzung |
+| Größe | 4 Kerne, 4 GB, 64 GB, 3D an | daneben laufen die macOS-Tests |
+| Start | `--autostart off` | läuft nur während eines Tests (Grundsatz für jede VM auf neon) |
+| Freigabe | nur `~/halo-vm` (in der VM `/media/psf/halo-vm`) | |
+| Programme | Thunderbird als Snap: `thunderbird` (latest/stable), `thunderbird_beta` (latest/beta), beide `--hold` | für ARM64-Linux gibt es nur den Snap |
+| Sitzung | kein Bildschirmschoner, keine Sperre, keine Meldungen | `linux-vm-setup.sh --benutzer` |
+| Bildschirm | 1920 × 1080 bei Skalierung 1 | ohne Fenster der VM wählt Parallels 1024 × 768; `tests/linux-display.py` stellt es vor jedem Lauf ein |
+
+Am Bildschirm (einmalig): Ubuntu installieren, Benutzer mit automatischer Anmeldung, Parallels Tools. Alles andere:
+`python3 tests/linux_vm.py --einrichten` (wiederholbar, holt auch neue Thunderbird-Versionen).
+
+```bash
+python3 tests/halo_test.py --linux-vm --port 2871 --only "…" --shots /tmp/linux-hell
+python3 tests/halo_test.py --linux-vm --port 2871 --dark --shots /tmp/linux-dunkel
+```
+
+- Befehle gehen als Skript über die Freigabe in die VM (`lauf.sh`, `args.json`), weil `prlctl exec` keine
+  Anführungszeichen weiterreicht; `lauf.sh` setzt die Umgebung der GNOME-Sitzung, ein eigenes `TMPDIR` unter
+  `~/halo-lauf` (der Snap sieht ein eigenes `/tmp`) und das Farbschema (`color-scheme`, `gtk-theme`, danach zurück).
+- Nie gleichzeitig mit einem Mac- oder Windows-Lauf (Sperre `~/halo-vm/lauf.lock`); die Wartung der Windows-VM
+  übergibt ihre VM nie an einen Linux-Lauf (keine Wartemarke).
 
 ## 12. Steuerung aus Cloud-Sitzungen (Remote Control)
 
@@ -614,6 +650,87 @@ Protokoll nennt Modell und Effort. `mac-remote-control.sh` setzt für sie kein `
 `tests/notfall.sh` hält sie im Notfall an (nicht in `BLEIBEN`).
 Neu starten, abschalten: wie neon-board mit dem Label `at.halo-spaces.github-comm`.
 
+### Vierte Sitzung `designer` (Gesprächskanal zum Designer)
+
+Auftrag des Maintainers vom 15.11.2026, Wortlaut: „bitte erstelle mir eine eigene remote session welche
+auf neon läuft und "designer" heisst. diese session soll wie ein kommunikationskanal zum designer sein
+und vor allem fragen zum thema design behandeln.“ Ein vierter LaunchAgent `at.halo-spaces.designer`
+(Vorlage `tests/at.halo-spaces.designer.plist`) startet dasselbe Skript mit `HALO_RC_NAME=designer`,
+Arbeitsordner `~/halo-designer` (kein Checkout), Protokoll `~/Library/Logs/halo-designer.log`,
+`HALO_RC_MODELL=opus` und `HALO_RC_EFFORT=high` (Designer mindestens Opus, AGENTS.md „Designer“).
+Wie bei neon-board schreibt `mac-remote-control.sh` bei jedem Start `CLAUDE.md` (Rolle) und
+`.claude/settings.json` (lesen in `~/halo-spaces`, `~/halo-aufgaben`, `~/halo-nacht`, `~/halo-berichte`;
+schreiben nur `~/halo-aufgaben/vorschau/`; Board nur lesen; Änderungen im Checkout, `git`-Schreibbefehle,
+Tests, Builds, Release, `gh`, `launchctl` gesperrt; SessionStart-Hook). Kein `HALO_NEON`, dafür
+`HALO_ROLLE=designer`; der Hook erkennt die Sitzung auch am Namen in `~/.claude/sessions` und am Ordner
+und lädt ihren Rollenblock auch nach `/clear` (Test `tests/neon_hook_test.zsh`). `aktive_sitzung()`
+zählt sie nie als „belegt“ (`HALO_DESIGNER_DIR`). `mac-mini-setup.sh --check` prüft sie nur; geladen
+wird sie wie die anderen Fernsteuerungs-Agenten nur vom Maintainer (`docs/dauerfreigaben.md`):
+
+```bash
+cd ~/halo-spaces && tests/mac-mini-setup.sh          # Skripte nach ~/.config/halo-spaces/
+HALO_RC_NAME=designer zsh ~/.config/halo-spaces/remote-control.sh ~/halo-designer --nur-ordner
+cd ~/halo-designer && claude                          # „Trust this folder“, dann /exit
+cp ~/halo-spaces/tests/at.halo-spaces.designer.plist ~/Library/LaunchAgents/ &&
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/at.halo-spaces.designer.plist
+```
+
+Danach muss `designer` in `ListAgents` erscheinen. Neu starten, abschalten: wie neon-board mit dem
+Label `at.halo-spaces.designer`; `tests/notfall.sh stopp --hart` hält sie an (nicht in `BLEIBEN`).
+
+### Sechste Sitzung `orga` (Betrieb und Abläufe)
+
+Stellenkarte `docs/stellen/orga.md` (Einstellung mit Probewoche, Maintainer 20.11.2026), eingerichtet am
+28.11.2026 wie die Sitzung `director`: LaunchAgent `at.halo-spaces.orga` (Vorlage
+`tests/at.halo-spaces.orga.plist`) startet dasselbe Skript mit `HALO_RC_NAME=orga`, Arbeitsordner
+`~/halo-orga` (kein Checkout), Protokoll `~/Library/Logs/halo-orga.log`, `HALO_RC_MODELL=sonnet` und
+`HALO_RC_EFFORT=medium` (`docs/alltagsmodus.md` „Modelle je Stelle und Sitzung“). `mac-remote-control.sh`
+schreibt bei jedem Start `CLAUDE.md` (Rolle, Gedächtnis `~/halo-nacht/orga-gedaechtnis.md` nur lesen) und
+`.claude/settings.json` (lesen in `~/halo-spaces`, `~/halo-aufgaben`, `~/halo-nacht`, `~/halo-berichte`,
+`~/.config/halo-spaces`, `~/Library/Logs`; Board nur lesen; `launchctl` nur `print`/`list`; Schreiben
+außerhalb von `~/halo-orga`, `git`-Schreibbefehle, Tests, Builds, Release, Volldampf, Notfall,
+Setup- und Startskript gesperrt; Ausführung als Auftrag an neon). Kein `HALO_NEON`, dafür
+`HALO_ROLLE=orga`; kein SessionStart-Hook (`tests/neon-hook.sh` kennt die Rolle wie bei director noch
+nicht). `mac-mini-setup.sh --check` prüft sie nur (`pruefe_orga`, Modell über `RC_SOLL`); geladen wird
+sie nur vom Maintainer (`docs/dauerfreigaben.md`). Test: `zsh tests/neon_hook_test.zsh` (Abschnitt 6).
+
+```bash
+cd ~/halo-spaces && tests/mac-mini-setup.sh          # Skripte nach ~/.config/halo-spaces/
+HALO_RC_NAME=orga zsh ~/.config/halo-spaces/remote-control.sh ~/halo-orga --nur-ordner
+cd ~/halo-orga && claude                              # „Trust this folder“, dann /exit
+cp ~/halo-spaces/tests/at.halo-spaces.orga.plist ~/Library/LaunchAgents/ &&
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/at.halo-spaces.orga.plist
+```
+
+Danach muss `orga` in `ListAgents` erscheinen. Neu starten, abschalten: wie neon-board mit dem Label
+`at.halo-spaces.orga`; `tests/notfall.sh stopp --hart` hält sie an (nicht in `BLEIBEN`).
+
+### Siebte Sitzung `inspector` (interne Revision)
+
+Stellenkarte `docs/stellen/inspector.md` (Einstellung mit Probewoche, Maintainer 20.11.2026), eingerichtet
+am 30.11.2026 wie die Sitzung `orga`: LaunchAgent `at.halo-spaces.inspector` (Vorlage
+`tests/at.halo-spaces.inspector.plist`) startet dasselbe Skript mit `HALO_RC_NAME=inspector`, Arbeitsordner
+`~/halo-inspector` (kein Checkout), Protokoll `~/Library/Logs/halo-inspector.log`, `HALO_RC_MODELL=opus`
+und `HALO_RC_EFFORT=medium` (`docs/alltagsmodus.md` „Modelle je Stelle und Sitzung“). `mac-remote-control.sh`
+schreibt bei jedem Start `CLAUDE.md` (Rolle: nur lesen, Wochenbericht an den Maintainer, Funde als
+„Ablauf: …“ mit „Wartet auf OK“ über neon-board, Aufträge nur vom Maintainer, gibt keine; Gedächtnis
+`~/halo-nacht/inspector-gedaechtnis.md` nur lesen) und `.claude/settings.json` (Lese-Rechte und Sperren wie
+`orga`, dazu Prüfskripte und Betriebs-Tests gesperrt; Ausführung als Auftrag an neon). Kein `HALO_NEON`,
+dafür `HALO_ROLLE=inspector`; kein SessionStart-Hook (`tests/neon-hook.sh` kennt die Rolle nicht).
+`mac-mini-setup.sh --check` prüft sie nur (`pruefe_inspector`, Modell über `RC_SOLL`); geladen wird sie nur
+vom Maintainer (`docs/dauerfreigaben.md`). Test: `zsh tests/neon_hook_test.zsh` (Abschnitt 6).
+
+```bash
+cd ~/halo-spaces && tests/mac-mini-setup.sh          # Skripte nach ~/.config/halo-spaces/
+HALO_RC_NAME=inspector zsh ~/.config/halo-spaces/remote-control.sh ~/halo-inspector --nur-ordner
+cd ~/halo-inspector && claude                         # „Trust this folder“, dann /exit
+cp ~/halo-spaces/tests/at.halo-spaces.inspector.plist ~/Library/LaunchAgents/ &&
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/at.halo-spaces.inspector.plist
+```
+
+Danach muss `inspector` in `ListAgents` erscheinen. Neu starten, abschalten: wie neon-board mit dem Label
+`at.halo-spaces.inspector`; `tests/notfall.sh stopp --hart` hält sie an (nicht in `BLEIBEN`).
+
 ### Kein täglicher Neustart von `neon`, `/clear` von Hand
 
 Entscheidung des Maintainers (Cloud-Sitzung global.design.comparison,
@@ -687,8 +804,8 @@ abarbeiten, je Eintrag nur die betroffenen Prüfungen (`--only`), ab 04:30
 kein neuer Eintrag mehr; dann pushen und den CI-Lauf für genau diesen Commit
 abwarten (`tests/ci-warten.sh`, etwa 50 Minuten, mit Dunkelmodus etwa 70:
 erst Linux ~17, danach `mac` hell ~17 bzw. hell und dunkel ~35, `windows` ~19). Grün: Versionshinweise, `release.sh` (überspringt die Tests
-dank grüner CI), `publish.sh`. Rot: kleine Ursache beheben oder den Commit
-mit `git revert` zurücknehmen, erneut pushen und warten – höchstens zwei
+dank grüner CI), `publish.sh`. Rot: kleine Ursache beheben oder den Verursacher
+über `tests/rot-nebenzweig.sh` zurücknehmen (nie ein nacktes `git revert`), erneut pushen und warten – höchstens zwei
 Reparaturrunden, keine neue ab 07:30, sonst kein Release. Nach grüner CI
 und Release arbeitet er vor 06:30 alle machbaren Einträge des Plans weiter ab
 (Entscheidungen des Maintainers vom 5. und 8.11.2026, Wortlaut in
@@ -756,9 +873,9 @@ nur lesend gegen GitHub; läuft in der Doku-Prüfung).
 - Erster erlaubter Tag: `HALO_NACHT_AB` im Skript (Standard 4.11.2026);
   davor endet jeder Start sofort, ohne Bericht.
 - Vor dem Start prüft das Skript, ob schon etwas läuft: CI-Job (darauf wartet
-  es bis 90 Minuten), `halo_test.py` und Verwandte, Thunderbird mit
-  Marionette, belegte Ports 2839/2845/2850–2869, VM-Lauf, `release.sh`/
-  `publish.sh`, eigener Lauf
+  es bis zu seinem Ende, längstens 03:30), `halo_test.py` und Verwandte, Thunderbird mit
+  Marionette, belegte Ports 2839/2845/2850–2869 (darauf bis 60 Minuten), VM-Lauf, `release.sh`/
+  `publish.sh` (bis 20 Minuten), eigener Lauf
   (`~/halo-nacht/lauf.lock`) und jede andere Claude-Sitzung, die gerade
   mitten in einer Runde am Repo arbeitet – erkennbar am letzten Eintrag ihres
   Gesprächs unter `~/.claude/projects/-Users-<name>-halo*/`: eine Eingabe,
@@ -918,8 +1035,9 @@ Sonntags um 08:00 wertet Claude Code die letzten 7 Tage aus (LaunchAgent
   Wirkung früherer Empfehlungen wird an den Zahlen der Woche gemessen (`docs/testrechner.md`).
 - Läuft um 08:00 noch der Nachtlauf (`~/halo-nacht/lauf.lock`), wartet sie
   bis höchstens 09:15 und wertet ihn mit aus.
-- Wie der Nachtlauf: Sperre `~/halo-nacht/woche.lock`, wartet bis 90 Minuten
-  auf einen CI-Lauf und lässt sonst aus, wenn etwas läuft oder verfolgte
+- Wie der Nachtlauf: Sperre `~/halo-nacht/woche.lock`; wartet wie der Nachtlauf (seit 18.11.2026, `woche_warten`)
+  auf einen CI-Lauf bis zu dessen Ende, längstens 10:00, auf Testläufe 60 und auf release.sh/publish.sh
+  20 Minuten, und lässt sonst aus, wenn etwas anderes läuft oder verfolgte
   Dateien im Repo ungespeicherte Änderungen haben (Bericht
   „ausgelassen“); `claude -p` im Modus `auto`, nach Limit 30 Minuten Pause
   und Fortsetzen, nach 6 Stunden kein Fortsetzen mehr, nach 7 beendet.
@@ -971,7 +1089,7 @@ keine geplante Aufgabe der Desktop-App).
 
 ## 17. Design-Rundgang
 
-Samstags um 10:00 nimmt der Mac alle Oberflächen auf, misst sie und vergleicht
+Samstags um 22:15 nimmt der Mac alle Oberflächen auf, misst sie und vergleicht
 mit dem Rundgang der Vorwoche (Entscheidung des Maintainers vom 5.11.2026;
 LaunchAgent `at.halo-spaces.rundgang`, `tests/rundgang-woche.sh`, Auftrag
 `tests/rundgang-auftrag.md`). Ziel: Rückschritte und neue Ausreißer bei
@@ -980,8 +1098,13 @@ die `halo_test.py` nicht sieht.
 
 - Wartet, bis neon frei ist: Nachtlauf, Wochen- und Doku-Prüfung, CI,
   Testläufe, VM, andere Sitzungen in einer Runde (`belegt()` aus
-  `lauf-hilfen.zsh`). Spätester Start 14:00, sonst ausgelassen (Meldung aufs
+  `lauf-hilfen.zsh`). Spätester Start 23:30, sonst ausgelassen (Meldung aufs
   iPhone).
+- Ist ein Rundgang oder eine Bestandsaufnahme mit eigenem Board-Eintrag fertig
+  (Bilder und Liste liegen vor), setzt neon den Eintrag auf „Wartet auf OK“
+  (nicht In Progress, nicht Done) mit Notiz zu Ablageort und Zahlen; der Designer
+  wertet aus und meldet dem Maintainer; Done erst nach dessen OK bzw. Freigabe des
+  Folgeschritts (Maintainer 15.11.2026, ENTSCHEIDUNGEN.md).
 - Baut `origin/main` in einem eigenen Checkout `~/halo-tour/stand` (nicht in
   `~/halo-spaces`) und ruft `tests/ui_tour.py --messung` auf: immer hell,
   dunkel nur, wenn `tests/farben-betroffen.sh <Commit des vorigen
@@ -989,10 +1112,28 @@ die `halo_test.py` nicht sieht.
 - Ablage `~/halo-tour/<datum>/`: Bilder, `<hell|dunkel>-ergebnis.json`,
   `<hell|dunkel>-messung.json`, `commit.txt`, `vergleich.md/json`
   (`tests/rundgang_vergleich.py`: Ausreißer gegen den häufigsten Wert je
-  Kategorie, Suchfelder mit Hover oder ohne Kapsel, neue/behobene/geänderte
+  Kategorie, Popup-Rundung gegen das Soll ihrer Art – Menü, Auswahlliste,
+  Tooltip 12 px, Popover 20 px, Datumswahl 6 px, Art per `art=` in
+  `ui_tour.py`, Test `tests/rundgang_vergleich_test.py` –, Suchfelder mit Hover oder ohne Kapsel, neue/behobene/geänderte
   Ausreißer gegen die Vorwoche, neu nicht erreichte Oberflächen, neue
   Original-Symbole; Bilder nur zur Information). Nach 8 Wochen werden Bilder
-  und Logs gelöscht, die JSON-Dateien bleiben.
+  und Logs gelöscht, die JSON-Dateien bleiben (`rundgang_ausduennen` in
+  `tests/vorpruefung.zsh`, Test `tests/rundgang_ausduennen_test.zsh`).
+  Dauerhaft, nie gelöscht (Maintainer 15.11.2026, `ENTSCHEIDUNGEN.md`): die
+  Bestandsaufnahme „aus einem Guss“ vom 15.11.2026
+  (`~/halo-aufgaben/vorschau/bestandsaufnahme-2026-11-15/`, Verweis
+  `~/halo-tour/2026-11-15-bestandsaufnahme`) und je veröffentlichter Version
+  ein Rundgang. Markierung: eine Datei `DAUERHAFT` im Ordner (Inhalt: Grund und
+  Version); der Löschlauf überspringt solche Ordner und symbolische Links. Wer
+  eine Version veröffentlicht, legt `DAUERHAFT` in den ersten Rundgang danach;
+  ältere Läufe werden nicht rückwirkend einer Version zugeordnet.
+- Gesamtverzeichnis: `tests/fenster_verzeichnis.py` liest alle Fenster, Dialoge
+  und Seiten aus Thunderbirds `omni.ja` (nur lesen) und gleicht sie mit der
+  Messung des Rundgangs ab (Zahl „x von y abgedeckt“, Zustand halo / teilweise /
+  original, Fehlendes, im Testprofil Unerreichbares mit Grund, Fenster von
+  macOS getrennt). Ablage `<ordner>/fenster-verzeichnis.md` und
+  `~/halo-aufgaben/fenster-verzeichnis.md`, nie ins Repo; Test
+  `tests/fenster_verzeichnis_test.py`.
 - Danach wertet Claude (`claude -p`) den Vergleich aus: neue Ausreißer als
   Bug ins Board (außer Entscheidungen des Maintainers und „Wartet auf OK“),
   Done-Einträge bestätigen bzw. Rückschritte melden, Bericht

@@ -6,7 +6,7 @@ import { lade } from "./lader.mjs";
 // (Felder aus dem vm-Kontext haben andere Prototypen)
 const j = x => JSON.parse(JSON.stringify(x));
 
-const MAIL = ["spacer", "get-messages", "write-message", "reply", "reply-all", "forward-inline", "archive", "delete", "junk",
+const MAIL = ["spacer", "get-messages", "write-message", "spacer", "reply", "reply-all", "forward-inline", "archive", "delete", "junk",
   "move-to", "mark-as", "spacer", "search-bar"];
 
 test("Überlauf: Mail-Pillen weichen von rechts nach links und immer ganz", () => {
@@ -25,4 +25,18 @@ test("Überlauf: Knöpfe von Add-ons weichen zuerst, jeder als eigene Pille, von
   const { overflowPills } = lade();
   assert.deepEqual(j(overflowPills(["write-message", "addon-a", "reply", "addon-b", "search-bar"])), [["addon-b"], ["addon-a"], ["reply"]]);
   assert.deepEqual(j(overflowPills([])), []);
+});
+
+test("Überlauf: geöffnetes Suchfeld braucht Platz für Lupe + Platzhalter, sonst weichen weitere Pillen (GitHub #67)", () => {
+  const { searchLack } = lade();
+  // zu: wie bisher – breiter als die Lupe genügt, als Lupe festgehalten ebenso
+  assert.equal(searchLack(42, false, false, 178), 0);
+  assert.equal(searchLack(40, false, false, 178), 2);
+  assert.equal(searchLack(40, false, true, 178), 0);
+  // offen (Klick auf die Lupe): 42 px genügen nicht (so blieb es unter Linux stehen), erst 160 px bzw. der kürzere Platzhalter
+  assert.equal(searchLack(42, true, false, 178), 117);
+  assert.equal(searchLack(159.4, true, false, 178), 0);
+  assert.equal(searchLack(158, true, false, 178), 1);
+  assert.equal(searchLack(120, true, false, 120), 0);
+  assert.equal(searchLack(100, true, false, 0), 59);
 });

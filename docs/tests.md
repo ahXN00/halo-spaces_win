@@ -24,6 +24,11 @@ python3 tests/halo_test.py --xpi dist/….xpi --shots /tmp/shots --keep
   überspringen diesen Fall bewusst.
 - CI (`.github/workflows/test.yml`) läuft unter Linux mit xvfb gegen Release,
   Beta und ESR; Linux-spezifische Abweichungen der Toolbar sind dort Warnungen.
+  Je Kanal vier Jobs `linux (<kanal>, 1/4)` bis `linux (<kanal>, 4/4)` (`halo_test.py --teil k/4`, Zuordnung nach CRC32 des Prüfungsnamens, jede Prüfung in genau einem Teil; Fehlerkonsole und Fehlerprotokoll in jedem, Screenshots nur in Teil 1; Plan Prüfzeit Nr. 7, Fable 4.12.2026 im Auftrag des Maintainers). Der Job `teile` prüft danach mit `halo_test.py --teile-pruefen`, dass die vier Teile zusammen jede Prüfung genau einmal ausgeführt haben, und gehört zur vollständig grünen Runde (`release.sh`, `tests/ci-runde.zsh`). Von Hand: `--teil 2/4` führt nur das zweite Viertel aus, sonst wie der volle Lauf (keine Nachsicht wie bei `--only`).
+  Braucht eine Prüfung den Zustand einer früheren (deren Messung, eine dort
+  eingestellte Breite, ein dort angelegtes Konto), bekommt sie
+  `check(…, nach="<Name der früheren>")` und läuft im Teil jener;
+  `tests/teile_test.py` (Job `statisch`) prüft die Anker und die Balance (±10 %).
   Daneben prüft der Job `statisch` ohne Thunderbird die Logik-Tests
   (`tests/logik/`; neue reine Funktionen dort mit abdecken, auch ohne neon
   lauffähig), die Adressen im Netz
@@ -98,7 +103,28 @@ python3 tests/halo_test.py --xpi dist/….xpi --shots /tmp/shots --keep
   wo bewusst Zeit vergehen soll (Doppelklick-Abstand, „bleibt offen“,
   Animationsbilder) – mit Kommentar. Bei Prüfungen auf Abwesenheit („keine
   Linie“) zuerst auf die fertig aufgebaute Ansicht warten. Am Ende eines Laufs
-  stehen Gesamtdauer und die langsamsten Prüfungen.
+  stehen Gesamtdauer und die langsamsten Prüfungen, alle Gründe für `ruhig()`
+  bis zur Höchstzeit und das Zeitkonto (seit 4.12.2026): je Warte-Hilfe
+  (`ruhig`, `ruhig` bis zur Höchstzeit, `bis`/`until`, `stabil`, `wait`,
+  `time.sleep`) Zahl, Summe und Anteil, danach je Prüfung eine Zeile
+  `ZEIT  <Warten> s von <Dauer> s  <Name>  [<je Hilfe>]`.
+  Frühmeldung (seit 4.12.2026): In CI-Jobs auf neon (Mac, Windows-VM) schreibt
+  `halo_test.py` jede FEHLER-Zeile sofort nach
+  `~/halo-nacht/ci-laufend-<Lauf>-<Versuch>.log` (von Hand:
+  `HALO_FRUEHMELDUNG=<datei>`). Nur wenn `~/halo-nacht/fruehmeldung-an`
+  existiert (Schalter, Standard aus; director 4.12.2026), meldet
+  `tests/ci-warten.sh` damit Rot (Exitcode 1), sobald die erste FEHLER-Zeile
+  da ist oder ein Job bzw. Schritt gescheitert ist, auch wenn der Lauf noch
+  läuft – einmal je Lauf und Versuch, ein erneuter Aufruf wartet aufs Ende.
+  Ohne die Datei Rot wie bisher erst nach Ende des Laufs. Der Lauf läuft in
+  jedem Fall zu Ende.
+  Geänderte Prüfungen vorab (seit 4.12.2026, Werkzeug, keine Pflicht):
+  `python3 tests/geaenderte_pruefungen.py [--basis origin/main]` nennt die
+  neuen und geänderten Prüfungen eines Stands (Abschnitt samt Vorbereitung,
+  dazu Prüfungen, die eine geänderte Hilfe nennen; PRELUDE oder `check()`
+  geändert heißt voller Lauf), den Ausdruck für `--only` und die Läufe für
+  Mac, Windows-VM und Linux/ESR (gezielter GitHub-Lauf); nennt eine davon
+  Farbe, Schatten, Licht oder Kante, auch dunkel.
 
 Zum Ausprobieren im echten Profil: `./install.sh` (Thunderbird vorher beenden).
 Das betrifft das echte Profil des Nutzers – nur auf ausdrücklichen Wunsch.
@@ -111,5 +137,31 @@ zuerst auf einen Zweig `pruef/<name>` (z. B. `pruef/probe-20261109`), nie mit Fo
 übersprungen und belegen neon nicht (`if:`-Bedingungen unverändert, sie verlangen `main` bzw. `workflow_dispatch`). Bei Grün
 kommen die Commits nach `main` (Fast-Forward oder Rebase, kein Force), danach wird der Zweig auf GitHub und lokal gelöscht
 (`git push origin --delete pruef/<name>`). Nicht getestet wird dort: macOS, Windows und der Dunkelmodus der Mac-Jobs; diese
-Prüfung läuft erst mit dem Push auf `main`. Es gelten dieselben Push-Sperren wie für `main` (01:30–09:00, ab 00:00 keine
+Prüfung läuft erst mit dem Push auf `main`. Ausnahme: der Tageszweig `pruef/tagesroutine-<datum>` bekommt abends einen Lauf auf Mac hell und Windows
+(`docs/testrechner.md` „Abendlauf des Tageszweigs“). Es gelten dieselben Push-Sperren wie für `main` (01:30–09:00, ab 00:00 keine
 Codeänderung); Release und `release.sh` bleiben ausschließlich auf neon.
+
+## Animationen messen: fester Bildtakt (`imTakt`, 18.11.2026)
+
+Prüfungen, die den Verlauf einer Animation beurteilen (kein Sprung, kein Ruck, Endplatz), messen Bild für Bild im festen
+Takt von 60 Hz: `imTakt(dauer, jeBild)` aus `PRELUDE` löst jedes Bild selbst aus (`windowUtils.advanceTimeAndRefresh`), die
+Uhr der Animation läuft je Bild genau 16,7 ms weiter. So sieht jede Messung dieselben Bilder, gleich wie schnell der Rechner
+ist. Anlass: unter xvfb braucht ein Bild der Mail-Seitenleiste je nach CI-Läufer 35–95 ms (Bildabstand in Echtzeit = Aufbauzeit),
+von 250 ms Animation blieben 3–8 Bilder, und einzelne Lastbilder ließen Sprünge erscheinen, die es nicht gab
+(Auswertung `~/halo-berichte/2026-11-18-flackern.md`). Aufruf direkt nach dem Auslöser (Klick), währenddessen kein
+`ruhig()` und kein Warten auf `requestAnimationFrame`. Die Aufbauzeit je Bild (Rückgabe) ist nur Auskunft.
+Umgestellt: „Seitenleiste (Mail): Ein-/Ausblenden ohne Ruck“ und (19.11.2026, in der Windows-VM auch auf früher grünen Ständen 10/10 mit ausgefallenen Bildern) „Seitenleiste Adressbuch: Ein-/Ausblenden ohne verlorene Bilder …“. Nur für Prüfungen, die Bilder zählen; die Today-Pane-Prüfung
+bleibt in Echtzeit (Maintainer 18.11.2026, über neon: „imTakt nur bei Prüfungen, die Bilder zählen, nicht bei der
+Today-Pane“). Sie misst seit 21.11.2026 den Sprung je Bild an der Zeit dieses Bildes (Zeitstempel von
+`requestAnimationFrame`, mit dem auch die Animation rechnet): höchstens der Weg, den die Bewegungskurve in dieser Zeit
+zulässt (bei 60 Hz 46 statt früher 140 px), dazu die Neuanordnung je Bild (`windowUtils.framesReflowed`, auf jedem Rechner
+gleich). Der Takt in Echtzeit (`medianFrameMs`) ist nur mit Grafikkarte ein Fehler; ohne (xvfb, `layerManagerType`
+„WebRender (Software)“) schwankt die Bildzeit mit der Last zwischen 17 und 150 ms. Diese Ausnahme gilt nur außerhalb
+von macOS (Entscheidung Fable 25.11.2026, `ENTSCHEIDUNGEN.md`); ohne sie verlangt die Prüfung zusätzlich wieder, dass kein
+Bild um die halbe Breite der Pane springt (`maxJump < start/2`).
+Weitere Prüfungen erst umstellen, wenn sie nachweislich an ausgefallenen Bildern scheitern. Wer nur
+prüft, ob Animationen gleichzeitig laufen, nimmt eine Stichprobe je Bild (`requestAnimationFrame`) statt einer festen Pause.
+
+## Datumsreihe (`.github/workflows/datumsreihe.yml`)
+
+Eigener Lauf unter Linux auf GitHub (Plan Prüfzeit Nr. 8, Fable 4.12.2026 im Auftrag des Maintainers): führt die Prüfungen mit Kalender-, Termin- und Fristbezug mit verstellter Uhr an sieben Grenztagen aus (Monatsletzter, Monatserster, 31.12., 29.2., Beginn und Ende der Sommerzeit, Sonntag). Start nur von Hand (`gh workflow run datumsreihe.yml --ref <zweig>`); belegt neon nicht. Rot wird wie rote CI behandelt: Ursache belegen, beheben, nie die Prüfung abschwächen.

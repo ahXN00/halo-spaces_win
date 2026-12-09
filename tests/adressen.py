@@ -19,12 +19,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Rechner → wofür. ${…} steht für einen zur Laufzeit eingesetzten Rechner.
 ERLAUBT = {
     "www.w3.org": "nur XML-Namensräume, keine Verbindung",
+    "www.mozilla.org": "nur XUL-Namensraum (@namespace in extension/tooltip.css), keine Verbindung",
     "github.com": "Releases (Download der Updates), Links auf das Repo",
     "raw.githubusercontent.com": "updates.json (update_url im Manifest)",
     "api.open-meteo.com": "Wetter in der Today-Pane (nur mit Ort, Einstellung „Weather“)",
     "geocoding-api.open-meteo.com": "Ortssuche fürs Wetter",
     "support.mozilla.org": "Link „Keyboard Shortcuts“ im Menü Help",
-    "buymeacoffee.com": "Link „Say Thanks“ (Spendenseite)",
+    "buymeacoffee.com": "Link „Say Thanks“ → Buy Me a Coffee (Spendenseite)",
+    "paypal.me": "Link „Say Thanks“ → PayPal (Spendenseite, ohne Betrag)",
     "${org}": "Absender-Logos: Domain des Absenders (Einstellung „Logos from sender websites“)",
     "www.${org}": "Absender-Logos: dieselbe Domain mit www.",
 }

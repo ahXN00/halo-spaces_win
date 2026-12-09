@@ -14,10 +14,10 @@ Bei der Kürzung von `AGENTS.md` (9.11.2026, Ablauf-Analyse Stufe 5) unveränder
 | `chrome/spaces.css` | Kalender, Aufgaben, Adressbuch, Chat, Einstellungen |
 | `chrome/merge_spaces.py` | fügt `spaces.css` als markierten Block in `userChrome.css` ein |
 | `extension/manifest.json` | Version, Add-on-ID `mail-cards@sebastian.local`, `update_url` |
-| `extension/api/implementation.js` | Experiment-API `mailCards` – die eigentliche Logik (~22.400 Zeilen); lädt ihre Teile aus `extension/api/` mit `loadPart()` (bisher `texte.js`: Oberflächentexte `DE`, `FR`, `ES`, `IT`; `mail.js`: Mail-Zusätze wie Senden rückgängig, Später senden, Erinnern; `bereiche.js`: Bereiche und Hinweise wie Danke sagen, Wetter, Reihenfolge der Bereiche, fünfter Bereich, Update-Hinweis) |
+| `extension/api/implementation.js` | Experiment-API `mailCards` – die eigentliche Logik (~16.000 Zeilen, Stand 30.11.2026, 14 Teile in `extension/api/`); lädt ihre Teile aus `extension/api/` mit `loadPart()` (bisher `texte.js`: Oberflächentexte `DE`, `FR`, `ES`, `IT`; `mail.js`: Mail-Zusätze wie Senden rückgängig, Später senden, Erinnern; `bereiche.js`: Bereiche und Hinweise wie Danke sagen, Wetter, Reihenfolge der Bereiche, fünfter Bereich, Update-Hinweis) |
 | `extension/api/schema.json` | Schema der Experiment-API |
 | `extension/background.js` | startet die Experiment-API (`browser.mailCards.start()`) und meldet bereitliegende Updates (`updateReady`); geladen über `extension/background.html` |
-| `extension/*.css` | zusätzliche Stilblätter der Erweiterung (`parts.css`, `noscroll.css`, `plaintext.css`, `print.css`, `icon-vars.css`, `compose-body.css`, `dialog-box.css`, `event-description.css`, `solid-menus.css`, `taskdesc.css`, `unread-tint.css`) |
+| `extension/*.css` | zusätzliche Stilblätter der Erweiterung (`parts.css`, `noscroll.css`, `plaintext.css`, `print.css`, `icon-vars.css`, `compose-body.css`, `dialog-box.css`, `event-description.css`, `taskdesc.css`, `unread-tint.css`) |
 | `extension/icons/` | Apple-artige Ersatzsymbole |
 | `extension/about/`, `extension/options/` | Fenster „Hilfe → halo.spaces“ und Einstellungsseite |
 | `build.sh`, `release.sh`, `publish.sh`, `install.sh` | Paket bauen; Release vorbereiten (Tests, Testmarke) und veröffentlichen; ins echte Profil installieren (nur auf Wunsch) |
@@ -39,14 +39,17 @@ Bei der Kürzung von `AGENTS.md` (9.11.2026, Ablauf-Analyse Stufe 5) unveränder
 | `tests/wochenpruefung.sh`, `tests/wochenpruefung-auftrag.md` | wöchentliche Auswertung der Läufe (ISO-Wochen, feste Kennzahlenliste) mit höchstens drei Empfehlungen als Board-Einträge „Ablauf: …“, ändert Abläufe nicht selbst, Abschnitt 15 |
 | `tests/dokupruefung-auftrag.md` | wöchentliche Prüfung aller `.md`-Dateien (`wochenpruefung.sh --doku`), Abschnitt 16 |
 | `tests/farben-betroffen.sh` | betrifft eine Änderung Farben? Nur dann testet CI-Job `mac` bzw. `release.sh` auch dunkel |
+| `tests/farben_css.py`, `tests/farben_css_test.py` | Farbbezug geänderter Stilblatt-Zeilen für `farben-betroffen.sh`; Selbsttest |
 | `tests/board.sh`, `tests/kurz.sh`, `tests/neon-stand.sh`, `tests/neon-hook.sh` | neon schlank halten: knapper Board-Zugriff; Befehl mit Kurzfassung statt voller Ausgabe; offene Aufträge als Datei; SessionStart-Hook, der sie nach dem Verdichten wieder lädt (Abschnitt „neon erreichen“) |
 | `tests/bilder-eingang.zsh`, `tests/bilder_eingang_test.zsh` | Bilder-Eingang: sortiert `~/halo-aufgaben/eingang/` alle 15 Min. ohne Claude nach `bilder/` bzw. `apple/` und indiziert (Claude nur zum Beschreiben), `tests/MAC-MINI.md` Abschnitt 18; Prüfung ohne Claude, läuft in der Doku-Prüfung |
+| `tests/werkzeug-stand.zsh`, `tests/werkzeug_stand_test.zsh` | Werkzeug-Stand: Version und Prüfsumme der Programme mit macOS-Freigabe in `~/halo-nacht/werkzeug-stand.tsv`, bei Änderung „Berechtigung neu freigeben: …“ für den Morgenbrief (Nachtlauf-Abschluss, nach `brew upgrade`; `docs/testrechner.md`) |
 | `tests/token-bilanz.py` | Token-Bilanz der Claude-Sitzungen auf neon aus den Protokollen (nur Lesen, kein Claude-Aufruf, kein Netz) |
 | `tests/lauf-hilfen.zsh` | gemeinsame Hilfen dieser Läufe (Protokoll, Push aufs iPhone, „belegt?“) |
 | `tests/vorpruefung.zsh`, `tests/github-vorpruefung.sh`, `tests/issue-abgleich.sh` | Vorprüfungen ohne Claude: Nachtlauf, Rundgang und Doku-Prüfung starten Claude nur bei Arbeit, ebenso die GitHub-Kommunikation (`tests/MAC-MINI.md` Abschnitte 13, 16, 17, 17a); behobene Issues ohne Antwort weckt sie auch (`docs/github-komm.md` „Status“) |
 | `tests/win-vm-setup.ps1`, `tests/win-display.ps1` | Windows-Seite der Test-VM (Energie, Sperre, Thunderbird, Python), aufgerufen von `mac-mini-setup.sh`; Bildschirmgröße der VM vor jedem Testlauf |
 | `tests/mac-remote-control.sh` | hält auf neon die Remote-Control-Sitzungen `neon` und `neon-board` offen (zwei LaunchAgents, `tests/MAC-MINI.md` Abschnitt 12) |
 | `tests/neon-neustart.sh` | Vorlage für einen täglichen Neustart von `neon`, **nicht aktiv** (siehe `docs/neon-sitzung.md`) |
+| `tests/sitzungen-leeren.sh`, `tests/sitzungen_leeren_test.zsh`, `tests/at.halo-spaces.sitzungen-leeren.plist` | tägliches Leeren der dauerhaften Sitzungen ohne den Maintainer (tippt `/clear` in die tmux-Sitzung, Startart `HALO_RC_ART=tmux` in `mac-remote-control.sh`), **noch nicht eingeschaltet**; Befund und Einschaltplan in `docs/sitzungen-leeren.md` |
 | `ENTSCHEIDUNGEN.md` | Wortlaute der Entscheidungen des Maintainers (Datum, Herkunft); `AGENTS.md` nennt nur Datum und Verweis; bei Bedarf lesen, nicht automatisch geladen |
 | `docs/neon-sitzung.md` | Arbeitsweise der Sitzungen `neon` und `neon-board` (Aufträge in `neon-stand.md`, Modelle, `/bereit`, Antworten); `tests/neon-hook.sh` weist darauf hin |
 | `docs/github-komm.md` | GitHub-Kommunikation mit Nutzern (Issues, Pull Requests, Forks, Routine); Kern in `AGENTS.md` |
@@ -55,6 +58,13 @@ Bei der Kürzung von `AGENTS.md` (9.11.2026, Ablauf-Analyse Stufe 5) unveränder
 | `docs/testrechner.md` | Testrechner-Einzelheiten: Mac-mini-Prüfung, CI-Laufzeiten, Dunkelmodus, Nachtlauf, CI-Wächter, Wochen-/Doku-Prüfung, Rundgang, Windows-VM, Modelle der Routinen; Sperren in `AGENTS.md` |
 | `docs/dauerfreigaben.md` | Stufen A bis D: was neon und die Routinen ohne Rückfrage tun dürfen, was nur der Maintainer entscheidet |
 | `docs/umbau.md` | Umbau der Abläufe (November 2026): Maßnahmen M01–M31, Messplan 6.12.2026, Rücknahme je Stufe |
+| `docs/release.md` | Release in voller Länge: Ablauf, Testmarke, Hotfix, `publish.sh`, Bericht, Store, Issues, rote Änderung auf einen Nebenzweig; Sperre in `AGENTS.md` |
+| `docs/tests.md` | Bauen und testen in voller Länge: CI-Jobs, gezielte CI-Läufe, Update-Test, Fehlerkonsole, Wartehilfen |
+| `docs/notfall.md` | Notfallplan bei Totalausfall (Kopie `~/NOTFALL.md`); Meldung und `notfall.sh stopp` |
+| `docs/design-vorgaben.md` | Regeln für die Rolle Designer: Zuständigkeit, Gruppen, Einspruch, Rückfragen |
+| `docs/alltagsmodus.md` | Alltag ohne Volldampf: Zeiten, Grenzen, Modelle und Push-Regeln von Tagesroutine und Nachtlauf |
+| `docs/volldampf-regelwerk.md` | Was nur bei aktivem Volldampf gilt und der Rückfall in den Alltag |
+| `docs/regelwerk-kontingent.md` | Überblick auf einer Seite: Zustände des Kontingents, Reihenfolge der Bremsen, Aufgaben nach Aufwand |
 | `tests/sitzung-finden.zsh` | `sitzung_finden`/`sitzung_merken`: lokale Sitzung auch bei abweichendem Namen finden (Teil von `lauf-hilfen.zsh`, Sitzungs-IDs in `~/halo-aufgaben/sitzungen.json`) |
 | `tests/pausen_test.zsh`, `tests/pausen_check.sh` | Pausen-Logik (`~/halo-nacht/pausen.txt`, `pause_start`): Einzelfälle ohne Claude; Wächter gegen Reste alter Pausen-Dateien, läuft in der Doku-Prüfung |
 | `tests/doku_kern_check.sh` | Wächter: harte Sperren und Pflichtbegriffe stehen in `AGENTS.md`, keine `@`-Importe; läuft in der Doku-Prüfung (`wochenpruefung.sh --doku`) |

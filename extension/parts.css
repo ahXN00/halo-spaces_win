@@ -59,13 +59,24 @@
 
 /* Dialog-Knöpfe rund wie im übrigen Design */
 dialog::part(dialog-button) {
-  min-height: 30px !important;
+  min-height: var(--mt-btn-h, 30px) !important;
   min-width: 84px !important;
   padding-inline: 16px !important;
   border: none !important;
   border-radius: 999px !important;
-  box-shadow: none !important;
+  /* Textknopf mit Lichtkante; Hauptknopf und Zustände: userChrome.css */
+  box-shadow: var(--mt-btn-lite-shadow, none) !important;
   font-weight: 500 !important;
+}
+
+/* Rückfragen als eigenes Fenster und „Ordner komprimieren“ (Muster in
+   spaces.css): der Dialog hat 16 px Rand, die Knöpfe je 4 px – der Inhalt
+   rückt 4 px ein, damit Text und Knöpfe bündig 20 px vom Fensterrand stehen;
+   Knöpfe 20 px unter dem Inhalt */
+:root#commonDialogWindow:not([subdialog]) dialog#commonDialog::part(content-box),
+#folderCompactDialog::part(content-box) {
+  padding-inline: 4px !important;
+  padding-block-end: 10px !important;
 }
 
 /* „Neu“-Menü: das Popup selbst unsichtbar, die Karte zeichnet .mc-pop */
@@ -77,21 +88,73 @@ dialog::part(dialog-button) {
   padding: 0 !important;
 }
 
-/* Einladungsdetails (Kalender-Einladung in der Mail, Thunderbirds imip.css):
-   Tabelle fest 40em breit – im schmalen Lesebereich fehlten rechts Rand und
-   Teile der Uhrzeit, und ohne Scrollbalken gab es keinen Hinweis darauf. Jetzt
-   so breit wie der Lesebereich, als Karte mit feiner Linie statt 3-px-Rahmen,
-   Werte linksbündig.
-   (Im Mailinhalt gibt es keine --mt-Variablen: neutrales Grau für hell und dunkel.) */
+/* Einladungsdetails (Kalender-Einladung in der Mail, Thunderbirds imip.css) wie
+   im Einladungsfenster (Variante A der Vorschau „Seltene Symbole“, 15.11.2026):
+   graue Karte ohne Rand in der Breite des Lesebereichs (Thunderbirds Tabelle war
+   fest 40em breit, im schmalen Lesebereich fehlte rechts ein Teil), Zeilen mit
+   Haarlinie, Beschriftungen grau rechtsbündig (Doppelpunkt entfernt die
+   Erweiterung), halo-Pfeil zum Aufklappen statt Dreieck, Personen mit Initialen
+   im grauen Kreis, Name und Adresse getrennt, rechts der Zusage-Stand
+   (zugesagt grüner Haken, offen graues Fragezeichen, vielleicht orange, abgesagt
+   rot). Im Mailinhalt gibt es die --mt-Variablen von theme.css nicht: eigene
+   Werte hier für hell und dunkel, gleich denen in theme.css. */
 .invitation-details {
+  --mt-inv-card: rgba(0, 0, 0, 0.05);
+  --mt-inv-line: rgba(0, 0, 0, 0.08);
+  --mt-inv-text2: #6E6E73;
+  --mt-inv-text3: #8E8E93;
+  --mt-inv-avatar: linear-gradient(#A5ADBD, #868E9E);
+  --mt-inv-yes: #34C759;
+  --mt-inv-maybe: #FF9500;
+  --mt-inv-no: #FF3B30;
   text-align: start !important;
   padding-inline: 0 !important;
 }
 
+@media (prefers-color-scheme: dark) {
+  .invitation-details {
+    --mt-inv-card: rgba(255, 255, 255, 0.07);
+    --mt-inv-line: rgba(255, 255, 255, 0.08);
+    --mt-inv-text2: #A1A1A6;
+    --mt-inv-text3: #7C7C80;
+    --mt-inv-yes: #30D158;
+    --mt-inv-maybe: #FF9F0A;
+    --mt-inv-no: #FF6961;
+  }
+}
+
+.invitation-details > summary {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  list-style: none !important;
+  font-weight: 500 !important;
+  cursor: default;
+}
+
+.invitation-details > summary::-moz-list-bullet,
+.invitation-details > summary::marker {
+  content: none !important;
+}
+
+.invitation-details > summary::before {
+  content: "";
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+  background-color: var(--mt-inv-text2);
+  mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.1%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m6.5 9.5 5.5 5.5 5.5-5.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.invitation-details:not([open]) > summary::before {
+  transform: rotate(-90deg);
+}
+
 .invitation-border {
-  border: 1px solid rgba(128, 128, 128, 0.3) !important;
-  border-radius: 10px !important;
-  overflow: hidden !important;
+  border: none !important;
+  border-radius: 12px !important;
+  background: var(--mt-inv-card) !important;
+  padding: 6px 14px !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
   margin-inline: 0 !important;
@@ -101,6 +164,27 @@ dialog::part(dialog-button) {
   inline-size: auto !important;
   max-width: 100% !important;
   margin-block: 0 !important;
+  border-collapse: collapse !important;
+}
+
+.invitation-table :is(td, th) {
+  padding: 6px 0 !important;
+  vertical-align: baseline !important;
+}
+
+.invitation-table tr:not([hidden]) ~ tr:not([hidden]) > :is(td, th) {
+  border-top: 0.5px solid var(--mt-inv-line) !important;
+}
+
+.invitation-table th.description {
+  inline-size: auto !important;
+  padding-inline-end: 12px !important;
+  text-align: end !important;
+  font-weight: normal !important;
+  white-space: nowrap !important;
+  color: var(--mt-inv-text2) !important;
+  background: none !important;
+  border-inline-end: none !important;
 }
 
 .invitation-table td:not(.description) {
@@ -108,13 +192,89 @@ dialog::part(dialog-button) {
   overflow-wrap: anywhere !important;
 }
 
+/* Personen: Initialen, Name, Adresse grau, Zusage-Stand rechts */
+.invitation-table .attendee-list {
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+.invitation-table .attendee-label[mc-inv] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 2px 0 !important;
+}
+
+.invitation-table .attendee-label[mc-inv] > .itip-icon {
+  display: none !important;
+}
+
+.invitation-table .attendee-label[mc-inv] > .attendee-name {
+  flex: 1 1 auto !important;
+  margin: 0 !important;
+}
+
+.mc-inv-av {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  background: var(--mt-inv-avatar);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.mc-inv-mail {
+  margin-inline-start: 8px;
+  font-size: 12px;
+  color: var(--mt-inv-text2);
+}
+
+.mc-inv-mail:empty {
+  display: none;
+}
+
+.mc-inv-st {
+  position: relative;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-start: auto;
+  background-color: var(--mt-inv-text3);
+  mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.7%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229.2%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.4v.4%22/%3E%3Ccircle cx=%2212%22 cy=%2216.8%22 r=%221%22 fill=%22black%22 stroke=%22none%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.mc-inv-st:is([data-st="ACCEPTED"], [data-st="TENTATIVE"], [data-st="DECLINED"]) {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%220%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22 fill=%22black%22 stroke=%22none%22/%3E%3C/svg%3E");
+}
+
+.mc-inv-st[data-st="ACCEPTED"] { background-color: var(--mt-inv-yes); }
+.mc-inv-st[data-st="TENTATIVE"] { background-color: var(--mt-inv-maybe); }
+.mc-inv-st[data-st="DECLINED"] { background-color: var(--mt-inv-no); }
+
+.mc-inv-st:is([data-st="ACCEPTED"], [data-st="TENTATIVE"], [data-st="DECLINED"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #FFFFFF;
+  mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m7.5 12.3 3 3 6-6.3%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.mc-inv-st[data-st="TENTATIVE"]::after { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.0%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.4v.4%22/%3E%3Ccircle cx=%2212%22 cy=%2216.8%22 r=%221%22 fill=%22black%22 stroke=%22none%22/%3E%3C/svg%3E"); }
+.mc-inv-st[data-st="DECLINED"]::after { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m8.6 8.6 6.8 6.8M15.4 8.6l-6.8 6.8%22/%3E%3C/svg%3E"); }
+
 /* Add-ons-Verwaltung: „…“-Knopf im Kartenkopf wie das Werkzeug daneben
    (spaces.css) – 24 × 24, rund, ohne Fläche, dezenter Hover */
 addon-card .more-options-button::part(button) {
   width: 24px !important;
-  height: 24px !important;
+  height: var(--mt-btn-h-small, 24px) !important;
   min-width: 24px !important;
-  min-height: 24px !important;
+  min-height: var(--mt-btn-h-small, 24px) !important;
   border: none !important;
   border-radius: 50% !important;
   background-color: transparent !important;
@@ -123,25 +283,39 @@ addon-card .more-options-button::part(button) {
 
 addon-card .more-options-button::part(button):hover {
   background-color: var(--mt-hover) !important;
+  /* Knopf-Familie: Kreis unter der Maus mit feiner Lichtkante */
+  box-shadow: var(--mt-btn-ring, none) !important;
+}
+
+addon-card .more-options-button::part(button):hover:active {
+  background-color: var(--mt-btn-press) !important;
+  box-shadow: var(--mt-btn-press-in, none) !important;
 }
 
 /* Add-ons-Verwaltung: Symbolknöpfe im Seitenkopf (Zurück, Zahnrad, Lupe
-   neben der Suche) als runde 28-px-Knöpfe mit der üblichen Knopffläche
-   statt eckig ohne Fläche; die Knöpfe in der Karte bleiben wie oben */
+   neben der Suche) als runde 30-px-Knöpfe mit der üblichen Knopffläche
+   statt eckig ohne Fläche, so hoch wie das Suchfeld daneben; die Knöpfe in
+   der Karte bleiben wie oben */
 :is(addon-page-header .back-button, addon-page-header .page-options-menu .more-options-button, search-addons moz-button)::part(button) {
-  width: 28px !important;
-  height: 28px !important;
-  min-width: 28px !important;
-  min-height: 28px !important;
+  width: var(--mt-btn-h, 30px) !important;
+  height: var(--mt-btn-h, 30px) !important;
+  min-width: var(--mt-btn-h, 30px) !important;
+  min-height: var(--mt-btn-h, 30px) !important;
   padding: 0 !important;
   border: none !important;
   border-radius: 999px !important;
   background-color: var(--mt-control) !important;
-  box-shadow: none !important;
+  /* Knopf-Familie: einzeln stehender Symbolknopf grau mit Lichtkante */
+  box-shadow: var(--mt-btn-lite-shadow, none) !important;
 }
 
 :is(addon-page-header .back-button, addon-page-header .page-options-menu .more-options-button, search-addons moz-button)::part(button):hover {
   background-color: var(--mt-control-hover) !important;
+}
+
+:is(addon-page-header .back-button, addon-page-header .page-options-menu .more-options-button, search-addons moz-button)::part(button):hover:active {
+  background-color: var(--mt-btn-press) !important;
+  box-shadow: var(--mt-btn-press-in) !important;
 }
 
 /* Zurück im Seitenkopf: Thunderbird malt den Pfeil zusätzlich als Hintergrund
@@ -159,11 +333,23 @@ addon-card moz-button:not(.more-options-button)::part(button) {
   border: none !important;
   border-radius: 999px !important;
   background-color: var(--mt-control) !important;
-  box-shadow: none !important;
+  /* Textknopf der Knopf-Familie: grau mit Lichtkante */
+  box-shadow: var(--mt-btn-lite-shadow, none) !important;
 }
 
 addon-card moz-button:not(.more-options-button)::part(button):hover {
   background-color: var(--mt-control-hover) !important;
+}
+
+addon-card moz-button:not(.more-options-button)::part(button):hover:active {
+  background-color: var(--mt-btn-press) !important;
+  box-shadow: var(--mt-btn-press-in) !important;
+}
+
+addon-card moz-button:not(.more-options-button)[disabled]::part(button) {
+  opacity: 1 !important;
+  box-shadow: none !important;
+  color: var(--mt-btn-disabled-text, GrayText) !important;
 }
 
 /* Add-ons-Verwaltung: Zeilen der Menüs („…“ an der Karte, Zahnrad im Kopf)
@@ -173,8 +359,48 @@ addon-card moz-button:not(.more-options-button)::part(button):hover {
 :is(addon-options, addon-page-options) panel-item::part(button) {
   min-height: 22px !important;
   padding-block: 3px !important;
-  padding-inline-end: 10px !important;
+  padding-inline: 10px !important;
   border-radius: 6px !important;
+  /* Symbole wie das Vorbild (Menü mit einzelnen Symbolen): keine eigene
+     Symbolspalte, alle Texte an der Kante 10 px; ein Symbol (14 px, so
+     schwer wie die Schrift) beginnt mit seinem Zeichen an dieser Kante
+     (Feld 2 px davor, das Zeichen des Papierkorbs ist 2,2 px eingerückt),
+     sein Text rückt um Feld und 8 px Luft nach rechts (Lücke zwischen
+     Zeichen und Text 10 px wie in der Vorlage). Symbol in der Schriftfarbe,
+     markiert also weiß */
+  background-position: 8px center !important;
+  background-size: 14px !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+:is(addon-options, addon-page-options) panel-item:is([action="remove"], [action="install-update"], [action="report"])::part(button) {
+  padding-inline-start: calc(8px + 14px + 8px) !important;
+}
+
+/* Remove mit dem halo-Papierkorb (Linie, wie Leiste und Ordnerliste) statt
+   Thunderbirds gefülltem Symbol, das neben der Schrift dunkler und größer
+   wirkte */
+:is(addon-options, addon-page-options) panel-item[action="remove"]::part(button) {
+  background-image: url("resource://mailcards/icons/trash.svg") !important;
+  -moz-context-properties: fill, fill-opacity, stroke !important;
+}
+
+/* Häkchen eines eingeschalteten Eintrags (Zahnrad-Menü: Update Add-ons
+   Automatically) wie in den übrigen Menüs links davor im Rand, der Text
+   bleibt an der Kante */
+:is(addon-options, addon-page-options) panel-item[type="checkbox"][checked]::part(button) {
+  background-position: calc(10px - var(--mt-menu-check-size, 9px) - var(--mt-menu-check-gap, 1px)) center !important;
+  background-size: var(--mt-menu-check-size, 9px) !important;
+}
+
+/* Sprachen von rechts nach links: gespiegelt */
+:is(addon-options, addon-page-options) panel-item:dir(rtl)::part(button) {
+  background-position-x: right 8px !important;
+}
+
+:is(addon-options, addon-page-options) panel-item[type="checkbox"][checked]:dir(rtl)::part(button) {
+  background-position-x: right calc(10px - var(--mt-menu-check-size, 9px) - var(--mt-menu-check-gap, 1px)) !important;
 }
 
 :is(addon-options, addon-page-options) panel-item:not([disabled])::part(button):hover {
@@ -192,4 +418,51 @@ addon-card moz-button:not(.more-options-button)::part(button):hover {
    daneben (::part greift nur aus einem Autoren-Stylesheet) */
 #msgIdentity::part(description) {
   display: none;
+}
+
+/* Kontopunkt vor dem gewählten Absender (GitHub #74) wie in der Ordnerliste:
+   8 px in der Kontofarbe (--mc-acc setzt die Erweiterung), 7 px bis zur
+   Adresse; ersetzt Thunderbirds 6-px-Punkt, der nur bei gesetzter Kontofarbe
+   kommt. Ohne Kontofarbe („Lokale Ordner“) kein Punkt. Menü: userChrome.css */
+#msgIdentity::part(label-box)::before {
+  display: none !important;
+}
+
+#msgIdentity[style*="--mc-acc"]::part(label-box)::before {
+  content: "" !important;
+  display: block !important;
+  position: static !important;
+  flex: none !important;
+  inline-size: 8px !important;
+  block-size: 8px !important;
+  border: none !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  margin-inline-end: 7px !important;
+  visibility: visible !important;
+  background: var(--mc-acc) !important;
+}
+
+/* Auswahlfelder (Wert wählen): rechts der halo-Doppelpfeil (oben und unten)
+   in Textfarbe statt Thunderbirds Pfeil nach unten (arrow-down-12.svg →
+   nav-down-sm.svg), Schrift normal statt halbfett; Feld in spaces.css.
+   Das Termin-Fenster wie Apple Kalender (Zeitkarte ohne Pfeil, oben) und
+   Datum/Uhrzeit (editierbar) bleiben ausgenommen; der Absender im
+   Verfassen-Kopf ist seit den Kopfzeilen wie beim Mac ebenfalls ein Feld */
+menulist:not([editable]):where(:not(:root[mc-apple-event] #event-grid menulist))::part(dropmarker) {
+  content: url("resource://mailcards/icons/chevron-updown-14.svg") !important;
+  width: 14px !important;
+  height: 14px !important;
+  margin-inline: 8px 0 !important;
+  -moz-context-properties: stroke !important;
+  stroke: currentColor !important;
+}
+
+menulist:not([editable]):where(:not(:root[mc-apple-event] #event-grid menulist))::part(label-box) {
+  font-weight: 400 !important;
+}
+
+menulist:not([editable]):where(:not(:root[mc-apple-event] #event-grid menulist))::part(label) {
+  margin-inline: 0 !important;
 }

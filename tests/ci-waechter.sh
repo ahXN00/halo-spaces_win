@@ -18,7 +18,8 @@
 # nicht eingetragen hat (~/halo-nacht/<datum>.ci-eingetragen), holt der Wächter nach dem Ende des
 # Nachtlaufs nach (~/halo-aufgaben/ci-waechter.nachholen; Entscheidung des Maintainers vom 7.11.2026).
 # Rote Prüfungen eines Laufs der Nacht, die ein späterer Lauf derselben Nacht auf einem anderen Commit grün zeigt,
-# gelten als repariert (ci_reparatur in tests/ci-runde.zsh): kein neuer Eintrag, nur eine Zeile im Nachtlauf-Bericht;
+# gelten als repariert (ci_reparatur in tests/ci-runde.zsh): kein neuer Eintrag, nur eine Zeile im Nachtlauf-Bericht
+# (ebenso „entfernt“: die Prüfung fehlt in einem späteren grünen Lauf, Rücknahme über tests/rot-nebenzweig.sh; dort nur die Zeile, kein Done);
 # ein offener Eintrag wird mit Notiz auf Done gesetzt und archiviert. Grün nur auf demselben Commit: Eintrag mit
 # Notiz „flackert“ (Entscheidung des Maintainers vom 7.11.2026).
 # Wie der Nachtlauf wird die Datei nach ~/.config/halo-spaces/ kopiert.
@@ -53,6 +54,8 @@ DIR=$HOME/halo-aufgaben
 STAND=$DIR/ci-waechter.stand
 NACHHOLEN=$DIR/ci-waechter.nachholen   # rote Läufe des Nachtlaufs, nachzuholen nach seinem Ende
 VERSUCHE=$DIR/ci-waechter.versuche     # „<Lauf> <Anzahl>“: Leseversuche eines unlesbaren Laufs
+ROTFERTIG=$DIR/ci-waechter.rotfertig   # Lauf, dessen Rot-Teil erledigt ist, während der Konsolen-Teil noch scheitert
+VERSATZ=$DIR/ci-waechter.versatz       # Beginn der nächsten Runde bei mehr als 60 Meldungen (rotierend)
 ROT=$DIR/ci-waechter.rot               # „<Lauf><Tab><Commit><Tab><Prüfung>“ je roter Prüfung (für „wackelig“)
 LOG=$DIR/ci-waechter.log
 NACHT=$HOME/halo-nacht
@@ -129,12 +132,15 @@ nachholen() {
 
 BOARD=
 board() {   # scheitert (Exitcode 1), wenn das Board nicht lesbar ist – dann nichts anlegen (sonst Dubletten)
-  [[ -n $BOARD ]] || BOARD=$(gh project item-list 1 --owner sruf79 --limit 1000 --format json) || { BOARD=; return 1 }
+  [[ -n $BOARD ]] || BOARD=$(gh_wdh project item-list 1 --owner sruf79 --limit 1000 --format json) || { BOARD=; return 1 }
   [[ -n $BOARD ]] || return 1
   print -r -- $BOARD
 }
 
-# Bug eintragen oder offenen Eintrag zur selben Prüfung ergänzen; gibt „neu“/„ergänzt“ aus
+# Bug eintragen oder offenen Eintrag zur selben Prüfung ergänzen; gibt „neu“/„ergänzt“ aus. Einträge mit Status
+# „Pausiert“ (22.11.2026, bewusst zurückgestellt, niemand bearbeitet sie) gelten hier und in offen_finden wie nicht
+# vorhanden: eine neue rote Prüfung bekommt einen neuen Todo-Eintrag, statt in einem liegenden Eintrag zu verschwinden;
+# den Status des pausierten Eintrags ändert der Wächter nicht (die Pause ist eine Entscheidung des Maintainers)
 eintragen() {   # <Job> <Prüfung> <Text> <Ergänzung> [<Titelanfang>, Standard „Tests: CI rot“] [<Schlüssel>]
   local job=$1 pruefung=$2 text=$3 zusatz=$4 anfang=${5:-"Tests: CI rot"} schluessel=$6 kurz titel id di body b
   kurz=${pruefung[1,90]}
@@ -148,17 +154,17 @@ eintragen() {   # <Job> <Prüfung> <Text> <Ergänzung> [<Titelanfang>, Standard 
   if [[ -n $job ]]; then titel="$anfang – $job: $kurz"; else titel="$anfang – $kurz"; fi
   b=$(board) || { melde "FEHLER: Board nicht lesbar – nichts eingetragen"; return 1 }
   if [[ -n $schluessel ]]; then
-    # Fehlerkonsole/-protokoll: über die ganze (normalisierte) Meldung im Text – zwei Meldungen mit gleichem Anfang
-    # bleiben getrennt
+    # Fehlerkonsole/-protokoll: über die ganze (normalisierte) Meldung im Text, als ganze Zeile „Schlüssel: …“ – zwei
+    # Meldungen mit gleichem Anfang bleiben getrennt (auch wenn die eine nur länger ist)
     text+="
 
 Schlüssel: $schluessel"
     read -r id di <<< $(print -r -- $b | jq -r --arg s "Schlüssel: $schluessel" --arg a "$anfang" \
-      '[.items[] | select(.status != "Done" and (.title | startswith($a)) and ((.content.body // "") | contains($s)))][0] | "\(.id // "") \(.content.id // "")"')
+      '[.items[] | select(.status != "Done" and .status != "Pausiert" and (.title | startswith($a)) and ((.content.body // "") | split("\n") | any(. == $s)))][0] | "\(.id // "") \(.content.id // "")"')
   else
     # offener Eintrag zur selben Prüfung (egal welcher Job)? Vergleich über die ersten 60 Zeichen
     read -r id di <<< $(print -r -- $b | jq -r --arg p "${pruefung[1,60]}" --arg a "$anfang" \
-      '[.items[] | select(.status != "Done" and (.title | startswith($a)) and (.title | contains($p)))][0] | "\(.id // "") \(.content.id // "")"')
+      '[.items[] | select(.status != "Done" and .status != "Pausiert" and (.title | startswith($a)) and (.title | contains($p)))][0] | "\(.id // "") \(.content.id // "")"')
   fi
   if [[ -n $id ]]; then
     # Fehlerkonsole/-protokoll: höchstens eine Ergänzung pro Tag (sonst wächst der Eintrag mit jedem Lauf)
@@ -171,7 +177,7 @@ Schlüssel: $schluessel"
       print -u2 "  (trocken) würde ergänzen: $id"
     else
       body=$(print -r -- $b | jq -r --arg i $id '.items[] | select(.id == $i) | .content.body')
-      gh project item-edit --id $di --body "$body
+      gh_wdh project item-edit --id $di --body "$body
 
 $zusatz" >/dev/null || { melde "FEHLER: Eintrag $id ließ sich nicht ergänzen"; return 1 }
     fi
@@ -182,7 +188,7 @@ $zusatz" >/dev/null || { melde "FEHLER: Eintrag $id ließ sich nicht ergänzen";
     # schon einmal als behoben (Done) eingetragen? Dann flackert der Fehler vermutlich – im neuen Eintrag sagen
     local frueher
     frueher=$(print -r -- $b | jq -r --arg s "Schlüssel: $schluessel" --arg a "$anfang" \
-      '[.items[] | select(.status == "Done" and (.title | startswith($a)) and ((.content.body // "") | contains($s))) | .title][0] // ""')
+      '[.items[] | select(.status == "Done" and (.title | startswith($a)) and ((.content.body // "") | split("\n") | any(. == $s))) | .title][0] // ""')
     [[ -n $frueher ]] && text+="
 
 Wieder aufgetreten: „$frueher“ war schon Done – der Fehler tritt vermutlich nur manchmal auf; behoben erst nach mehreren Läufen ohne ihn."
@@ -190,10 +196,10 @@ Wieder aufgetreten: „$frueher“ war schon Done – der Fehler tritt vermutlic
   if [[ -n $TROCKEN ]]; then
     print "  (trocken) würde anlegen: $titel" >&2
   else
-    id=$(gh project item-create 1 --owner sruf79 --title "$titel" --body "$text" --format json --jq .id) \
+    id=$(gh_wdh project item-create 1 --owner sruf79 --title "$titel" --body "$text" --format json --jq .id) \
       || { melde "FEHLER: Eintrag „$titel“ ließ sich nicht anlegen"; return 1 }
-    gh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_TYP --single-select-option-id $TYP_BUG >/dev/null
-    gh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_STATUS --single-select-option-id $STATUS_TODO >/dev/null
+    gh_wdh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_TYP --single-select-option-id $TYP_BUG >/dev/null
+    gh_wdh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_STATUS --single-select-option-id $STATUS_TODO >/dev/null
     BOARD=                                   # neu laden: der nächste Job findet ihn dann
   fi
   print neu
@@ -202,7 +208,7 @@ Wieder aufgetreten: „$frueher“ war schon Done – der Fehler tritt vermutlic
 # Versuchsjobs eines Commits: Jobs, die in .github/workflows/test.yml dieses Stands
 # continue-on-error haben (Job-Schlüssel bzw. sein name:). Ausgabe eine Zeile je Job.
 versuchsjobs() {   # <Commit>
-  gh api "repos/$R/contents/.github/workflows/test.yml?ref=$1" --jq .content 2>/dev/null | base64 -D 2>/dev/null | awk '
+  gh_wdh api "repos/$R/contents/.github/workflows/test.yml?ref=$1" --jq .content 2>/dev/null | base64 -D 2>/dev/null | awk '
     /^jobs:/ { in_jobs = 1; next }
     in_jobs && /^[^ #]/ { in_jobs = 0 }
     in_jobs && /^  [A-Za-z0-9_-]+:[ ]*$/ { job = $1; sub(/:$/, "", job); name[job] = job; next }
@@ -229,7 +235,7 @@ bericht_zeile() {   # <Zeile> <Beginn-Epoch des roten Laufs>
 # Zeile „- <Prüfung> (Job …)“ in der Liste des Textes); Vergleich über die ersten 60 Zeichen. Ausgabe „<id> <Inhalt-id>“
 offen_finden() {   # <Prüfung> <Board-JSON>
   print -r -- $2 | jq -r --arg p "${1[1,60]}" --arg a "Tests: CI rot" \
-    '[.items[] | select(.status != "Done" and (.title | startswith($a)) and ((.title | contains($p)) or ((.content.body // "") | contains("\n- " + $p))))][0] | "\(.id // "") \(.content.id // "")"'
+    '[.items[] | select(.status != "Done" and .status != "Pausiert" and (.title | startswith($a)) and ((.title | contains($p)) or ((.content.body // "") | contains("\n- " + $p))))][0] | "\(.id // "") \(.content.id // "")"'
 }
 
 # Prüfungen der Liste eines Lauf-Eintrags (Zeilen „- …“ nach „Ist: … rot:“ bis zur Leerzeile), je Zeile ein Name
@@ -256,7 +262,7 @@ repariert_schliessen() {   # <Prüfung> <Notiz>
       print -u2 "  (trocken) würde Notiz anlegen (übrige Prüfungen noch rot): $id"
       return 0
     fi
-    gh project item-edit --id $di --body "$body
+    gh_wdh project item-edit --id $di --body "$body
 
 ${2/in derselben Nacht repariert/Prüfung „$1“ in derselben Nacht repariert} Übrige Prüfungen des Eintrags noch offen:$rest" >/dev/null \
       || { melde "FEHLER: Eintrag $id (repariert) ließ sich nicht ergänzen"; return 1 }
@@ -268,13 +274,13 @@ ${2/in derselben Nacht repariert/Prüfung „$1“ in derselben Nacht repariert}
     print -u2 "  (trocken) würde mit Notiz auf Done setzen und archivieren: $id"
     return 0
   fi
-  gh project item-edit --id $di --body "$body
+  gh_wdh project item-edit --id $di --body "$body
 
 $2" >/dev/null \
     && { grep -qF " | $id | " ${HALO_ARCHIV:-$HOME/halo-aufgaben/archiv.md} 2>/dev/null \
          || print -r -- "$(date +%F) | $id | Bug | $(print -r -- $b | jq -r --arg i $id '.items[] | select(.id == $i) | .title') | -" >> ${HALO_ARCHIV:-$HOME/halo-aufgaben/archiv.md}; } \
-    && gh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_STATUS --single-select-option-id $STATUS_DONE >/dev/null \
-    && gh project item-archive 1 --owner sruf79 --id $id >/dev/null \
+    && gh_wdh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_STATUS --single-select-option-id $STATUS_DONE >/dev/null \
+    && gh_wdh project item-archive 1 --owner sruf79 --id $id >/dev/null \
     || { melde "FEHLER: Eintrag $id (repariert) ließ sich nicht schließen"; return 1 }
   BOARD=
   melde "  Eintrag $id: in derselben Nacht repariert – Done, archiviert"
@@ -319,7 +325,7 @@ rot() {   # <Lauf-ID>
   RUN_FEHL=0                               # 1: ein Eintrag scheiterte (--lauf: Exitcode 3)
   local -a namen zeilen versuch rote
   local -A jobs_von detail_von paare_von jobs_rot notiz_von
-  info=$(gh run view $run -R $R --json headSha,displayTitle,url,jobs,createdAt) || { melde "FEHLER: Lauf $run nicht lesbar"; return 1 }
+  info=$(gh_wdh run view $run -R $R --json headSha,displayTitle,url,jobs,createdAt) || { melde "FEHLER: Lauf $run nicht lesbar"; return 1 }
   versuch=(${(f)"$(versuchsjobs $(jq -r .headSha <<< $info))"})
   # gezielter Lauf von Hand (nur einzelne Prüfungen/Systeme, test.yml): Fehlersuche, kein Board-Eintrag
   if jq -e 'any(.jobs[]; .name == "changes" and any(.steps[]?; .name == "Gezielter Lauf" and .conclusion == "success"))' <<< $info >/dev/null; then
@@ -330,7 +336,7 @@ rot() {   # <Lauf-ID>
   titel=$(jq -r '.displayTitle[:100]' <<< $info)
   url=$(jq -r .url <<< $info)
   heute=$(date '+%d.%m.%Y %H:%M')
-  flog=$(gh run view $run -R $R --log-failed 2>/dev/null)
+  flog=$(gh_wdh run view $run -R $R --log-failed 2>/dev/null)
   # gescheiterte Prüfungen sammeln; dieselbe Prüfung in mehreren Jobs ergibt einen Eintrag
   for job in ${(f)"$(jq -r '.jobs[] | select(.conclusion == "failure") | .name' <<< $info)"}; do
     if (( ${versuch[(Ie)$job]} )); then
@@ -366,7 +372,8 @@ rot() {   # <Lauf-ID>
     ci_laeufe_holen $laeufe 40 || { melde "  Läufe der Nacht nicht lesbar – ohne Prüfung auf Reparatur"; nacht_bis= }
   fi
   for name in $namen; do
-    # „linux (release), linux (esr), linux (beta)“ → „linux“
+    # „linux (release), linux (esr), linux (beta)“ → „linux“ (ebenso geteilt: „linux (release, 1/4), linux (esr, 1/4), …“ –
+    # eine Prüfung läuft je Kanal nur in einem Teil, steht also höchstens dreimal da)
     jobs=${jobs_von[$name]}
     [[ $jobs == "linux ("*"), linux ("*"), linux ("*")"* ]] && jobs=${jobs/linux \(*\), linux \(*\), linux \(*\)/linux}
     zustand=rot notiz=
@@ -377,6 +384,14 @@ rot() {   # <Lauf-ID>
       melde "  $zeile"
       bericht_zeile "$zeile" $beginn
       repariert_schliessen "$name" "**$(date '+%d.%m.%Y %H:%M'):** in derselben Nacht repariert – rot: Lauf $run (Commit $sha), grün: Lauf $gid (Commit $gsha), Job $jobs. Done (Entscheidung des Maintainers vom 7.11.2026)." || RUN_FEHL=1
+      continue
+    fi
+    if [[ $zustand == entfernt ]]; then
+      # Prüfung später in derselben Nacht entfernt (Rücknahme über tests/rot-nebenzweig.sh, 19.11.2026): kein Eintrag
+      # „CI rot“ für eine Prüfung, die es auf main nicht mehr gibt; Untersuchung über den Zweig pruef/rot-* und die Karte
+      zeile="CI rot, Prüfung danach entfernt (zurückgenommen, Nebenzweig pruef/rot-*): $jobs: ${name[1,150]} (rot: Lauf $run, ohne die Prüfung grün: Lauf $gid, Commit $gsha)"
+      melde "  $zeile"
+      bericht_zeile "$zeile" $beginn
       continue
     fi
     notiz=
@@ -432,7 +447,7 @@ ${zeilen_von[$id]%$'\n'}"
           continue
         fi
         text=$(print -r -- $b | jq -r --arg i $id '.items[] | select(.id == $i) | .content.body')
-        gh project item-edit --id ${zeilen_von[$id.di]} --body "$text
+        gh_wdh project item-edit --id ${zeilen_von[$id.di]} --body "$text
 
 $zusatz" >/dev/null || { melde "FEHLER: Eintrag $id ließ sich nicht ergänzen"; RUN_FEHL=1 }
       done
@@ -470,9 +485,9 @@ Erkannt am $heute vom CI-Wächter (tests/ci-waechter.sh, ein Eintrag je rotem La
           print -u2 "  (trocken) würde anlegen: $ttl"
           print -r -- $text | sed -n '/^Ist: /,/^$/p' | sed 's/^/    /' >&2
         else
-          id=$(gh project item-create 1 --owner sruf79 --title "$ttl" --body "$text" --format json --jq .id) \
-            && gh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_TYP --single-select-option-id $TYP_BUG >/dev/null \
-            && gh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_STATUS --single-select-option-id $STATUS_TODO >/dev/null \
+          id=$(gh_wdh project item-create 1 --owner sruf79 --title "$ttl" --body "$text" --format json --jq .id) \
+            && gh_wdh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_TYP --single-select-option-id $TYP_BUG >/dev/null \
+            && gh_wdh project item-edit --project-id $PROJEKT --id $id --field-id $FELD_STATUS --single-select-option-id $STATUS_TODO >/dev/null \
             || { melde "FEHLER: Eintrag „$ttl“ ließ sich nicht anlegen"; RUN_FEHL=1 }
           BOARD=
         fi
@@ -489,6 +504,10 @@ Erkannt am $heute vom CI-Wächter (tests/ci-waechter.sh, ein Eintrag je rotem La
 # Meldung ein Bug im Board („Tests: Fehlerkonsole – …“ bzw. „Tests: Fehlerprotokoll – …“; ein offener Eintrag zur
 # selben Meldung wird höchstens einmal am Tag ergänzt). Für jeden abgeschlossenen Lauf, auch während Nachtlauf und
 # Wochenprüfung (die werten diese Zeilen nicht selbst aus)
+protokoll_schluessel() {   # <Meldung des Fehlerprotokolls> → ohne Ort („ @ <Stapelzeile>“, auch abgeschnitten)
+  print -r -- "$1" | sed -E 's/ @ [^ ]+//g'
+}
+
 konsole_zeilen() {   # <Zeilen> <Quelle (Lauf-Adresse bzw. Datei)> <Commit> <Commit-Titel> [<Job für Zeilen ohne Job>]
   local zeilen=$1 quelle=$2 sha=$3 titel=$4 standardjob=$5 heute zeile job fehler key n=0 neu=0 erg=0 fehl=0 ergebnis art wo meldung
   local -a keys
@@ -503,7 +522,9 @@ konsole_zeilen() {   # <Zeilen> <Quelle (Lauf-Adresse bzw. Datei)> <Commit> <Com
     fi
     key=${fehler%% – während *}
     key=${key#<->× }
-    [[ $art == K ]] && key=${key% \(*\)}  # ohne Ort (Datei:Zeile) – der verschiebt sich mit jedem Commit
+    # ohne Ort – der verschiebt sich mit jedem Commit: Konsole „ (Datei:Zeile)“ am Ende, Protokoll „ @ Funktion@Datei:Zeile:Spalte“
+    # (erste Zeile des Stapels; dieselbe Regel in tests/ci-warten.sh)
+    if [[ $art == K ]]; then key=${key% \(*\)}; else key=$(protokoll_schluessel "$key"); fi
     [[ -z $key ]] && continue
     key="$art|$key"
     if (( ! ${+jobs_von[$key]} )); then
@@ -515,11 +536,20 @@ konsole_zeilen() {   # <Zeilen> <Quelle (Lauf-Adresse bzw. Datei)> <Commit> <Com
     fi
   done
   (( ${#keys} )) || return 0
+  # mehr als 60 Meldungen: rotierend – jeder Lauf beginnt dort, wo der vorige aufhörte (sonst kämen die hinteren nie
+  # ins Board, weil jeder Lauf sie in derselben Reihenfolge nennt)
+  local versatz=0
+  if (( ${#keys} > 60 )); then
+    [[ -r $VERSATZ ]] && versatz=$(<$VERSATZ)
+    [[ $versatz == <-> ]] || versatz=0
+    versatz=$(( versatz % ${#keys} ))
+    keys=(${keys[versatz+1,-1]} ${keys[1,versatz]})
+    [[ -z $TROCKEN ]] && print $(( (versatz + 60) % ${#keys} )) > $VERSATZ
+  fi
   for key in $keys; do
     n=$((n + 1))
-    # keine Obergrenze von 8 wie bei Rot: sonst kämen bei vielen Meldungen die hinteren nie ins Board (jeder Lauf
-    # nennt sie in derselben Reihenfolge); Wiederholungen kosten nur einen Vergleich
-    (( n > 60 )) && { (( n == 61 )) && melde "  … mehr als 60 Meldungen, Rest im nächsten Lauf"; continue }
+    # keine Obergrenze von 8 wie bei Rot; Wiederholungen kosten nur einen Vergleich
+    (( n > 60 )) && { (( n == 61 )) && melde "  … mehr als 60 Meldungen, Rest im nächsten Lauf (rotierend)"; continue }
     meldung=${key[3,-1]}
     if [[ ${key[1]} == P ]]; then
       art="Tests: Fehlerprotokoll" wo="in sein Fehlerprotokoll (mail-cards-debug.log)"
@@ -552,9 +582,9 @@ Commit: $sha „$titel“
 
 konsole() {   # <Lauf-ID>; Exitcode 2, wenn der Lauf nicht lesbar ist (dann später erneut)
   local run=$1 info flog
-  info=$(gh run view $run -R $R --json headSha,displayTitle,url,jobs) || { melde "Lauf $run nicht lesbar (Fehlerkonsole) – später erneut"; return 2 }
+  info=$(gh_wdh run view $run -R $R --json headSha,displayTitle,url,jobs) || { melde "Lauf $run nicht lesbar (Fehlerkonsole) – später erneut"; return 2 }
   jq -e 'any(.jobs[]; .name == "changes" and any(.steps[]?; .name == "Gezielter Lauf" and .conclusion == "success"))' <<< $info >/dev/null && return 0
-  flog=$(gh run view $run -R $R --log 2>/dev/null) || { melde "Lauf $run: Protokoll nicht lesbar (Fehlerkonsole) – später erneut"; return 2 }
+  flog=$(gh_wdh run view $run -R $R --log 2>/dev/null) || { melde "Lauf $run: Protokoll nicht lesbar (Fehlerkonsole) – später erneut"; return 2 }
   # Zeilen aus Versuchsjobs (continue-on-error) weglassen; die Zeilen beginnen mit „<Job><Tab>“
   local j
   for j in ${(f)"$(versuchsjobs $(jq -r .headSha <<< $info))"}; do
@@ -564,9 +594,23 @@ konsole() {   # <Lauf-ID>; Exitcode 2, wenn der Lauf nicht lesbar ist (dann spä
     "$(jq -r '.headSha[:7]' <<< $info)" "$(jq -r '.displayTitle[:100]' <<< $info)"
 }
 
+# Konsolen-Teil und Rot-Teil unabhängig: scheitert der Konsolen-Teil (Exitcode 2, der Lauf wird später erneut
+# ausgewertet), kommt der Rot-Eintrag trotzdem – und bei der Wiederholung nicht noch einmal (ROTFERTIG)
 auswerten() {   # <ID> <status> <conclusion> <Beginn-Epoch> <sha>
+  local run=$1 kr=0 rr=0
+  konsole $run || kr=2
+  if [[ -z $NUR && -r $ROTFERTIG && $(<$ROTFERTIG) == $run ]]; then
+    melde "Lauf $run: Rot-Teil schon ausgewertet, nur der Konsolen-Teil wird wiederholt"
+  else
+    auswerten_rot "$@"; rr=$?
+    (( rr == 0 && kr )) && [[ -z $TROCKEN && -z $NUR ]] && print $run > $ROTFERTIG
+  fi
+  (( rr )) && return $rr
+  return $kr
+}
+
+auswerten_rot() {   # <ID> <status> <conclusion> <Beginn-Epoch> <sha>
   local run=$1 st=$2 erg=$3 beginn=$4 sha=$5
-  konsole $run || return 2
   if [[ -z $NUR ]] && vom_nachtlauf $beginn; then
     melde "Lauf $run ($sha): $erg – während Nachtlauf/Wochenprüfung, übernimmt deren Bericht"
     # Rot aus dem Nachtlauf: nach seinem Ende nachholen, falls er es nicht selbst eingetragen hat
@@ -594,15 +638,23 @@ if [[ -z $NUR && -z $TROCKEN ]] && HALO_PAUSE_EINMAL=1 pause_start ci-waechter; 
   exit 0
 fi
 
+# Frische Windows-VM einmal täglich (Maintainer 18.11.2026): 00:45 bis 01:14 starten, Kurztest, wieder herunterfahren
+# (jede VM auf neon läuft nur während eines Tests, Maintainer 21.11.2026), wenn nichts läuft.
+# tests/vm-frisch.sh prüft Uhrzeit und Tagesmarke, kehrt sofort zurück und startet die Wartung in eigener Sitzung
+# (start_new_session in tests/vm_frisch.py): launchd beendet ihn nicht mit dem Wächter; kein eigener Dauerprozess
+if [[ -z $NUR && -z $TROCKEN && -r $HOME/halo-spaces/tests/vm-frisch.sh ]]; then
+  zsh $HOME/halo-spaces/tests/vm-frisch.sh --taeglich >/dev/null 2>&1 || log "vm-frisch.sh: Exitcode $?"
+fi
+
 FENSTER=$(nacht_fenster)
-LISTE=$(gh run list -R $R -w test.yml -b main -L 30 --json databaseId,status,conclusion,createdAt,headSha \
+LISTE=$(gh_wdh run list -R $R -w test.yml -b main -L 30 --json databaseId,status,conclusion,createdAt,headSha \
   --jq 'sort_by(.databaseId) | .[] | "\(.databaseId) \(.status) \(.conclusion // "-") \(.createdAt | fromdate) \(.headSha[:7])"') \
   || { log "FEHLER: gh run list gescheitert"; exit 1 }
 
 if [[ -n $NUR ]]; then
   zeile=$(print -r -- $LISTE | grep "^$NUR ")
   if [[ -z $zeile ]]; then              # älter als die letzten 30 Läufe
-    zeile=$(gh run view $NUR -R $R --json databaseId,status,conclusion,createdAt,headSha \
+    zeile=$(gh_wdh run view $NUR -R $R --json databaseId,status,conclusion,createdAt,headSha \
       --jq '"\(.databaseId) \(.status) \(.conclusion // "-") \(.createdAt | fromdate) \(.headSha[:7])"') || exit 1
   fi
   auswerten ${=zeile} || exit 3
@@ -640,4 +692,12 @@ for run st erg beginn sha in ${=LISTE}; do
   stand=$run
   [[ -z $TROCKEN ]] && print $stand > $STAND
 done
+
+# Automatische Wiederholung roter Läufe (tests/ci-wiederholen.sh, eingeschaltet 18.11.2026, Maintainer: „du entscheidest
+# selbstständig“): einmal „gh run rerun --failed“, zweites Rot bleibt rot, Protokoll ~/halo-nacht/flackern.log. Liegt neben
+# dem Wächter (Kopie in ~/.config/halo-spaces/ über mac-mini-setup.sh); läuft nach der Auswertung oben, damit der Eintrag
+# „Tests: CI rot …“ aus dem roten Versuch entsteht. Ein Fehler darin hält den Wächter nicht auf.
+if [[ -r ${0:A:h}/ci-wiederholen.sh ]]; then
+  zsh ${0:A:h}/ci-wiederholen.sh ${TROCKEN:+--trocken} || log "ci-wiederholen.sh: Exitcode $?"
+fi
 exit 0

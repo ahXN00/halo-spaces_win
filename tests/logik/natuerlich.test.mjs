@@ -40,3 +40,51 @@ test("Natürlich: „übermorgen ganztägig“ und „Freitag für 2 Stunden“"
   assert.equal(b.duration, 120);
   assert.equal(b.start.getTime(), at(6, 0));
 });
+
+test("Natürlich: ungültiges Datum („31.02.“, „0.5.“, „17.13.“, „31. Februar“, „Feb 30“) wird nicht erkannt statt in den Folgemonat zu rutschen", () => {
+  for (const text of ["Termin 31.02.", "Termin 0.5.", "Termin 17.13.", "Termin 31.4.2027", "Party 31. Februar", "Feb 30 lunch"]) {
+    const r = parseNatural(text, NOW);
+    assert.equal(r.title, text, text);
+    assert.equal(r.start, undefined, text);
+  }
+  // gültige Grenzfälle bleiben
+  assert.equal(parseNatural("Silvester 31.12.", NOW).start.getTime(), new Date(2026, 11, 31).getTime());
+  assert.equal(parseNatural("Schalttag 29.2.2028", NOW).start.getTime(), new Date(2028, 1, 29).getTime());
+});
+
+test("Natürlich: „nächsten Donnerstag“/„next Thursday“ ist der Tag in der nächsten Kalenderwoche, ohne Zusatz das nächste Vorkommen", () => {
+  // Woche ab Montag (calendar.week.start = 1); NOW ist Donnerstag, 5.11.: nächste Woche 9.–15.11.
+  const tag = text => parseNatural(text, NOW).start.getDate();
+  assert.equal(tag("Lunch Freitag"), 6);
+  assert.equal(tag("Lunch next Friday"), 13);
+  assert.equal(tag("Lunch nächsten Freitag"), 13);
+  assert.equal(tag("Lunch Donnerstag"), 12);
+  assert.equal(tag("Lunch nächsten Donnerstag"), 12);
+  assert.equal(tag("Lunch next Monday"), 9);
+  assert.equal(tag("Lunch nächster Sonntag"), 15);
+  assert.equal(parseNatural("Lunch next Friday", NOW).title, "Lunch");
+  // Woche ab Sonntag: gemessen mit der Datumserkennung von macOS am Mittwoch, 18.11.2026
+  const us = lade({ prefs: { "calendar.week.start": 0 } }).parseNatural;
+  const MI = new Date(2026, 10, 18, 3, 0);
+  const erwartet = { "Lunch next Thursday": 26, "Lunch Thursday": 19, "Lunch next Saturday": 28, "Lunch Saturday": 21,
+    "Lunch next Wednesday": 25, "Lunch Wednesday": 25, "Lunch next Monday": 23, "Lunch next Sunday": 22, "Lunch next Tuesday": 24 };
+  for (const [text, d] of Object.entries(erwartet)) {
+    assert.equal(us(text, MI).start.getDate(), d, text);
+  }
+});
+
+test("Natürlich: „29.2.“ ohne Jahr im Jahr vor einem Schaltjahr → 29. Februar des Schaltjahres, sonst nicht erkannt", () => {
+  const vorSchaltjahr = new Date(2027, 10, 18, 10, 0); // 18. November 2027, nächster 29.2. ist 2028
+  for (const text of ["Schalttag 29.2.", "Schalttag 29. Februar", "Leap day Feb 29"]) {
+    const r = parseNatural(text, vorSchaltjahr);
+    assert.equal(r.start?.getTime(), new Date(2028, 1, 29).getTime(), text);
+  }
+  // im Schaltjahr selbst vor dem 29.2. weiterhin dieses Jahr
+  assert.equal(parseNatural("Schalttag 29.2.", new Date(2028, 0, 10)).start.getTime(), new Date(2028, 1, 29).getTime());
+  // kein Schaltjahr als nächstes Vorkommen: nicht erkannt statt still 1. März
+  for (const now of [NOW, new Date(2027, 0, 15), new Date(2028, 2, 1)]) {
+    const r = parseNatural("Schalttag 29.2.", now);
+    assert.equal(r.start, undefined, String(now));
+    assert.equal(r.title, "Schalttag 29.2.");
+  }
+});

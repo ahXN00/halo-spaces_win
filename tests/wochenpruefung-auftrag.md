@@ -135,7 +135,7 @@ Maintainer freigibt) – und wirkten die freigegebenen Änderungen der Vorwochen
   Vermutungen; seine Befunde selbst nachprüfen. Fertig erst nach drei Runden
   in Folge ohne Fehler oder Verbesserung, höchstens fünf Runden – sonst im
   Bericht „nicht abgeschlossen“ mit Stand. Befunde behandeln wie Abschnitt 3.
-- **Design-Rundgang** (samstags, tests/MAC-MINI.md Abschnitt 17): aus
+- **Design-Rundgang** (samstags abends, tests/MAC-MINI.md Abschnitt 17): aus
   ~/halo-aufgaben/rundgang-kennzahlen.json der Lauf der Woche – Status
   (fertig, ausgelassen mit Grund, pausiert, gescheitert), Dauer je Schema,
   OK/nicht erreicht, Ausreißer neu/behoben/gesamt; dazu der Bericht
@@ -147,6 +147,8 @@ Maintainer freigibt) – und wirkten die freigegebenen Änderungen der Vorwochen
   fehlen dort – sie stattdessen aus den Nachtlauf-Berichten und den
   Commits der Woche zählen. Durchsatz = in der Woche erledigte Einträge
   (Bugs/Features getrennt), neu angelegte, offene am Ende.
+  Einträge mit Status „Pausiert“ eigens zählen, nicht als offen werten und
+  nichts an ihnen ändern.
 
 ## 2. Kennzahlen speichern
 
@@ -188,11 +190,17 @@ global.design.comparison, 6.11.2026, Wortlaut: „ist das viel aufwand? wenn
 nein - ja token zusammenzählen“): `python3 tests/token-bilanz.py --tage 7
 --json` zählt die Tokens aus den Sitzungsprotokollen je Art (Nachtlauf,
 Wochenprüfung, Doku-Prüfung, Rundgang, GitHub-Kommunikation, neon, neon-board,
-push, sonstige) und legt sie als Wochenwert in
+push, wecker, designer, director, orga, inspector, comms, tagesroutine, sonstige) und legt sie als Wochenwert in
 ~/halo-aufgaben/token-kennzahlen.json ab (Abschnitt „basis“ = Stand vor den
 Sparmaßnahmen vom 6.11.2026, nie überschreiben). Im Bericht knapp: Summe und
 Ausgabe-Tokens je Art gegen „basis“ und Vorwoche (in %), Anteil „sonstige“;
 nur Zählwerte, keine Inhalte. Zuordnungsregeln im Kopf des Skripts.
+Die Ausgabe enthält außerdem (Maintainer 7.12.2026: „ich möchte sehen für welche
+aufgaben, nicht von welcher session“ und „wobei es wäre auch gut für jede session den
+verbrauch zu sehen“) die Liste je Aufgabe (Aufgabe, Board-ID, Tokens, Anteil an der
+Woche; 15 größte) und die Liste je Sitzung (Tokens, Anteil, Vorwoche); beide mit den
+größten Zeilen knapp in den Bericht übernehmen, nur Zahlen, keine Texte. Gilt ab der
+Wochenprüfung So 13.12.2026.
 
 ## 3. Selbst beheben (nur im normalen Lauf)
 

@@ -42,7 +42,7 @@ Beginn: 5.11.2026 (Umbau-Beginn für die Messung), Stufen 0–6 vom 8. bis 10.11
 | M23 | Zeitfenster-Hook (Push-Sperre, keine Testläufe während der CI) | umgesetzt | 009de1d, 9d6509c, a40c836; Hook in `~/.claude/settings.json` |
 | M24 | Doku-Vollprüfung mit Opus | umgesetzt | `2026-11-09-m25d.md` |
 | M25 | Wochenprüfung im Empfehlungsmodus, ISO-Wochen, feste Kennzahlen (M25b–d) | umgesetzt | 5e9b065, bf91a84, 67bbb89, 8fda5b2, d2a1a4e |
-| M26 | gestaffelte Verteilung | wartend | siehe unten |
+| M26 | gestaffelte Verteilung | gestrichen (9.12.2026, Maintainer: nicht umsetzbar) | – |
 | M27 | „Maintainer nötig“: `[info]`/`[handeln]`, `handeln.log`, Zählung je Woche | umgesetzt (Zählung ab 10.11.) | ff532e7, 9bb010d |
 | M28 | Push ohne Sprachmodell | gestrichen (12.11.2026) | `ENTSCHEIDUNGEN.md` |
 | M29 | Betrieb verschlanken | wartend | siehe unten |
@@ -66,8 +66,6 @@ a9958fe), Morgenbrief täglich 08:30, am Wochenende nur bei `[handeln]` (`tests/
 Bedingung für beide: **nach der Vier-Wochen-Messung um den 6.12.2026** und nur mit Freigabe des
 Maintainers (Board-Einträge „Ablauf: …“, Status „Wartet auf OK“).
 
-- **M26 gestaffelte Verteilung** – erst wenn die Messung zeigt, dass Releases je Tag und Rückmeldungen
-  von Nutzern stabil sind.
 - **M29 Betrieb verschlanken** – Routinen zusammenlegen oder streichen, je nach Kontingent und
   „Maintainer nötig“ der vier Wochen.
 
@@ -112,3 +110,16 @@ Die Zuordnung Stufe → Maßnahme folgt den Auftragsdateien; einzelne Unterstufe
 dort nicht beschrieben (Status unklar). Morgenbrief und Tagesroutine nimmt man zurück, indem man
 ihren LaunchAgent entlädt (`launchctl bootout gui/$(id -u)/at.halo-spaces.<name>`) und die plist
 entfernt.
+
+## Lockerung
+
+Umbau-Woche, Fable-Entscheidung vom 28.11.2026 (Klasse B, `~/halo-berichte/2026-11-28-kontingent-nutzen.md` Abschnitt 3):
+Die optionale Datei `~/halo-nacht/umbau-lockerung.txt` lockert den Filter `zsh tests/umbau-woche.sh erlaubt`; der
+Umbau-Schalter selbst bleibt stehen. Eine Zeile wie in `pausen.txt`: `[lockerung] <bis ISO-Zeit mit Zone> <Grund>`,
+z. B. `2026-12-01T01:00+01:00 Fable 28.11.2026`; die letzte Zeile ohne `#` gilt. Solange sie lesbar, gültig, nicht
+abgelaufen und höchstens 7 Tage im Voraus gesetzt ist, antwortet `erlaubt` für Einträge vom Typ Bug oder Feature (auch Design) „ja Lockerung Fable …“ wie im Normalbetrieb
+(Design weiter nur über den designer). Nicht gelockert: Status „Pausiert“, Umbau-Einträge, Titel „Ablauf: …“, „Release: …“ und „Store: …“ (ohne Groß-/Kleinschreibung), Status
+„Wartet auf OK“, Einträge nur für den Maintainer, Fable aus der Tagesroutine (`fable` liest die Datei nicht) und Release
+unter Tage (nur nach den Kriterien der Karte director). Fehlt die Datei, ist sie leer, unlesbar, die Zeit ohne Zone oder
+abgelaufen oder ist der Umbau-Schalter selbst unlesbar, gilt der starre Filter unverändert; ein Fehler lockert nie. Stand prüfen: `python3 -I tests/umbau-woche.py
+lockerung` (rc 0 = gilt). Zurück: Datei löschen, wirkt beim nächsten Aufruf. Prüfungen: `zsh tests/umbau_woche_test.zsh`.

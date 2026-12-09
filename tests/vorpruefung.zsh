@@ -62,12 +62,12 @@ nachtlauf_fortsetzen() {   # <Fertig-Datei>
   local fertig=$1 jetzt=${HALO_JETZT_HM:-$(date +%H:%M)} grund n
   [[ $jetzt < $NACHT_GRENZE ]] || { print "$NACHT_GRENZE erreicht"; return 1 }
   grund=$(grep -m1 -i '^Grund:' $fertig 2>/dev/null | sed 's/^[Gg]rund: *//')
-  if print -r -- $grund | grep -qiE 'rote CI|CI rot|Sechs-Commits|Limit'; then
+  if print -r -- $grund | grep -qiE 'rote CI|CI rot|Sechs-Commits|Commit-Grenze|Limit'; then
     print -r -- "Ende laut Fertig-Datei: $grund"; return 1
   fi
   git -C $REPO fetch -q origin 2>/dev/null
   n=$(git -C $REPO rev-list --count origin/main..main 2>/dev/null) || n=0
-  (( n >= NACHT_MAX_COMMITS )) && { print "Sechs-Commits-Grenze erreicht ($n nicht gepushte Commits)"; return 1 }
+  (( n >= NACHT_MAX_COMMITS )) && { print "Commit-Grenze erreicht ($n nicht gepushte Commits, Grenze $NACHT_MAX_COMMITS)"; return 1 }
   n=$(gh project item-list 1 --owner sruf79 --limit 1000 --format json 2>/dev/null | board_machbar 2>/dev/null)
   [[ $n == <-> ]] || { print "Board nicht lesbar, im Zweifel fortsetzen (Grund in der Fertig-Datei: ${grund:-keiner})"; return 0 }
   (( n > 0 )) || { print "nichts Machbares mehr (keine Einträge Todo/In Progress)"; return 1 }
@@ -103,6 +103,24 @@ if teile:
 print("keine neuen oder geänderten Ausreißer, keine neu nicht erreichten Oberflächen, keine neuen Original-Symbole")
 sys.exit(1)
 EOF
+}
+
+# Ältere Rundgänge ausdünnen (tests/MAC-MINI.md Abschnitt Rundgang): Ordner
+# <Tour>/<datum>* älter als <Tage> (Standard 56 = 8 Wochen) verlieren Bilder und
+# Logs, die JSON-Dateien bleiben. Ausgenommen sind dauerhafte Ordner mit einer
+# Datei DAUERHAFT darin (Entscheidung des Maintainers vom 15.11.2026: Bestandsaufnahme
+# vom 15.11.2026 und je veröffentlichter Version ein Rundgang, nie löschen) und
+# Verweise (symbolische Links), deren Ziel woanders liegt. Gibt je gelöschtem
+# Ordner eine Zeile aus.
+rundgang_ausduennen() {   # <Tour-Ordner> [<Tage>]
+  emulate -L zsh
+  setopt extendedglob
+  local tour=$1 tage=${2:-56} d
+  for d in $tour/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*(N/m+$tage); do
+    [[ -L $d || -e $d/DAUERHAFT ]] && continue
+    rm -f $d/*.png(N) $d/tour-*.log(N)
+    print -r -- "Rundgang: Bilder in ${d:t} gelöscht (älter als 8 Wochen)"
+  done
 }
 
 # Doku-Prüfung (Entscheidung des Maintainers vom 6.11.2026, Sitzung
@@ -156,4 +174,73 @@ doku_geaendert() {
 doku_stand_merken() {   # nach einer fertigen Prüfung (auch mit eigenen Commits)
   mkdir -p ${DOKU_STAND_DATEI:h}
   git -C $REPO rev-parse main > $DOKU_STAND_DATEI 2>/dev/null
+}
+
+# Nachtlauf: vor dem Start auf Belegung warten (Maintainer 18.11.2026, Wortlaut in ENTSCHEIDUNGEN.md:
+# „warum wartet der nachtlauf bei einer laufenden CI nur 90 minuten und startet einfach dann automatisch wenn
+# die CI fertig ist?“, dann „ja ich folge deinen empfehlungen“; vorher fest 90 Minuten nur auf die CI).
+# Dieselbe Logik nutzt die Wochenprüfung über woche_warten (Maintainer 18.11.2026: „ja die wochenprüfung
+# ebenfalls“), nur mit eigener Grenze.
+#   nachtlauf_warten <Grenze-Epoch> [<Test-Sekunden>] [<Release-Sekunden>] [<Takt-Sekunden>]
+# Rückgabe 0 = frei (starten); 1 = belegt, Grund auf stdout (auslassen). Je Art der Belegung:
+#   CI-Lauf auf dem Runner          bis zur Grenze (nachtlauf.sh: 03:30, wochenpruefung.sh: 10:00)
+#   Testlauf, Thunderbird, Port     ab dem ersten Sehen höchstens 60 Minuten (Worker, Läufe von Hand)
+#   release.sh/publish.sh           ab dem ersten Sehen höchstens 20 Minuten (dauert wenige Minuten)
+#   alles andere                    sofort auslassen: andere Claude-Sitzung (Maintainer 4.11.2026, sein
+#                                   Lauf geht immer vor), Windows-VM, ungespeicherte Änderungen
+# Keine Wartezeit reicht über die Grenze hinaus. Zeit über nl_jetzt(), Takt über sleep (Tests ersetzen beide).
+nl_jetzt() { date +%s }
+nachtlauf_warten() {
+  local grenze=$1 test_max=${2:-3600} rel_max=${3:-1200} takt=${4:-300} grund art bis jetzt
+  local -A gesehen
+  while true; do
+    grund=$(belegt) || return 0
+    jetzt=$(nl_jetzt)
+    case $grund in
+      CI-*) art=ci ;;
+      Testlauf*|Thunderbird\ mit\ Marionette*|Marionette-Port*) art=test ;;
+      release.sh/publish.sh*) art=release ;;
+      *) print -r -- $grund; return 1 ;;
+    esac
+    [[ -z ${gesehen[$art]} ]] && gesehen[$art]=$jetzt
+    case $art in
+      ci) bis=$grenze ;;
+      test) bis=$(( gesehen[test] + test_max )) ;;
+      release) bis=$(( gesehen[release] + rel_max )) ;;
+    esac
+    (( bis > grenze )) && bis=$grenze
+    if (( jetzt >= bis )); then
+      print -r -- "$grund (gewartet bis $(date -r $bis +%H:%M))"
+      return 1
+    fi
+    [[ -n $LOG ]] && log "warte: $grund"
+    sleep $takt
+  done
+}
+
+# Wochen- und Doku-Prüfung (So bzw. Sa 08:00): vor dem Start warten.
+#   woche_warten <Nachtlauf-bis-Epoch> <Grenze-Epoch> [doku]
+# Rückgabe 0 = starten; 1 = auslassen, Grund auf stdout. Zuerst auf einen noch laufenden Nachtlauf bis
+# <Nachtlauf-bis> (09:15, er wird um 09:00 hart beendet). Danach die Wochenprüfung wie der Nachtlauf
+# (nachtlauf_warten bis <Grenze>, Maintainer 18.11.2026: „ja die wochenprüfung ebenfalls“; vorher fest
+# 90 Minuten nur auf die CI). Die Doku-Prüfung (doku) ändert nur .md-Dateien und testet nichts: CI,
+# Testläufe und Windows-VM stören sie nicht, alles andere lässt sie sofort aus (unverändert).
+nachtlauf_aktiv() {
+  local l=$HOME/halo-nacht/lauf.lock
+  [[ -e $l ]] && kill -0 $(<$l) 2>/dev/null
+}
+woche_warten() {
+  local nacht_bis=$1 grenze=$2 doku=$3 grund
+  while nachtlauf_aktiv && (( $(nl_jetzt) < nacht_bis )); do
+    [[ -n $LOG ]] && log "warte: Nachtlauf"
+    sleep 300
+  done
+  nachtlauf_aktiv && { print Nachtlauf; return 1 }
+  if [[ -n $doku ]]; then
+    grund=$(belegt) || return 0
+    [[ $grund == (CI-*|Testlauf*|Thunderbird\ mit\ Marionette|Marionette-Port*|Lauf\ in\ der\ Windows-VM) ]] && return 0
+    print -r -- $grund
+    return 1
+  fi
+  nachtlauf_warten $grenze
 }

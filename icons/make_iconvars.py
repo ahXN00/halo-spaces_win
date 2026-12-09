@@ -9,6 +9,7 @@ die Dateien in der Erweiterung; sie meldet resource://mailcards/ an und lädt
 icon-vars.css als Benutzer-Stylesheet in alle Fenster.
 
 Aufruf: python3 make_iconvars.py   → schreibt ../extension/icons/*.svg und ../extension/icon-vars.css
+        python3 make_iconvars.py --extra → schreibt nur die Zusatzsymbole (EXTRA)
 """
 
 import math
@@ -16,7 +17,7 @@ import os
 import re
 import sys
 
-from make_icons import ICONS, STROKE
+from make_icons import ICONS, PFEILE, STROKE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "extension")
@@ -67,7 +68,8 @@ GLYPHS = {
     "remove": '<path d="M5 12h14"/>',
     "close": '<path d="m6.8 6.8 10.4 10.4M17.2 6.8 6.8 17.2"/>',
     "clear": CIRCLE + '<path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/>',
-    "search": '<circle cx="10.5" cy="10.5" r="6.2"' + F + '/><path d="m15.1 15.1 4.9 4.9"/>',
+    # Lupe fein und ohne getönte Fläche (Farbe grau setzt das Suchfeld)
+    "search": '<circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.1 15.1 4.9 4.9"/>',
     "more": '<circle cx="6" cy="12" r="1.5"' + D + '/><circle cx="12" cy="12" r="1.5"' + D + '/><circle cx="18" cy="12" r="1.5"' + D + '/>',
     "kebab": CIRCLE + '<circle cx="8.3" cy="12" r="1.1"' + D + '/><circle cx="12" cy="12" r="1.1"' + D + '/><circle cx="15.7" cy="12" r="1.1"' + D + '/>',
     "overflow": '<path d="m6.5 7 5 5-5 5M12.5 7l5 5-5 5"/>',
@@ -89,13 +91,18 @@ GLYPHS = {
     "folder": FOLDER,
     "folder-filter": FOLDER + '<path d="M8.5 12.6h7M10 15.6h4"/>',
     "folder-save": FOLDER + '<path d="M12 10.8v5.4M9.6 14l2.4 2.4 2.4-2.4"/>',
+    # freier Platz in „Symbolleiste anpassen“: Pfeile nach außen, dazwischen drei Punkte
+    "flexible-space": '<path d="M6.3 7.8 2.5 12l3.8 4.2M17.7 7.8l3.8 4.2-3.8 4.2"/><circle cx="9" cy="12" r=".95"' + D + '/><circle cx="12" cy="12" r=".95"' + D + '/><circle cx="15" cy="12" r=".95"' + D + '/>',
+    # Ordner komprimieren (Symbolleiste): Ordner, darin zwei flache Pfeile zur Mitte (von oben und unten),
+    # mit Luft dazwischen, damit es nicht wie das Kreuz von Junk wirkt
+    "folder-compact": FOLDER + '<path d="m9.4 10.6 2.6 2 2.6-2M9.4 17.6l2.6-2 2.6 2"/>',
     "rss": body("rss"),
     "newsletter": '<rect x="3.5" y="5" width="17" height="14.5" rx="2.4"' + F + '/><path d="M7 9h10M7 12.3h10M7 15.6h6"/>',
     "reply": body("reply"),
     "reply-all": body("reply-all"),
     "reply-list": body("reply-all"),
     "forward": body("forward"),
-    "redirect": '<path d="m15 5 4 4-4 4"/><path d="M18.7 9H9.5a5 5 0 0 0 0 10H12"/>',
+    "redirect": f'<path d="{PFEILE["redirect"]}"/>',
     "replies": body("reply"),
     "unread": '<circle cx="12" cy="12" r="4.6"' + D + '/>',
     "dot": '<circle cx="12" cy="12" r="3.4"' + D + '/>',
@@ -220,6 +227,56 @@ def svg(name, size=16):
 
 SIZES = {"xs": 8, "sm": 12, "md": 20, "lg": 24}
 
+# Eigene Symbole ohne Gegenstück in Thunderbirds icons.css (keine --icon-Variable,
+# das Design bindet sie direkt ein): Datei → (Zeichnung, Eigengröße, Strich).
+# Strich nach der freigegebenen Vorschau „Symbole: Pfeil und Häkchen“ (15.11.2026):
+# der Doppelpfeil der Auswahlfelder (Wert wählen, wie chevron.up.chevron.down)
+# und das Häkchen im Kästchen so kräftig wie Thunderbirds bisheriges.
+EXTRA = {
+    "chevron-updown-14.svg": ('<path d="m7.5 9.5 4.5-4.5 4.5 4.5M7.5 14.5l4.5 4.5 4.5-4.5"/>', 14, 2.3),
+    "check-box-12.svg": (GLYPHS["check"], 12, 3.4),
+    # „Anhänge anordnen“ im Verfassen-Fenster (Vorschau „Seltene Symbole“, 15.11.2026):
+    # ganz nach vorne/hinten mit Anschlag, zusammenrücken als zwei Pfeile zur Mitte
+    "move-first.svg": ('<path d="M6.5 6v12M16.5 6.5 11 12l5.5 5.5"/>', 16, STROKE),
+    "move-last.svg": ('<path d="M17.5 6v12M7.5 6.5 13 12l-5.5 5.5"/>', 16, STROKE),
+    "move-together.svg": ('<path d="M3.5 12h6M7 9.5 9.5 12 7 14.5M20.5 12h-6M17 9.5 14.5 12l2.5 2.5"/>', 16, STROKE),
+    # Person ganz gefüllt (Teilnehmer-Dialog: Pflicht; Linie = optional)
+    "user-fill.svg": ('<circle cx="12" cy="8.3" r="3.6" fill="context-stroke" fill-opacity="1"/>'
+                      '<path d="M5 19.8c.9-3.7 3.6-5.6 7-5.6s6.1 1.9 7 5.6z" fill="context-stroke" fill-opacity="1"/>', 16, STROKE),
+    # Seltene Symbole Teil 2 (15.11.2026): App-Menü „Get Involved“ (zwei Hände) und „Export for Mobile“
+    # (Telefon mit Pfeil nach oben, wie die Kachel in den Einstellungen als Linie), Leerzustand der
+    # globalen Suche als ruhige Lupe 40 px mit dünnem Strich
+    "handshake.svg": ('<path d="M2.8 11.3 6.4 7.7l2.7.9"/><path d="M21.2 11.3l-3.6-3.6-3.3 1.1-3.7 2.9a1.3 1.3 0 0 0 1.6 2l2-1.4 3.9 3.6"/>'
+                      '<path d="M5.1 13.5l4.7 4.6a1.3 1.3 0 0 0 1.8 0l4.2-3.9"/><path d="M7.6 15.8l1.8-1.7M10 18.1l1.7-1.6"/>', 16, STROKE),
+    "mobile-export.svg": ('<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M12 15.2V8.6M9.4 11.2 12 8.6l2.6 2.6"/>', 16, STROKE),
+    "mobile-export-24.svg": ('<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M12 15.2V8.6M9.4 11.2 12 8.6l2.6 2.6"/>', 24, 1.5),
+    "search-empty-40.svg": (GLYPHS["search"], 40, 1.5),
+    # Expertenseiten (28.11.2026): about:config „Umschalten“ als zwei gegenläufige Pfeile (16 px,
+    # Strich nach Staffel), Hinweis beim Öffnen als ruhiges Warnsymbol 40 px wie die Lupe der leeren Suche
+    "swap.svg": ('<path d="M4.5 8.5h14.6M15.6 5l3.5 3.5-3.5 3.5"/><path d="M19.5 15.5H4.9M8.4 12l-3.5 3.5 3.5 3.5"/>', 16, STROKE),
+    "warning-40.svg": ('<path d="M10.6 4.7a1.6 1.6 0 0 1 2.8 0l7.3 12.9a1.6 1.6 0 0 1-1.4 2.4H4.7a1.6 1.6 0 0 1-1.4-2.4z"/><path d="M12 9.5v4.2"/>'
+                       '<circle cx="12" cy="16.7" r="1"' + D + '/>', 40, 1.5),
+    # Formatleiste der Aufgaben-Beschreibung (22.11.2026): Fett als kräftiges B (Strich 2,4,
+    # die Bildidee „fett“ trägt der Strich), Kursiv als schräger Balken mit Querstrichen,
+    # Unterstrichen als U mit Linie, Listen mit Punkten bzw. kleinen Ziffern (Strich 1,3) vor drei Zeilen
+    "format-bold.svg": ('<path d="M7.5 4.8v14.4h6a3.7 3.7 0 0 0 0-7.4h-6M7.5 11.8h5a3.5 3.5 0 0 0 0-7h-5"/>', 16, 2.4),
+    "format-italic.svg": ('<path d="M10.5 4.8h7M6.5 19.2h7M14 4.8l-4 14.4"/>', 16, STROKE),
+    "format-underline.svg": ('<path d="M7.5 4.5V11a4.5 4.5 0 0 0 9 0V4.5M6 20h12"/>', 16, STROKE),
+    "format-list-bullet.svg": ('<circle cx="5" cy="6.5" r="1.4" fill="context-stroke" fill-opacity="1" stroke="none"/>'
+                               '<circle cx="5" cy="12" r="1.4" fill="context-stroke" fill-opacity="1" stroke="none"/>'
+                               '<circle cx="5" cy="17.5" r="1.4" fill="context-stroke" fill-opacity="1" stroke="none"/>'
+                               '<path d="M9.5 6.5h10M9.5 12h10M9.5 17.5h10"/>', 16, STROKE),
+    "format-list-number.svg": ('<path d="M4.3 5.3 5.6 4.4v4.3M4.2 10.6a1.4 1.3 0 0 1 2.7.4c0 1-2.7 2-2.7 3h2.8M4.2 15.6h2.6l-1.4 1.6a1.2 1.2 0 1 1-1.3 2" stroke-width="1.3"/>'
+                               '<path d="M10.5 6.5h9M10.5 12h9M10.5 17.5h9"/>', 16, STROKE),
+}
+
+
+def svg_extra(glyph, size, width):
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" fill-opacity="context-fill-opacity" '
+        f'stroke="context-stroke" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{glyph}</svg>\n'
+    )
+
 
 def tb_names():
     """(Name, Eigengröße) aller --icon-*-Variablen aus Thunderbirds icons.css (falls angegeben),
@@ -240,7 +297,19 @@ def tb_names():
     return sorted(found.items())
 
 
+def write_extra():
+    folder = os.path.join(OUT, "icons")
+    for file, (glyph, size, width) in EXTRA.items():
+        with open(os.path.join(folder, file), "w") as f:
+            f.write(svg_extra(glyph, size, width))
+
+
 def main():
+    # nur die eigenen Zusatzsymbole schreiben (Ordner bleibt, wie er ist)
+    if "--extra" in sys.argv:
+        write_extra()
+        print(f"{len(EXTRA)} Zusatzsymbole")
+        return
     # Ohne Thunderbirds icons.css fehlen die Größenvarianten (-12, -20, -24 …):
     # dann nicht den vollständigen Satz im Repo durch einen kleineren ersetzen
     if not (TB_ICONS_CSS and os.path.exists(TB_ICONS_CSS)) and "--minimal" not in sys.argv:
@@ -262,6 +331,7 @@ def main():
         with open(os.path.join(folder, file), "w") as f:
             f.write(svg(base, size))
         rules.append(f'  --icon-{tb}: url("resource://mailcards/icons/{file}") !important;')
+    write_extra()
     css = (
         "/* Erzeugt von icons/make_iconvars.py – eigene Symbole statt der Thunderbird-Originale. */\n"
         ":root {\n" + "\n".join(rules) + "\n}\n"

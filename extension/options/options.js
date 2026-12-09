@@ -174,6 +174,14 @@ async function render() {
         }
         control.value = String(settings[row.key]);
         if (control.selectedIndex < 0) control.selectedIndex = 0;
+        // fünfter Platz: Bereich einer Erweiterung nur wählbar, wenn eine installiert ist
+        if (row.key == "fifthSpace" && !(settings.fifthSpaceAddons || []).length) {
+          const opt = control.querySelector('option[value="addon"]');
+          if (opt) {
+            opt.disabled = true;
+            opt.textContent += ` (${t("none installed")})`;
+          }
+        }
         const numeric = typeof (row.options || [])[0] == "number";
         control.addEventListener("change", () => save(numeric ? Number(control.value) : control.value));
       } else if (row.type == "place") {
@@ -293,15 +301,30 @@ async function render() {
         control = input;
       } else if (row.type == "textarea") {
         const area = el("textarea", { id, value: settings[row.key], placeholder: row.placeholder, spellcheck: false });
+        // jede Eingabe sofort an die Erweiterung: werden die Einstellungen gleich nach dem Tippen geschlossen,
+        // kommt beim Schließen der Seite kein Aufruf mehr an, die letzte Eingabe ginge verloren. Nur der Hinweis
+        // „saved“ wartet auf eine Tipp-Pause (der Kalender zeichnet seinerseits erst nach einer Pause neu)
         let timer = null;
         area.addEventListener("input", () => {
+          const value = area.value;
+          api.setSetting(row.key, value).then(() => (settings[row.key] = value), () => {});
           clearTimeout(timer);
-          timer = setTimeout(() => save(area.value), 500);
+          timer = setTimeout(() => {
+            flash(badge);
+            updateDependent();
+          }, 500);
         });
         const node = el("div", { class: "row block", id: `row-${row.key}` }, text, area);
         section.append(node);
         if (row.showIf) dependent.push({ row, node });
         continue;
+      } else if (row.type == "action") {
+        // einmalige Handlung (z. B. Reihenfolge zurücksetzen): Knopf, kein gespeicherter Wert
+        control = el("button", { id, type: "button", textContent: row.button });
+        control.addEventListener("click", async () => {
+          await api.setSetting(row.key, true);
+          flash(badge);
+        });
       } else {
         control = el("input", { id, type: "checkbox", class: "switch", checked: !!settings[row.key], role: "switch" });
         control.addEventListener("change", () => save(control.checked));
@@ -310,8 +333,7 @@ async function render() {
       section.append(node);
       if (row.showIf) dependent.push({ row, node });
     }
-    // Abschnitt ohne sichtbare Zeile (z. B. „Spaces“, solange die Reihenfolge
-    // nicht eigen ist) nicht als leere Überschrift zeigen (GitHub #58)
+    // Abschnitt ohne sichtbare Zeile nicht als leere Überschrift zeigen (GitHub #58)
     if (!section.children.length) continue;
     if (opts.collapsed) {
       // eingeklappt: Überschrift als Knopf mit Pfeil
@@ -330,9 +352,10 @@ async function render() {
   updateDependent(false);
 }
 
-// Treffer aus der Suche der Einstellungen (#s-<key>): Option zeigen und kurz hervorheben
+// Treffer aus der Suche der Einstellungen (#s-<key>, beim wiederholten „Show“ derselben
+// Option #s-<key>~): Option zeigen und kurz hervorheben
 function showFound() {
-  const row = document.getElementById(`row-${location.hash.slice(3)}`);
+  const row = document.getElementById(`row-${location.hash.slice(3).replace(/~$/, "")}`);
   if (!location.hash.startsWith("#s-") || !row) return;
   // eingeklappter Abschnitt bzw. ausgeblendete Zeile: aufklappen
   const section = row.closest("section");
@@ -345,6 +368,32 @@ function showFound() {
   row.classList.remove("found");
   row.offsetWidth; // Hervorhebung neu starten
   row.classList.add("found");
+  keepCentered(row);
+}
+
+// Beim ersten „Show“ legt halo.spaces die Seite gerade erst an; ihre Höhe kann
+// nach dem Sprung ankommen (Linux) – die Zeile stand dann halb über dem oberen
+// Rand. Ändert sich die Höhe kurz danach, die Zeile erneut mittig zeigen, bis
+// der Nutzer selbst scrollt oder klickt
+let stopCentering = null;
+function keepCentered(row) {
+  stopCentering?.();
+  const recenter = () => {
+    const box = row.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) {
+      row.scrollIntoView({ block: "center" });
+    }
+  };
+  const user = ["wheel", "keydown", "pointerdown", "touchstart"];
+  const timer = setTimeout(() => stopCentering?.(), 2000);
+  stopCentering = () => {
+    clearTimeout(timer);
+    window.removeEventListener("resize", recenter);
+    user.forEach(type => window.removeEventListener(type, stopCentering, true));
+    stopCentering = null;
+  };
+  window.addEventListener("resize", recenter);
+  user.forEach(type => window.addEventListener(type, stopCentering, true));
 }
 window.addEventListener("hashchange", showFound);
 

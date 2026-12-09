@@ -12,6 +12,9 @@
 # Entscheidung des Maintainers vom 7.11.2026). Fehler dabei nur melden, nie zurückrollen.
 # Danach freigegebene Pull Requests schließen (tests/pr-schliessen.sh, nur Einträge aus
 # tests/pr-freigaben.txt; Entscheidung vom 9.11.2026). Fehler ebenso nur melden.
+# Zuletzt das Board: Einträge, deren Commits im Release stecken, auf Done (tests/board-nach-release.zsh, 18.11.2026);
+# danach im Hintergrund die automatische Abnahme der Design-Einträge (tests/abnahme-nach-release.zsh, 20.11.2026) und,
+# sobald sie fertig ist, das Aufräumen aller offenen Einträge und Issues (tests/aufraeumen-nach-release.zsh, 21.11.2026).
 #   ./publish.sh --trocken 3.21.0   nur diese Schritte proben (vorheriges Tag..v3.21.0), nichts schließen
 set -e
 ROOT="${0:A:h}"
@@ -37,6 +40,12 @@ if [[ "$1" == --trocken ]]; then
   issues_schliessen "$2" --trocken || RC=$?
   echo "Pull Requests (Freigabeliste):"
   HALO_REPO="$ROOT" zsh "$ROOT/tests/pr-schliessen.sh" "$2" --trocken || RC=1
+  echo "Board (tests/board-nach-release.zsh --probe):"
+  HALO_REPO="$ROOT" zsh "$ROOT/tests/board-nach-release.zsh" --probe "$2" || RC=1
+  echo "Abnahme (tests/abnahme-nach-release.zsh, startet nach dem echten Release im Hintergrund; --probe):"
+  HALO_REPO="$ROOT" zsh "$ROOT/tests/abnahme-nach-release.zsh" --probe "$2" || true
+  echo "Aufräumen (tests/aufraeumen-nach-release.zsh, startet nach der Abnahme im Hintergrund; --probe):"
+  HALO_REPO="$ROOT" zsh "$ROOT/tests/aufraeumen-nach-release.zsh" --probe "$2" | tail -1 || true
   exit $RC
 fi
 VERSION="$1"
@@ -66,6 +75,16 @@ for addon in json.load(open("updates.json"))["addons"].values():
 PY
 )
 [[ "$LOCAL" == "$LISTED" ]] || { echo "Hash in updates.json passt nicht zum Paket (Paket neu gebaut?) – ./release.sh $VERSION erneut"; exit 1; }
+# Release aus eigenem Worktree (nur mit HALO_RELEASE_WORKTREE=1, tests/release-worktree.zsh): eigener Worktree auf
+# origin/main, außer den Release-Dateien nichts geändert; gepusht wird dann über den Upstream origin/main
+PUSH=(git -c http.postBuffer=157286400 push -q)
+if [[ "$HALO_RELEASE_WORKTREE" == 1 ]]; then
+  zsh tests/release-worktree.zsh pruefen --release-dateien || exit 1
+  PUSH=(git -c http.postBuffer=157286400 -c push.default=upstream push -q)
+else
+  # Standardweg: der Push nähme alle lokalen Commits mit, daher nur Release-Dateien über origin/main erlauben
+  zsh tests/release-worktree.zsh haupt || exit 1
+fi
 
 # Bericht für den Morgen: wird am Ende geschrieben, auch wenn etwas schiefgeht
 BERICHTE="$HOME/halo-berichte"
@@ -105,8 +124,10 @@ if [[ -n "$OTHER" ]]; then
 fi
 git add -- "${RELEASE_FILES[@]}"
 git commit -q -m "halo.spaces $VERSION" -- "${RELEASE_FILES[@]}" || true
-git -c http.postBuffer=157286400 push -q
-STATUS+=("gepusht: $(git rev-parse --short HEAD) auf $(git rev-parse --abbrev-ref HEAD)")
+"${PUSH[@]}"
+WT_VERMERK=""
+if [[ "$HALO_RELEASE_WORKTREE" == 1 ]]; then WT_VERMERK=" (Worktree $ROOT, Upstream origin/main)"; fi   # kein && in der Ersetzung: unter set -e brach das Skript sonst nach dem Push ab
+STATUS+=("gepusht: $(git rev-parse --short HEAD) auf $(git rev-parse --abbrev-ref HEAD)$WT_VERMERK")
 "$GH" release create "v$VERSION" "$XPI" --repo "$GITHUB_REPO" --title "$VERSION" --notes-file "$NOTES"
 STATUS+=("GitHub-Release v$VERSION angelegt: https://github.com/$GITHUB_REPO/releases/tag/v$VERSION")
 
@@ -206,4 +227,26 @@ else
   echo "FEHLER: Pull Requests aus tests/pr-freigaben.txt ließen sich nicht (alle) schließen – von Hand nachholen"
   STATUS+=("FEHLER bei den Pull Requests der Freigabeliste (von Hand nachholen): $(echo "$PRS" | tr '\n' ';' | sed 's/;$//; s/;/; /g')")
 fi
+
+# Board: offene Einträge, deren Commits in diesem Release stecken, auf Done setzen und archivieren
+# (tests/board-nach-release.zsh, Maintainer 18.11.2026); Zweifelsfälle nach ~/halo-aufgaben/board-nach-release-zweifel.md.
+# Hält das Release nie auf; Probleme meldet das Skript selbst an neon (im Bericht ohne das Wort FEHLER, sonst hielte
+# der Morgenbrief das Release für gescheitert)
+BNR=$(HALO_REPO="$ROOT" zsh "$ROOT/tests/board-nach-release.zsh" "$VERSION" 2>&1) || true
+echo "$BNR"
+STATUS+=("$(echo "${BNR:-Board nach Release: keine Ausgabe}" | tail -1 | sed 's/FEHLER/Fehler/g')")
+
+# Automatische Abnahme der Design-Einträge „zur Abnahme“ (Maintainer 20.11.2026: „Nein wir brauchen hier eine automatische
+# abnahme nach jedem release.“): läuft abgekoppelt im Hintergrund, publish.sh wartet nicht; Abgenommenes schließt das
+# Skript danach selbst (board-nach-release.zsh --nur-abgenommen). Hält das Release nie auf
+ABN=$(HALO_REPO="$ROOT" zsh "$ROOT/tests/abnahme-nach-release.zsh" --hintergrund "$VERSION" 2>&1) || true
+echo "$ABN"
+STATUS+=("$(echo "${ABN:-Abnahme nach Release: keine Ausgabe}" | tail -1 | sed 's/FEHLER/Fehler/g')")
+
+# Aufräumen nach dem Release (Maintainer 21.11.2026: „wir brauchen einen automatismus der nach jedem release erneut mit
+# einem opus agenten durch alle einträge auf dem board geht und schliesst was geht“): abgekoppelt, wartet selbst, bis die
+# Abnahme fertig ist; Opus belegt je offenem Board-Eintrag und Issue, das Skript schließt nur Belegtes. Hält das Release nie auf
+AUF=$(HALO_REPO="$ROOT" zsh "$ROOT/tests/aufraeumen-nach-release.zsh" --hintergrund "$VERSION" 2>&1) || true
+echo "$AUF"
+STATUS+=("$(echo "${AUF:-Aufräumen nach Release: keine Ausgabe}" | tail -1 | sed 's/FEHLER/Fehler/g')")
 exit 0

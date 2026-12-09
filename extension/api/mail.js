@@ -42,7 +42,12 @@ const UndoSend = {
       this.hold(win, msgType);
     };
     win.addEventListener("compose-send-message", onSend, true);
-    cleanups?.add(() => win.removeEventListener("compose-send-message", onSend, true));
+    // (Merkmal mit weg: sonst hängte sich die neue Fassung nach einem Update ohne Neustart in ein offenes
+    // Verfassen-Fenster nicht mehr ein, die Mail ging dort ohne Wartezeit hinaus)
+    cleanups?.add(() => {
+      win.removeEventListener("compose-send-message", onSend, true);
+      delete win.__mcUndoSend;
+    });
   },
   setVisible(win, visible) {
     try {
@@ -101,13 +106,21 @@ const UndoSend = {
       return;
     }
     this.quitObserver = {
-      observe: async subject => {
+      observe: async (subject, topic, data) => {
         if (!this.pending.size) {
           return;
         }
-        subject.QueryInterface(Ci.nsISupportsPRBool).data = true;
+        // hat schon jemand das Beenden abgebrochen, nichts tun (die Mail
+        // wartet weiter, Thunderbird bleibt offen)
+        const cancel = subject.QueryInterface(Ci.nsISupportsPRBool);
+        if (cancel.data) {
+          return;
+        }
+        cancel.data = true;
+        // Neustart (Update installieren) bleibt ein Neustart
+        const mode = Ci.nsIAppStartup.eAttemptQuit | (data == "restart" ? Ci.nsIAppStartup.eRestart : 0);
         await Promise.all([...this.pending.keys()].map(w => this.send(w)));
-        Services.tm.dispatchToMainThread(() => Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit));
+        Services.tm.dispatchToMainThread(() => Services.startup.quit(mode));
       },
     };
     Services.obs.addObserver(this.quitObserver, "quit-application-requested");
@@ -159,6 +172,19 @@ const UndoSend = {
 // schiebt fällige Mails in den Postausgang, Thunderbird sendet sie dann.
 // Läuft Thunderbird zur Zeit nicht, geht die Mail beim nächsten Start hinaus.
 const SEND_AT = "x-halo-send-at";
+// Postausgang im Hintergrund senden wie Thunderbird selbst: dessen
+// automatischer Weg (nsMsgSendLater, Zeitgeber nach „Nachricht im Postausgang
+// abgelegt“) überspringt Mails mit dem Flag „Queued“, also die mit
+// Thunderbirds „Später senden“ absichtlich zurückgehaltenen. SendUnsentMessages()
+// gilt dagegen als vom Nutzer ausgelöst und sendet den ganzen Postausgang mit.
+function sendOutboxInBackground() {
+  const outbox = MailServices.accounts.localFoldersServer?.rootFolder?.getFolderWithFlags(Ci.nsMsgFolderFlags.Queue);
+  if (!outbox || Services.io.offline) {
+    return;
+  }
+  Cc["@mozilla.org/messengercompose/sendlater;1"].getService(Ci.nsIMsgSendLater)
+    .QueryInterface(Ci.nsIFolderListener).onMessageAdded(outbox, null);
+}
 const SendLater = {
   timer: null,
   ensureHeaderIndexed() {
@@ -268,10 +294,12 @@ const SendLater = {
       setTimeout(() => this.start(), 3000); // Hauptfenster noch nicht offen
       return;
     }
-    this.timer = win.setInterval(() => this.check(), 30 * 1000);
-    win.setTimeout(() => this.check(true), 5000);
+    // Modul-Zeitgeber: ein Fenster-Zeitgeber endete mit diesem Hauptfenster,
+    // auch wenn ein anderes offen bleibt – und start() setzte ihn nie wieder auf
+    this.timer = setInterval(() => this.check(), 30 * 1000);
+    setTimeout(() => this.check(true), 5000);
     enhancer?.restorers.push(() => {
-      win.clearInterval(this.timer);
+      clearInterval(this.timer);
       this.timer = null;
     });
   },
@@ -321,7 +349,8 @@ const SendLater = {
         const due = [];
         for (const hdr of db.enumerateMessages()) {
           const at = Number(hdr.getStringProperty(SEND_AT));
-          if (at && at <= now && !(hdr.flags & Ci.nsMsgMessageFlags.Expunged)) {
+          // IMAPDeleted: IMAP „nur als gelöscht markieren“ lässt den gesendeten Entwurf mit diesem Merkmal stehen
+          if (at && at <= now && !(hdr.flags & (Ci.nsMsgMessageFlags.Expunged | Ci.nsMsgMessageFlags.IMAPDeleted))) {
             due.push(hdr);
           }
         }
@@ -332,27 +361,122 @@ const SendLater = {
         if (!outbox) {
           break;
         }
-        await new Promise(resolve => {
-          MailServices.copy.copyMessages(folder, due, outbox, true, {
-            QueryInterface: ChromeUtils.generateQI(["nsIMsgCopyServiceListener"]),
-            onStartCopy() {},
-            onProgress() {},
-            setMessageKey() {},
-            getMessageId() {
-              return null;
-            },
-            onStopCopy: () => resolve(),
-          }, null, false);
-        });
-        moved += due.length;
+        // Nicht unverändert verschieben: Thunderbirds Postausgang (nsMsgSendLater)
+        // entfernt beim Senden nur seine eigenen Kopfzeilen, X-Halo-Send-At ginge
+        // mit an die Empfänger. Deshalb jede Mail ohne sie in den Postausgang
+        // schreiben und erst danach den Entwurf löschen.
+        const done = [];
+        for (const hdr of due) {
+          try {
+            if (await this.queueWithoutHeader(hdr, outbox)) {
+              done.push(hdr);
+              // gleich als erledigt vermerken: scheitert das Löschen unten, ginge die Mail sonst in der nächsten Runde erneut
+              hdr.setStringProperty(SEND_AT, "");
+            }
+          } catch (e) {
+            log("send later queue error", e);
+          }
+        }
+        if (done.length) {
+          try {
+            folder.deleteMessages(done, null, true, false, null, false);
+          } catch (e) {
+            log("send later delete error", e); // Entwurf bleibt liegen, ist aber nicht mehr fällig
+          }
+        }
+        moved += done.length;
       }
       if (moved) {
-        Services.wm.getMostRecentWindow("mail:3pane")?.SendUnsentMessages?.();
+        sendOutboxInBackground();
       }
     } catch (e) {
       log("send later check error", e);
     } finally {
       this.busy = false;
+    }
+  },
+  // Rohtext einer Mail als Byte-String (auch IMAP-Entwürfe, Thunderbird holt sie)
+  readRaw(hdr) {
+    const uri = hdr.folder.getUriForMsg(hdr);
+    return new Promise((resolve, reject) => {
+      let raw = "";
+      MailServices.messageServiceFromURI(uri).streamMessage(uri, {
+        QueryInterface: ChromeUtils.generateQI(["nsIStreamListener", "nsIRequestObserver"]),
+        onStartRequest() {},
+        onDataAvailable(request, stream, offset, count) {
+          const input = Cc["@mozilla.org/binaryinputstream;1"].createInstance(Ci.nsIBinaryInputStream);
+          input.setInputStream(stream);
+          raw += input.readBytes(count);
+        },
+        onStopRequest(request, status) {
+          if (Components.isSuccessCode(status)) {
+            resolve(raw);
+          } else {
+            reject(new Error(`stream 0x${(status >>> 0).toString(16)}`));
+          }
+        },
+      }, null, null, false, "", false);
+    });
+  },
+  // Kopfteil ohne X-Halo-Send-At (samt Folgezeilen) und ohne Thunderbirds
+  // Ablagezeilen (Umschlag „From “, X-Mozilla-Status), die neu gesetzt werden
+  stripHeader(raw) {
+    // Kopfteil samt Zeilenende der letzten Kopfzeile, Rumpf ab der Leerzeile
+    const gap = /\r?\n\r?\n/.exec(raw);
+    const end = gap ? gap.index + gap[0].indexOf("\n") + 1 : raw.length;
+    const head = raw.slice(0, end);
+    const body = raw.slice(end);
+    const out = [];
+    let drop = false;
+    for (const line of head.split(/(?<=\n)/)) {
+      if (/^[ \t]/.test(line)) {
+        if (!drop) {
+          out.push(line);
+        }
+        continue;
+      }
+      drop = !out.length && line.startsWith("From ") || /^(x-halo-send-at|x-mozilla-status2?)\s*:/i.test(line);
+      if (!drop) {
+        out.push(line);
+      }
+    }
+    return out.join("") + body;
+  },
+  // eine fällige Mail ohne die eigene Kopfzeile in den Postausgang (wie
+  // Thunderbirds Senden im Hintergrund: Umschlag, ohne Flag „Queued“ – das
+  // tragen nur mit „Später senden“ zurückgehaltene Mails, die liegen bleiben)
+  async queueWithoutHeader(hdr, outbox) {
+    const raw = this.stripHeader(await this.readRaw(hdr));
+    if (!/\n\r?\n/.test(raw)) {
+      return false; // kein vollständiger Kopfteil gelesen, Entwurf bleibt
+    }
+    const date = new Date().toUTCString();
+    const data = `From - ${date}\r\nX-Mozilla-Status: 0000\r\nX-Mozilla-Status2: 00000000\r\n` + raw;
+    const file = Services.dirsvc.get("TmpD", Ci.nsIFile);
+    file.append("halo-sendlater.eml");
+    file.createUnique(Ci.nsIFile.NORMAL_FILE_TYPE, 0o600);
+    try {
+      const os = Cc["@mozilla.org/network/file-output-stream;1"].createInstance(Ci.nsIFileOutputStream);
+      os.init(file, -1, 0o600, 0);
+      os.write(data, data.length);
+      os.close();
+      const ok = await new Promise(resolve => {
+        MailServices.copy.copyFileMessage(file, outbox, null, false, 0, "", {
+          QueryInterface: ChromeUtils.generateQI(["nsIMsgCopyServiceListener"]),
+          onStartCopy() {},
+          onProgress() {},
+          setMessageKey() {},
+          getMessageId() {
+            return null;
+          },
+          onStopCopy: status => resolve(Components.isSuccessCode(status)),
+        }, null);
+      });
+      return ok;
+    } finally {
+      try {
+        file.remove(false);
+      } catch {} // gewollt: Datei schon entfernt
     }
   },
   outbox() {
@@ -539,16 +663,27 @@ const Remind = {
         getMessageId() {
           return null;
         },
-        onStopCopy: () => resolve(),
+        // Erfolg melden: ein abgelehntes Verschieben darf die Erinnerung nicht löschen
+        onStopCopy: status => resolve(Components.isSuccessCode(status)),
       }, null, false);
     });
   },
   async remind(hdrs, when) {
-    const list = this.list().filter(e => !hdrs.some(h => h.messageId == e.id));
+    const before = this.list();
+    const list = before.filter(e => !hdrs.some(h => h.messageId == e.id));
     const bySrc = new Map();
     for (const hdr of hdrs) {
       const dest = await this.folderFor(hdr);
-      if (!dest || dest == hdr.folder) {
+      if (!dest) {
+        continue;
+      }
+      if (dest == hdr.folder) {
+        // liegt schon im Ordner „Erinnern“: nur die Zeit neu, Herkunft bleibt
+        // (sonst fiel die Erinnerung weg und die Mail kam nie zurück)
+        const prev = before.find(e => e.id == hdr.messageId);
+        if (prev) {
+          list.push({ ...prev, at: when.getTime() });
+        }
         continue;
       }
       list.push({ id: hdr.messageId, at: when.getTime(), back: hdr.folder.URI, folder: dest.URI, subject: hdr.mime2DecodedSubject || "" });
@@ -572,10 +707,11 @@ const Remind = {
       setTimeout(() => this.start(), 3000);
       return;
     }
-    this.timer = win.setInterval(() => this.check(), 30 * 1000);
-    win.setTimeout(() => this.check(), 6000);
+    // Modul-Zeitgeber (wie bei SendLater.start)
+    this.timer = setInterval(() => this.check(), 30 * 1000);
+    setTimeout(() => this.check(), 6000);
     enhancer?.restorers.push(() => {
-      win.clearInterval(this.timer);
+      clearInterval(this.timer);
       this.timer = null;
     });
   },
@@ -591,18 +727,38 @@ const Remind = {
       if (!due.length) {
         return;
       }
-      const rest = list.filter(e => e.at > now);
+      // erledigte bzw. aufgegebene Einträge; gespeichert wird am Ende auf den
+      // dann aktuellen Stand – Erinnerungen, die während des Zurückholens
+      // dazukommen, bleiben so erhalten
+      const key = e => `${e.id}\n${e.at}`;
+      const done = new Set();
       for (const e of due) {
         let folder, back;
         try {
           folder = MailServices.folderLookup.getFolderForURL(e.folder);
           back = MailServices.folderLookup.getFolderForURL(e.back);
         } catch {} // gewollt: Ordner gibt es nicht mehr, Eintrag fällt weg
+        // höchstens einen Tag lang weiter versuchen (Mail noch nicht da bzw.
+        // Zurückschieben vom Server abgelehnt), danach aufgeben
+        const giveUp = now - e.at >= 24 * 60 * 60 * 1000;
         const hdr = folder?.msgDatabase?.getMsgHdrForMessageID(e.id);
         if (!hdr || !back) {
-          // noch nicht da (Server) – höchstens einen Tag lang weiter versuchen
-          if (now - e.at < 24 * 60 * 60 * 1000) {
-            rest.push(e);
+          // noch nicht da: bei IMAP ohne Offline-Synchronisierung kennt die
+          // Datenbank des Ordners die Mail erst nach einem Abruf – den Ordner
+          // darum abrufen, je Ordner höchstens alle 5 Minuten
+          if (folder && back && !giveUp) {
+            const last = (this.fetched ??= new Map()).get(e.folder) || 0;
+            if (now - last >= 5 * 60 * 1000) {
+              this.fetched.set(e.folder, now);
+              try {
+                folder.updateFolder(null);
+              } catch (err) {
+                log("remind fetch error", err);
+              }
+            }
+          }
+          if (giveUp) {
+            done.add(key(e));
           }
           continue;
         }
@@ -610,10 +766,19 @@ const Remind = {
         // übernimmt die Markierung beim Kopieren)
         folder.markMessagesRead([hdr], false);
         await new Promise(r => setTimeout(r, 500));
-        await this.move(folder, [hdr], back);
+        if (!(await this.move(folder, [hdr], back))) {
+          // vom Server abgelehnt: Eintrag bleibt, die nächste Prüfung versucht
+          // es wieder (höchstens einen Tag lang, siehe oben)
+          log("remind move failed", e.back);
+          if (giveUp) {
+            done.add(key(e));
+          }
+          continue;
+        }
+        done.add(key(e));
         this.notify(e);
       }
-      this.save(rest);
+      this.save(this.list().filter(e => !done.has(key(e))));
     } catch (err) {
       log("remind check error", err);
     } finally {
@@ -629,6 +794,13 @@ const Remind = {
     } catch (e) {
       debugLog("remind alert", String(e).slice(0, 120));
     }
+  },
+  // nur bei Mails, die man verschieben kann (nicht in Entwürfen, Vorlagen,
+  // Postausgang oder Newsgruppen) – Kontextmenü und Menüleiste gleich
+  canRemind(hdrs) {
+    const F = Ci.nsMsgFolderFlags;
+    const list = [...(hdrs || [])];
+    return list.length > 0 && !list.some(h => !h.folder || h.folder.isSpecialFolder(F.Drafts | F.Queue | F.Templates, true) || h.folder.server?.type == "nntp");
   },
   // Kontextmenü der Mailliste: Untermenü „Erinnern“ nach „Markieren“
   hookMenu(doc) {
@@ -659,14 +831,11 @@ const Remind = {
         return it;
       }));
     });
-    // nur bei Mails, die man verschieben kann (nicht in Entwürfen/Postausgang)
     const onShow = event => {
       if (event.target != popup) {
         return;
       }
-      const hdrs = win.gDBView?.getSelectedMsgHdrs?.() || [];
-      const F = Ci.nsMsgFolderFlags;
-      menu.hidden = !hdrs.length || [...hdrs].some(h => !h.folder || h.folder.isSpecialFolder(F.Drafts | F.Queue | F.Templates, true) || h.folder.server?.type == "nntp");
+      menu.hidden = !this.canRemind(win.gDBView?.getSelectedMsgHdrs?.() || []);
     };
     popup.addEventListener("popupshowing", onShow);
     this.start();
@@ -681,12 +850,21 @@ const Remind = {
 // Eigene Mails, auf die nach 3 Tagen (bis 14) noch keine Antwort kam, zeigt
 // halo.spaces als Hinweis über dem Posteingang: „Keine Antwort: „Betreff“ an
 // Anna“ – „Nachfassen“ öffnet die Antwort an dieselben Empfänger, ✕ blendet
-// ihn für diese Mail aus. Geantwortet = irgendeine Mail in einem Posteingang
-// der letzten 30 Tage verweist auf sie (References/In-Reply-To).
+// ihn für diese Mail aus. Geantwortet = eine fremde Mail in irgendeinem Ordner
+// (auch Archiv, per Filter verschoben, Papierkorb; nicht Spam) verweist auf sie
+// (References/In-Reply-To).
+// Die Suche läuft im Hintergrund in Häppchen von höchstens 10 ms, damit
+// große Postfächer die Oberfläche nicht anhalten; fremde Ordner liest sie nur,
+// solange es offene eigene Mails gibt, und hört auf, sobald alle beantwortet
+// sind. (Thunderbird schließt selten benutzte Ordner-Datenbanken selbst wieder.)
 const FOLLOWUP_PREF = "extensions.mailcards.followUp"; // Schalter „Follow-Up Suggestions“
 const FOLLOWUP_DISMISSED_PREF = "extensions.mailcards.followUpDismissed";
 const FollowUp = {
-  cache: null,
+  cache: null, // { time, hdr } – Ergebnis der letzten Suche
+  running: null, // laufende Suche (Promise)
+  gen: 0, // zählt Suchen; ein veraltetes Ergebnis wird verworfen
+  windows: new Set(), // Mailansichten mit Hinweis
+  listener: null,
   dismissed() {
     try {
       return new Set(JSON.parse(Services.prefs.getStringPref(FOLLOWUP_DISMISSED_PREF, "[]")));
@@ -697,57 +875,172 @@ const FollowUp = {
   dismiss(id) {
     const set = [...this.dismissed(), id].slice(-300);
     Services.prefs.setStringPref(FOLLOWUP_DISMISSED_PREF, JSON.stringify(set));
-    this.cache = null;
+    this.invalidate(false);
   },
-  // die neueste unbeantwortete eigene Mail (oder null); höchstens alle 10 Minuten neu
-  candidate() {
-    if (this.cache && Date.now() - this.cache.time < 10 * 60 * 1000) {
-      return this.cache.hdr;
+  // Mail noch vorhanden (nicht gelöscht, verschoben oder inzwischen beantwortet)?
+  alive(hdr) {
+    try {
+      const db = hdr.folder?.msgDatabase;
+      return !!db && db.containsKey(hdr.messageKey) && db.getMsgHdrForKey(hdr.messageKey).messageId == hdr.messageId &&
+        !(hdr.flags & Ci.nsMsgMessageFlags.Replied);
+    } catch {
+      return false;
     }
+  },
+  // Ergebnis verwerfen; mit render=true alle Hinweise neu (Suche startet dabei)
+  invalidate(render = true) {
+    this.cache = null;
+    this.gen++;
+    if (render) {
+      this.renderAll();
+    }
+  },
+  renderAll() {
+    for (const a3 of this.windows) {
+      if (a3.closed) {
+        this.windows.delete(a3);
+      } else {
+        a3.setTimeout(() => this.render(a3), 0);
+      }
+    }
+  },
+  // die neueste unbeantwortete eigene Mail (oder null) aus dem Puffer; ist er
+  // älter als 10 Minuten oder leer, startet im Hintergrund eine neue Suche
+  current() {
+    const c = this.cache;
+    if (!c || Date.now() - c.time >= 10 * 60 * 1000) {
+      this.refresh();
+    }
+    return c?.hdr && this.alive(c.hdr) ? c.hdr : null;
+  },
+  refresh() {
+    if (this.running) {
+      return;
+    }
+    const gen = this.gen;
+    const done = hdr => {
+      if (gen == this.gen) {
+        this.cache = { time: Date.now(), hdr };
+      }
+    };
+    this.running = this.scan().then(done, e => {
+      log("follow up error", e);
+      done(null);
+    }).finally(() => {
+      this.running = null;
+      this.renderAll();
+    });
+  },
+  async scan() {
     const F = Ci.nsMsgFolderFlags;
     const now = Date.now() * 1000; // PRTime
     const DAY = 24 * 60 * 60 * 1000 * 1000;
-    const answered = new Set();
     const mine = new Set([...MailServices.accounts.allIdentities].map(i => (i.email || "").toLowerCase()).filter(Boolean));
-    const sent = [];
-    for (const server of MailServices.accounts.allServers) {
-      let root;
-      try {
-        root = server.rootFolder;
-      } catch {
-        continue;
+    const addr = s => (String(s || "").toLowerCase().match(/[^<\s",]+@[^>\s",]+/) || [""])[0];
+    let slice = Date.now();
+    const breathe = async () => {
+      if (Date.now() - slice > 10) {
+        await new Promise(resolve => Services.tm.idleDispatchToMainThread(resolve, 100));
+        slice = Date.now();
       }
-      for (const folder of root.descendants) {
-        const inbox = folder.getFlag(F.Inbox), isSent = folder.getFlag(F.SentMail);
-        if (!inbox && !isSent) {
-          continue;
+    };
+    const folders = [];
+    for (const server of MailServices.accounts.allServers) {
+      try {
+        folders.push(...server.rootFolder.descendants);
+      } catch {} // gewollt: Konto ohne lesbare Ordner überspringen
+    }
+    const db = folder => {
+      try {
+        return folder.msgDatabase;
+      } catch {
+        return null;
+      }
+    };
+    // 1. eigene Mails von vor 3 bis 14 Tagen aus „Gesendet“
+    const dismissed = this.dismissed();
+    const others = h => (h.recipients + "," + h.ccList).split(",").some(a => {
+      const m = addr(a);
+      return m && !mine.has(m);
+    });
+    const open = new Map(); // Message-ID → Kopf
+    let oldest = Infinity;
+    for (const folder of folders.filter(f => f.getFlag(F.SentMail))) {
+      for (const hdr of db(folder)?.enumerateMessages() || []) {
+        const age = now - hdr.date;
+        if (age >= 3 * DAY && age <= 14 * DAY && hdr.messageId && !dismissed.has(hdr.messageId) &&
+            !(hdr.flags & Ci.nsMsgMessageFlags.Replied) && others(hdr)) {
+          open.set(hdr.messageId, hdr);
+          oldest = Math.min(oldest, hdr.date);
         }
-        let db;
-        try {
-          db = folder.msgDatabase;
-        } catch {
-          continue;
-        }
-        for (const hdr of db.enumerateMessages()) {
-          if (inbox && now - hdr.date < 30 * DAY) {
-            for (let i = 0; i < hdr.numReferences; i++) {
-              answered.add(hdr.getStringReference(i));
-            }
-          } else if (isSent && now - hdr.date >= 3 * DAY && now - hdr.date <= 14 * DAY) {
-            sent.push(hdr);
-          }
-        }
+        await breathe();
       }
     }
-    const dismissed = this.dismissed();
-    const others = h => (h.recipients + "," + h.ccList).toLowerCase().split(",").some(a => {
-      const m = a.match(/[^<\s"]+@[^>\s"]+/);
-      return m && !mine.has(m[0]);
-    });
-    const open = sent.filter(h => !answered.has(h.messageId) && !dismissed.has(h.messageId) &&
-      !(h.flags & Ci.nsMsgMessageFlags.Replied) && others(h)).sort((a, b) => b.date - a.date);
-    this.cache = { time: Date.now(), hdr: open[0] || null };
-    return this.cache.hdr;
+    // 2. Antworten in allen übrigen Ordnern, Posteingänge zuerst; nur Mails ab
+    // einem Tag vor der ältesten offenen (Antworten sind jünger) und nicht von mir
+    const skip = F.SentMail | F.Drafts | F.Templates | F.Queue | F.Junk | F.Virtual | F.ImapNoselect;
+    const rest = folders.filter(f => !f.isServer && !(f.flags & skip))
+      .sort((a, b) => Number(b.getFlag(F.Inbox)) - Number(a.getFlag(F.Inbox)));
+    for (const folder of rest) {
+      if (!open.size) {
+        break;
+      }
+      if (folder.getTotalMessages(false) <= 0) {
+        continue;
+      }
+      for (const hdr of db(folder)?.enumerateMessages() || []) {
+        if (hdr.date >= oldest - DAY && hdr.numReferences && !mine.has(addr(hdr.author))) {
+          for (let i = 0; i < hdr.numReferences; i++) {
+            open.delete(hdr.getStringReference(i));
+          }
+          if (!open.size) {
+            break;
+          }
+        }
+        await breathe();
+      }
+    }
+    return [...open.values()].filter(h => this.alive(h)).sort((a, b) => b.date - a.date)[0] || null;
+  },
+  // Gelöscht, verschoben oder eine Antwort kam: Hinweis gleich neu, nicht erst nach 10 Minuten
+  watch() {
+    if (this.listener) {
+      return;
+    }
+    const shown = hdrs => {
+      const id = this.cache?.hdr?.messageId;
+      return !!id && [...(hdrs || [])].some(h => {
+        try {
+          return h.messageId == id;
+        } catch {
+          return true; // gewollt: Kopf schon ungültig – lieber neu suchen
+        }
+      });
+    };
+    this.listener = {
+      msgsDeleted: hdrs => shown(hdrs) && this.invalidate(),
+      msgsMoveCopyCompleted: (move, hdrs) => move && shown(hdrs) && this.invalidate(),
+      msgAdded: hdr => {
+        const id = this.cache?.hdr?.messageId;
+        if (!id) {
+          return;
+        }
+        for (let i = 0; i < hdr.numReferences; i++) {
+          if (hdr.getStringReference(i) == id) {
+            this.invalidate();
+            return;
+          }
+        }
+      },
+    };
+    const mfn = MailServices.mfn;
+    mfn.addListener(this.listener, mfn.msgsDeleted | mfn.msgsMoveCopyCompleted | mfn.msgAdded);
+  },
+  unwatch() {
+    if (this.listener && ![...this.windows].some(w => !w.closed)) {
+      MailServices.mfn.removeListener(this.listener);
+      this.listener = null;
+    }
   },
   // Hinweis über der Mailliste, nur im Posteingang bzw. allen Posteingängen
   render(a3) {
@@ -763,7 +1056,7 @@ const FollowUp = {
       (folder.getFlag(Ci.nsMsgFolderFlags.Virtual) && /inbox/i.test(folder.URI)));
     let hdr = null;
     try {
-      hdr = inbox && Services.prefs.getBoolPref(FOLLOWUP_PREF, true) ? this.candidate() : null;
+      hdr = inbox && Services.prefs.getBoolPref(FOLLOWUP_PREF, true) ? this.current() : null;
     } catch (e) {
       log("follow up error", e);
     }
@@ -795,8 +1088,20 @@ const FollowUp = {
     const days = Math.floor((Date.now() * 1000 - hdr.date) / (24 * 60 * 60 * 1e6));
     bar.querySelector(".mc-fu-text").textContent = tr("No reply for {d} days: “{s}” to {to}", { d: days, s: hdr.mime2DecodedSubject || "", to });
     bar.querySelector(".mc-fu-go").onclick = () => {
-      const uri = hdr.folder.getUriForMsg(hdr);
-      MailServices.compose.OpenComposeWindow(null, hdr, uri, Ci.nsIMsgCompType.ReplyAll, Ci.nsIMsgCompFormat.Default, null, null, a3.msgWindow);
+      // Mail inzwischen gelöscht oder beantwortet: keine Antwort auf eine
+      // verschwundene Mail öffnen, sondern den Hinweis neu bestimmen
+      if (!this.alive(hdr)) {
+        this.invalidate();
+        return;
+      }
+      try {
+        const uri = hdr.folder.getUriForMsg(hdr);
+        MailServices.compose.OpenComposeWindow(null, hdr, uri, Ci.nsIMsgCompType.ReplyAll, Ci.nsIMsgCompFormat.Default, null, null, a3.msgWindow);
+      } catch (e) {
+        log("follow up error", e);
+        this.invalidate();
+        return;
+      }
       this.dismiss(hdr.messageId);
       this.render(a3);
     };
@@ -810,18 +1115,188 @@ const FollowUp = {
       return;
     }
     a3.__mcFollowUp = true;
+    this.windows.add(a3);
+    this.watch();
     // (Fenster schon zu: kein Zeitgeber mehr – sonst NS_ERROR_NOT_INITIALIZED)
     const update = () => !a3.closed && a3.setTimeout(() => this.render(a3), 0);
     a3.addEventListener("folderURIChanged", update);
     // Schalter in den Einstellungen wirkt sofort, nicht erst beim Ordnerwechsel
     const prefObs = { observe: update };
     Services.prefs.addObserver(FOLLOWUP_PREF, prefObs);
+    // Tab geschlossen: Beobachter abmelden – er hielt sonst die geschlossene Mailansicht im Speicher
+    a3.addEventListener("unload", () => {
+      Services.prefs.removeObserver(FOLLOWUP_PREF, prefObs);
+      this.windows.delete(a3);
+      this.unwatch();
+    }, { once: true });
     update();
     enhancer?.addWinRestorer(a3, () => {
       Services.prefs.removeObserver(FOLLOWUP_PREF, prefObs);
       a3.removeEventListener("folderURIChanged", update);
       a3.document.getElementById("mcFollowUp")?.remove();
       delete a3.__mcFollowUp;
+      this.windows.delete(a3);
+      this.unwatch();
     });
   },
 };
+
+// ---------- Codes in E-Mails (wie Apple Mail, GitHub #54) ----------
+// Bestätigungs- und Anmeldecodes erkennen und über der Mail zum Kopieren
+// anbieten. findCode ist eine reine Funktion (Logik-Tests in
+// tests/logik/codes.test.mjs): Ein Code ist eine Folge von 4–8 Ziffern (auch
+// „123 456“, „1234-5678“, „G-123456“) oder 5–8 Großbuchstaben und Ziffern
+// gemischt, die in derselben Zeile wie ein Wort wie Code/OTP/TAN steht oder
+// in einer der zwei nächsten kurzen Zeilen danach; der Betreff zählt für sich
+// und geht vor. Verworfen werden Teile größerer Zahlen (Telefonnummern,
+// Datum, Uhrzeit), Jahreszahlen, Beträge und Einheiten, Nummern nach Wörtern
+// wie Bestellnummer/Telefon, Gutschein-, Post- und Quelltext-Codes, Links und
+// Adressen. Datenschutz: Codes werden nie protokolliert oder gesendet.
+const CODE_WORD = /(\p{L}*)([ -]?)(code|código|codice|otp|passcode|pin|tan|one-time password|einmalpasswort|einmalkennwort)(?!\p{L})/giu;
+// Codes, die keine Anmelde- oder Bestätigungscodes sind
+const CODE_NOT = new Set(["bar", "qr", "source", "quell", "quelltext", "post", "postal", "zip", "area", "country", "länder",
+  "promo", "promotional", "discount", "rabatt", "gutschein", "aktions", "voucher", "coupon", "gift", "geschenk", "referral",
+  "dress", "error", "fehler", "status", "swift", "bank", "sort", "tracking", "sendungs", "de", "en", "uni", "color", "colour",
+  "farb", "html", "morse", "zahlen", "programm", "program"]);
+// direkt angehängt erlaubt: pushTAN, smsTAN, mTAN, chipTAN, photoTAN, appTAN
+const CODE_TAN_PREFIX = new Set(["push", "sms", "m", "chip", "photo", "app", "i"]);
+const CODE_LINE_NOT = /checkout|discount|rabatt|gutschein|coupon|voucher|% off|\bsale\b|angebot/i;
+const CODE_CAND = /(?<![\p{L}\p{N}_])(?:G-)?(\d{3,4}[ -]\d{3,4}|\d{4,8}|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z][A-Z0-9]*[A-Z])[A-Z0-9]{5,8})(?![\p{L}\p{N}_])/gu;
+const CODE_BEFORE_NOT = /(?<!\p{L})(?:tel|telefon|phone|fax|mobil|mobile|call|nr|no|iban|bic|blz|plz|konto|account|ref|referenz|reference|order|invoice|ticket|id|number|nummer|kundennummer|bestellnummer|rechnungsnummer|version|room|raum|zimmer)\.?:?\s*#?$/iu;
+const CODE_AFTER_NOT = /^(?:\s?[-./:,]\d|\s{1,2}\(?\d|\s?(?:€|eur\b|usd\b|chf\b|gbp\b|\$|%|uhr\b|h\b|min\b|km\b|kg\b|mb\b|gb\b|px\b|cm\b|mm\b))/iu;
+
+// Wörter wie Code/OTP/TAN in einer Zeile: [{ start, end }]
+function codeWords(line) {
+  const found = [];
+  for (const m of line.matchAll(CODE_WORD)) {
+    const prefix = m[1].toLowerCase(), joined = !m[2] && prefix, word = m[3].toLowerCase();
+    if (word == "code" || word == "código" || word == "codice") {
+      if (CODE_NOT.has(prefix) || /^\s*of conduct/i.test(line.slice(m.index + m[0].length))) {
+        continue;
+      }
+    } else if (joined && !(word == "tan" && CODE_TAN_PREFIX.has(prefix))) {
+      continue; // „Sultan“, „Spinning“ …
+    }
+    found.push({ start: m.index + m[1].length + m[2].length, end: m.index + m[0].length });
+  }
+  return found;
+}
+
+// mögliche Codes in einer Zeile: [{ code, start }]
+function codeCandidates(line) {
+  const found = [];
+  for (const m of line.matchAll(CODE_CAND)) {
+    const raw = m[1], start = m.index, end = m.index + m[0].length;
+    const groups = raw.split(/[ -]/);
+    if (groups.length == 2 && groups[0].length != groups[1].length) {
+      continue; // „555-0199“, „123 4567“: eher eine Telefonnummer
+    }
+    if (/^(?:19|20)\d\d$/.test(raw)) {
+      continue; // Jahreszahl
+    }
+    const before = line.slice(0, start), after = line.slice(end);
+    if (/[+#€$£¥]\s?$/.test(before) || /\d[\s\-./:,()]{1,2}$/.test(before) || CODE_BEFORE_NOT.test(before) || CODE_AFTER_NOT.test(after)) {
+      continue;
+    }
+    found.push({ code: groups.join(""), start });
+  }
+  return found;
+}
+
+// Code in einem Block (Betreff bzw. Mailtext); "" wenn keiner
+function codeInLines(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line || CODE_LINE_NOT.test(line)) {
+      continue;
+    }
+    for (const word of codeWords(line)) {
+      const cands = codeCandidates(line);
+      const pick = cands.find(c => c.start >= word.end) || cands.filter(c => c.start < word.start).at(-1);
+      if (pick) {
+        return pick.code;
+      }
+      // „Dein Code:“ und der Code allein in einer der nächsten zwei Zeilen
+      const next = lines.slice(i + 1).filter(Boolean).slice(0, 2);
+      for (const l of next) {
+        if (l.length <= 40 && !CODE_LINE_NOT.test(l)) {
+          const c = codeCandidates(l)[0];
+          if (c) {
+            return c.code;
+          }
+        }
+      }
+    }
+  }
+  return "";
+}
+
+function findCode(subject, body) {
+  const clean = s => String(s || "")
+    .replace(/(?:https?:\/\/|www\.)\S+/gi, " ")
+    .replace(/\S+@\S+\.\S+/g, " ");
+  const lines = s => clean(s).split(/\r?\n/).map(l => l.replace(/\s+/g, " ").trim());
+  return codeInLines(lines(subject)) || codeInLines(lines(body));
+}
+
+// Hinweis über der geöffneten Mail mit dem gefundenen Code und „Kopieren“
+// (#mcCodeBanner): Baustein und Gestaltung wie der Verteiler-Hinweis
+// (#mcListBanner), ohne Symbol. In der Einzelansicht und im Fenster einer
+// Mail, nicht in den Karten der Konversation und nicht im Spam-Ordner. In die
+// Zwischenablage als vertraulich markiert (Verlaufsprogramme speichern ihn
+// nicht); der Code wird nie protokolliert
+function decorateCode(target) {
+  try {
+    const doc = target?.document || target?.contentDocument || target?.ownerDocument || target;
+    const win = doc?.defaultView;
+    if (!win || !doc.getElementById || win.frameElement?.classList?.contains("mc-conv-browser")) {
+      return;
+    }
+    doc.getElementById("mcCodeBanner")?.remove();
+    const hdr = win.gMessage;
+    const body = doc.getElementById("messagepane")?.contentDocument?.body;
+    const view = doc.getElementById("msgHeaderView");
+    if (!hdr || !body || !view || !Services.prefs.getBoolPref("extensions.mailcards.bundledTheme", true)) {
+      return;
+    }
+    try {
+      if (hdr.folder?.getFlag(Ci.nsMsgFolderFlags.Junk)) {
+        return;
+      }
+    } catch {}
+    const code = findCode(hdr.mime2DecodedSubject || hdr.subject, String(body.innerText || body.textContent || "").slice(0, 8000));
+    if (!code) {
+      return;
+    }
+    const X = "http://www.w3.org/1999/xhtml";
+    const banner = doc.createElementNS(X, "div");
+    banner.id = "mcCodeBanner";
+    banner.dataset.mcFor = hdr.messageId;
+    const text = doc.createElementNS(X, "span");
+    text.className = "mc-lb-text";
+    text.textContent = tr("Verification code: {code}", { code });
+    const copy = doc.createElementNS(X, "button");
+    copy.className = "mc-lb-unsub mc-cb-copy";
+    copy.type = "button";
+    copy.textContent = tr("Copy");
+    copy.addEventListener("click", () => {
+      const helper = Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper);
+      try {
+        helper.copyString(code, null, Ci.nsIClipboardHelper.Sensitive ?? 1);
+      } catch {
+        helper.copyString(code);
+      }
+      copy.textContent = tr("Copied");
+    });
+    const close = doc.createElementNS(X, "button");
+    close.className = "mc-lb-close";
+    close.type = "button";
+    close.title = tr("Close");
+    close.setAttribute("aria-label", tr("Close"));
+    close.addEventListener("click", () => banner.remove());
+    banner.append(text, copy, close);
+    view.before(banner);
+  } catch (e) {
+    log("code banner error", String(e?.name || "Fehler"));
+  }
+}

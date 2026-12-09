@@ -1,5 +1,5 @@
 Unbeaufsichtigter Design-Rundgang halo.spaces auf neon (gestartet von
-tests/rundgang-woche.sh, samstags 10:00; Entscheidung des Maintainers vom
+tests/rundgang-woche.sh, samstags 22:15; Entscheidung des Maintainers vom
 5.11.2026). Niemand sieht zu, niemand antwortet auf Rückfragen. AGENTS.md
 gilt vollständig (besonders „Konventionen“, „Aufgabenliste“ und
 „Apple-Vorlagen“); Abweichungen und Ergänzungen stehen hier. Ziel:
@@ -27,10 +27,25 @@ und Protokoll. Nichts committen, nichts pushen, keine Testläufe starten.
   betroffenen Oberfläche die passende Vorlage nennen bzw. vergleichen; fehlt
   eine, im Bericht unter „Vorlagen, die helfen würden“ nennen.
 
+## 1b. Gesamtbild (nur Wochen-Auswertung, ab Sa 19.12.2026)
+
+Maintainer 8.12.2026: „manchmal ergeben viele positiven designimplementierungen
+dennoch ein negatives gesamtbild“. Der designer legt alle Aufnahmen der Woche
+(Rundgang D1 im Sparmodus, hell und dunkel) nebeneinander, dazu dieselben
+Stellen aus der Vorwoche, und beurteilt sie gegen die Designphilosophie
+(docs/design-vorgaben.md, G1–G15 und Rangfolge 2b) und die Vorlagen in
+~/halo-aufgaben/apple/. Besonders prüft er, ob sich viele einzeln gute
+Änderungen zusammen falsch anfühlen, auch schleichend über die Wochen (z. B.
+zu viele Ränder, Schatten, Abstufungen, uneinheitliche Abstände oder
+Symbolgrößen). Ergebnis: höchstens fünf Empfehlungen an den Maintainer im
+Wochenbericht, je mit Bild und einem Satz. Keine automatischen Board-Einträge;
+was ein Eintrag wird, entscheidet der Maintainer.
+
 ## 2. Board (gh project, wie in AGENTS.md)
 
 Die Aufgabenliste einmal zu Beginn laden (`gh project item-list 1 --owner
-sruf79 --limit 300 --format json`, auch Done-Einträge ansehen).
+sruf79 --limit 300 --format json`, auch Done-Einträge ansehen). Einträge mit Status
+„Pausiert“ nicht ändern und nicht schließen; gehört ein Ausreißer zu einem, ihn nur im Bericht nennen.
 
 - **Neue Ausreißer:** gebündelt nach Bereich als Bug, Status Todo
   (`~/.claude/skills/aufgabe/eintragen.sh bug "<Bereich>: …" "<Text>"`),
@@ -81,5 +96,7 @@ oder scheitert es, nur im Bericht unter „Ergebnisseite“ vermerken.
 
 ## 5. Abschluss
 
-Die Kurz-Zeile des Berichts schickt rundgang-woche.sh aufs iPhone. Zuletzt
-die Fertig-Datei (Pfad oben) anlegen.
+Die Kurz-Zeile des Berichts schickt rundgang-woche.sh aufs iPhone. Hat der
+Rundgang einen eigenen Board-Eintrag, setzt du ihn auf „Wartet auf OK“ (nicht
+In Progress, nicht Done) mit Notiz zu Ablageort und Zahlen (Maintainer
+15.11.2026, ENTSCHEIDUNGEN.md). Zuletzt die Fertig-Datei (Pfad oben) anlegen.

@@ -30,7 +30,9 @@ Unteragent gehört zur Art seiner Hauptsitzung):
                  „Unbeaufsichtigte Wochenprüfung“, „Unbeaufsichtigte Doku-Prüfung“
                  bzw. „Unbeaufsichtigter Design-Rundgang“ (Auftragstexte)
   4. push        erste Eingabe beginnt mit „Aufgabe ohne Rückfrage: Lade bei
-                 Bedarf“ (push() in tests/lauf-hilfen.zsh, haiku)
+                 Bedarf“ (push() in tests/lauf-hilfen.zsh, haiku); enthält sie
+                 „Wecker (Leitstand)“, ist es die Art wecker (Wecker-Meldung an
+                 eine Sitzung), sonst push (iPhone-Meldung)
   5. github-komm erste Eingabe beginnt mit <scheduled-task name="halo-github-
                  kommunikation" oder Sitzungsname enthält „GitHub-Kommunikation“
                  bzw. „github.comm“
@@ -41,7 +43,11 @@ Unteragent gehört zur Art seiner Hauptsitzung):
                  <cross-session-message> oder leer ist (Remote Control nach
                  /clear bzw. Verdichtung); Hand-Sitzungen mit eigenem Text bleiben
                  sonstige
-  7. sonstige    alles andere (von Hand gestartete Sitzungen, Sitzungen anderer
+  7. Ordner      Arbeitsordner (cwd) endet auf halo-designer designer, halo-director
+                 director, halo-orga orga, halo-inspector inspector, halo-comms oder
+                 halo-github comms, halo-tagesroutine tagesroutine (Titel gewinnt
+                 vorher; greift erst vor „sonstige“)
+  8. sonstige    alles andere (von Hand gestartete Sitzungen, Sitzungen anderer
                  Ordner, Unteragenten ohne Hauptdatei)
 Sitzungsname = letzter Eintrag „custom-title“ der Datei, sonst der Name der
 noch laufenden Sitzung aus ~/.claude/sessions/<pid>.json (neon heißt dort
@@ -65,6 +71,21 @@ führen den Hook auch aus, er gibt dort nichts aus). Gelesen werden nur das Feld
 command und die ersten Zeichen der Hook-Ausgabe, nie Nachrichtentexte. Das gilt
 erst, seit der Hook im Checkout eingetragen ist; ältere Sitzungen erkennen
 weiter Name und Auftrag.
+
+Zuordnung je Aufgabe (Maintainer 7.12.2026: „ja aber ich möchte sehen für welche
+aufgaben, nicht von welcher session.“) nach der ersten Eingabe der Datei, in
+dieser Reihenfolge; gelesen wird nur das Kennzeichen, nie ein Text ausgegeben:
+  1. Board-ID   „PVTI_…“ in der ersten Eingabe (Unteragenten und Hand-Sitzungen;
+                der Nachtlauf beauftragt je Board-Eintrag einen Unteragenten)
+  2. Termin     Zeitstempel „JJJJ-MM-TTThh:mm“ der Zeile aus termine.txt
+  3. Unteragent Kurzbeschreibung (Feld description der .meta.json, sonst erste
+                Zeile des Auftrags), auf 60 Zeichen gekürzt
+  4. sonst      Unteragent: „Lauf <Art>“; Hauptsitzung eines Laufs: „Lauf <Art>“;
+                übrige Hauptsitzung ohne Unteragent: „Abstimmung <Sitzung>“
+Je Sitzung (zweite Liste): Rollenname aus dem Sitzungstitel (director, designer,
+orga, inspector, comms, neon-board, neon), sonst die Art (jede Laufart einzeln,
+Unteragenten sind dabei), „sonstige“ nur für Unbekanntes; dazu die Vorwoche
+(die N Tage davor).
 
 Aufruf:
   tests/token-bilanz.py [--tage N] [--json [DATEI]] [--basis] [--sonstige [ZEILEN]]
@@ -92,8 +113,17 @@ HOME = os.path.expanduser("~")
 PROJEKTE = os.path.join(HOME, ".claude", "projects")
 LOGS = os.path.join(HOME, "halo-nacht")
 STANDARD_JSON = os.path.join(HOME, "halo-aufgaben", "token-kennzahlen.json")
+LAUFARTEN = ("nachtlauf", "wochenpruefung", "dokupruefung", "rundgang", "github-komm", "push", "wecker")
+ROLLEN = ("director", "designer", "orga", "inspector", "comms", "tagesroutine", "neon-board", "neon")
+ORDNER_ARTEN = [("halo-designer", "designer"), ("halo-director", "director"), ("halo-orga", "orga"),
+                ("halo-inspector", "inspector"), ("halo-comms", "comms"), ("halo-github", "comms"),
+                ("halo-tagesroutine", "tagesroutine")]
+BOARD_RE = re.compile(r"PVTI_[A-Za-z0-9_-]+")
+TERMIN_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+TOP_AUFGABEN = 15
 ARTEN = ["nachtlauf", "wochenpruefung", "dokupruefung", "rundgang",
-         "github-komm", "neon", "neon-board", "push", "sonstige"]
+         "github-komm", "neon", "neon-board", "push", "wecker",
+         "designer", "director", "orga", "inspector", "comms", "tagesroutine", "sonstige"]
 FELDER = ["input_tokens", "output_tokens",
           "cache_creation_input_tokens", "cache_read_input_tokens"]
 KURZ = {"input_tokens": "Eingabe", "output_tokens": "Ausgabe",
@@ -168,7 +198,7 @@ def laufende_namen():
     res = {}
     for pfad in glob.glob(os.path.join(HOME, ".claude", "sessions", "*.json")):
         try:
-            with open(pfad, encoding="utf-8") as f:
+            with open(pfad, encoding="utf-8", errors="replace") as f:
                 d = json.load(f)
         except (OSError, ValueError):
             continue
@@ -196,7 +226,7 @@ def sitzung_art(meta, log_arten):
         if marke in erste:
             return art
     if erste.startswith("Aufgabe ohne Rückfrage: Lade bei Bedarf"):
-        return "push"
+        return "wecker" if "Wecker (Leitstand)" in erste else "push"
     if (erste.startswith('<scheduled-task name="halo-github-kommunikation"')
             or "GitHub-Kommunikation" in titel or "github.comm" in titel):
         return "github-komm"
@@ -208,14 +238,21 @@ def sitzung_art(meta, log_arten):
     if not titel and cwd.rstrip("/").endswith("halo-spaces") and (
             not erste.strip() or erste.startswith(NEON_ANFAENGE)):
         return "neon"
+    ende = cwd.rstrip("/")
+    for suffix, art in ORDNER_ARTEN:
+        if ende.endswith(suffix):
+            return art
     return "sonstige"
 
 
 def lese_alles(von):
     """Liest alle Protokolle. Gibt (Sitzungsmeta, Antworten) zurück.
-    Antworten: (message.id, requestId) → (ausgabe, zeit, modell, usage, sitzung,
-    unteragent)."""
+    Antworten: (message.id, requestId, Datei) → (ausgabe, zeit, modell, usage,
+    sitzung, unteragent, Datei). metas["_agenten"]: Datei → erste Eingabe der
+    Unteragenten (nur zum Erkennen)."""
     metas = {}      # Sitzungs-ID → Meta aus der Hauptdatei
+    agenten = {}    # Pfad der Unteragenten-Datei → erste Eingabe
+    beschreibungen = {}  # Pfad der Unteragenten-Datei → description aus .meta.json
     antworten = {}
     dateien = glob.glob(os.path.join(PROJEKTE, "*", "*.jsonl")) + \
         glob.glob(os.path.join(PROJEKTE, "*", "*", "subagents", "*.jsonl"))
@@ -235,6 +272,15 @@ def lese_alles(von):
             f = open(pfad, encoding="utf-8", errors="replace")
         except OSError:
             continue
+        if unter:
+            agenten[pfad] = None
+            try:
+                with open(pfad[:-6] + ".meta.json", encoding="utf-8") as mf:
+                    bs = json.load(mf).get("description")
+                if isinstance(bs, str):
+                    beschreibungen[pfad] = bs
+            except (OSError, ValueError, AttributeError):
+                pass
         with f:
             for zeile in f:
                 if not unter and "neon-hook.sh" in zeile and '"hook_success"' in zeile:
@@ -243,7 +289,8 @@ def lese_alles(von):
                         meta["hook"] = h
                     continue
                 if '"assistant"' not in zeile and '"custom-title"' not in zeile \
-                        and ('"user"' not in zeile or unter or meta["erste"] is not None):
+                        and ('"user"' not in zeile
+                             or (agenten[pfad] is not None if unter else meta["erste"] is not None)):
                     continue
                 try:
                     d = json.loads(zeile)
@@ -252,6 +299,8 @@ def lese_alles(von):
                 t = d.get("type")
                 if t == "custom-title" and not unter:
                     meta["titel"] = d.get("customTitle") or meta["titel"]
+                elif t == "user" and unter and agenten[pfad] is None:
+                    agenten[pfad] = erste_eingabe_text(d)[:6000]
                 elif t == "user" and not unter and meta["erste"] is None \
                         and not d.get("isSidechain"):
                     meta["erste"] = erste_eingabe_text(d)[:6000]
@@ -265,14 +314,60 @@ def lese_alles(von):
                     zeit = d.get("timestamp")
                     if not zeit:
                         continue
-                    schluessel = (m.get("id") or d.get("uuid"), d.get("requestId"), sid_datei)
+                    schluessel = (m.get("id") or d.get("uuid"), d.get("requestId"), pfad)
                     ausgabe = u.get("output_tokens") or 0
                     alt = antworten.get(schluessel)
                     if alt is None or ausgabe > alt[0]:
                         antworten[schluessel] = (ausgabe, zeit, m["model"],
                                                  {k: int(u.get(k) or 0) for k in FELDER},
-                                                 sid_datei, unter)
+                                                 sid_datei, unter, pfad)
+    metas["_agenten"] = agenten
+    metas["_beschr"] = beschreibungen
     return metas, antworten
+
+
+def kurz_von(beschr, erste):
+    """Kurzbeschreibung des Unteragenten (Feld description der .meta.json), sonst
+    erste nichtleere Zeile des Auftrags; auf 60 Zeichen gekürzt (Zeichen, nicht Bytes)."""
+    text = (beschr or "").strip()
+    if not text:
+        text = next((z.strip() for z in (erste or "").splitlines() if z.strip()), "")
+    text = " ".join(text.split())
+    return text[:60]
+
+
+def aufgabe_von(erste, art, unter, name, beschr=None):
+    """(Aufgabe, Board-ID) aus der ersten Eingabe; Board-ID und Termin nur als
+    Kennzeichen. Unteragenten ohne beides: Kurzbeschreibung (siehe kurz_von)."""
+    erste = erste or ""
+    lauf = art in LAUFARTEN
+    if unter or not lauf:
+        m = BOARD_RE.search(erste)
+        if m:
+            return "Board-Eintrag", m.group(0)
+        m = TERMIN_RE.search(erste)
+        if m:
+            return "Termin " + m.group(0), ""
+    if unter:
+        k = kurz_von(beschr, erste)
+        if k:
+            return k, ""
+    if unter or lauf:
+        return "Lauf " + art, ""
+    return "Abstimmung " + name, ""
+
+
+def sitzung_name(titel, art):
+    """Rolle aus dem Sitzungstitel, sonst die Art (Laufarten einzeln, sonstige nur für Unbekanntes)."""
+    t = (titel or "").lower()
+    if "github.comm" in t:
+        return "comms"
+    for r in ROLLEN:
+        if t == r or t.startswith(r + " ") or t.startswith(r + "-") or t.startswith(r + "."):
+            if r == "neon" and t.startswith("neon-board"):
+                continue
+            return r
+    return art
 
 
 def leer():
@@ -293,8 +388,15 @@ def bilanz(tage, detail=False):
     von = heute - timedelta(days=tage - 1)
     bis_tag = heute.strftime("%Y-%m-%d")
     log_arten = lauf_sitzungen()
-    metas, antworten = lese_alles(von)
+    vor_von = von - timedelta(days=tage)
+    metas, antworten = lese_alles(vor_von)
+    agenten = metas.pop("_agenten", {})
+    beschr = metas.pop("_beschr", {})
     arten_je_sitzung = {sid: sitzung_art(m, log_arten) for sid, m in metas.items()}
+    namen_je_sitzung = {sid: sitzung_name(m.get("titel") or (NAMEN or {}).get(sid), arten_je_sitzung[sid])
+                        for sid, m in metas.items()}
+    je_aufgabe = {}  # (Aufgabe, Board-ID) → Summe (aktuelle Woche)
+    je_sitzung = {}  # Sitzungsname → [Woche, Vorwoche]
 
     je_art = {}      # Art → Modell → Zahlen
     je_tag = {}      # Tag → Art → Zahlen
@@ -302,14 +404,21 @@ def bilanz(tage, detail=False):
     sitzungen = {}   # Art → Menge der Sitzungs-IDs
     n_antworten = 0
     sonst = {}       # (Ordner, Titel) → [Sitzungs-IDs, Ausgabe-Tokens, Summe]
-    for ausgabe, zeit, modell, u, sid, unter in antworten.values():
+    for ausgabe, zeit, modell, u, sid, unter, pfad in antworten.values():
         try:
             lokal = datetime.fromisoformat(zeit.replace("Z", "+00:00")).astimezone()
         except ValueError:
             continue
-        if lokal < von:
-            continue
         art = arten_je_sitzung.get(sid, "sonstige")
+        sname = namen_je_sitzung.get(sid, art)
+        if lokal < von:
+            if lokal >= vor_von:
+                je_sitzung.setdefault(sname, [0, 0])[1] += sum(u.values())
+            continue
+        je_sitzung.setdefault(sname, [0, 0])[0] += sum(u.values())
+        erste = agenten.get(pfad) if unter else (metas.get(sid) or {}).get("erste")
+        schl = aufgabe_von(erste, art, unter, sname, beschr.get(pfad) if unter else None)
+        je_aufgabe[schl] = je_aufgabe.get(schl, 0) + sum(u.values())
         tag = lokal.strftime("%Y-%m-%d")
         addiere(je_art.setdefault(art, {}).setdefault(modell, leer()), u)
         addiere(je_tag.setdefault(tag, {}).setdefault(art, leer()), u)
@@ -354,6 +463,10 @@ def bilanz(tage, detail=False):
         "unteragenten_art_modell": {a: dict(sorted(unter_art[a].items()))
                                     for a in ARTEN if a in unter_art},
         "je_tag": {t: {a: je_tag[t][a] for a in ARTEN if a in je_tag[t]} for t in sorted(je_tag)},
+        "je_aufgabe": [{"aufgabe": a, "board_id": bid, "tokens": n}
+                       for (a, bid), n in sorted(je_aufgabe.items(), key=lambda x: (-x[1], x[0]))],
+        "je_sitzung": {n: {"tokens": v[0], "vorwoche": v[1]}
+                       for n, v in sorted(je_sitzung.items(), key=lambda x: (-x[1][0], x[0]))},
     }
     if detail:
         b["_sonstige"] = sorted(((o, t, len(e[0]), e[1], e[2]) for (o, t), e in sonst.items()),
@@ -426,6 +539,35 @@ def tabelle(b):
         print("  ".join(c.ljust(breiten[i]) if i < 2 else c.rjust(breiten[i]) for i, c in enumerate(r)))
 
 
+def tabelle_aufgaben(b, n=TOP_AUFGABEN):
+    """Liste Aufgabe | Board-ID | Tokens | Anteil an der Woche, größte zuerst (nur Zahlen)."""
+    liste = b.get("je_aufgabe") or []
+    gesamt = sum(x["tokens"] for x in liste) or 1
+    print(f"Je Aufgabe (größte {min(n, len(liste))} von {len(liste)}, Summe inkl. Cache-Lesen):")
+    kopf = ["Aufgabe", "Board-ID", "Tokens", "Anteil an der Woche"]
+    tab = [[x["aufgabe"], x["board_id"] or "-", zahl(x["tokens"]), f"{100 * x['tokens'] / gesamt:.1f} %"]
+           for x in liste[:n]]
+    breiten = [max(len(r[i]) for r in [kopf] + tab) for i in range(len(kopf))]
+    for r in [kopf] + tab:
+        print("  ".join(c.ljust(breiten[i]) if i < 2 else c.rjust(breiten[i]) for i, c in enumerate(r)))
+
+
+def tabelle_sitzungen(b):
+    """Liste Sitzung | Tokens | Anteil an der Woche | Vorwoche (nur Zahlen)."""
+    je = b.get("je_sitzung") or {}
+    gesamt = sum(v["tokens"] for v in je.values()) or 1
+    print("Je Sitzung (Laufarten einzeln, Unteragenten enthalten):")
+    kopf = ["Sitzung", "Tokens", "Anteil an der Woche", "Vorwoche"]
+    tab = []
+    for name, v in je.items():
+        vw = v["vorwoche"]
+        diff = f" ({100 * (v['tokens'] - vw) / vw:+.0f} %)" if vw else ""
+        tab.append([name, zahl(v["tokens"]), f"{100 * v['tokens'] / gesamt:.1f} %", zahl(vw) + diff])
+    breiten = [max(len(r[i]) for r in [kopf] + tab) for i in range(len(kopf))]
+    for r in [kopf] + tab:
+        print("  ".join(c.ljust(breiten[i]) if i == 0 else c.rjust(breiten[i]) for i, c in enumerate(r)))
+
+
 def schreibe_json(pfad, b, basis):
     daten = {}
     try:
@@ -466,6 +608,8 @@ def main():
     b = bilanz(a.tage, detail=a.sonstige is not None)
     sonst_b = b.pop("_sonstige", None)
     tabelle(b)
+    tabelle_aufgaben(b)
+    tabelle_sitzungen(b)
     if sonst_b is not None:
         b["_sonstige"] = sonst_b
         tabelle_sonstige(b, a.sonstige)

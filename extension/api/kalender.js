@@ -39,6 +39,27 @@ const MULTIWEEK_BUFFER_WEEKS = 12;
 // nächstgelegenen zuerst. Unter MULTIWEEK_DEFER_MIN Terminen alles auf einmal
 const MULTIWEEK_DEFER_MIN = 60;
 const MULTIWEEK_SLICE_MS = 4;
+// CI-Rot 22. und 24.11.2026 (Mac): das Bild nach jedem Neuaufbau beim Scrollen
+// trug alle Termine der sichtbaren Wochen in einem Stück ein (20–28 ms Eintragen,
+// 50–74 ms Bildzeit). Unter dem Standbild sieht man die Tage ohnehin nicht: dort
+// kommen auch die sichtbaren Wochen in Häppchen von MULTIWEEK_MASK_SLICE_MS je
+// Bild (vorne in der Warteschlange), das Standbild geht erst, wenn sie stehen;
+// sofort nur, was unter dem wandernden Standbild schon hervorkommt (nicht unter
+// Windows, dort bleibt es beim Eintragen in einem Stück)
+const MULTIWEEK_MASK_SLICE_MS = 8;
+// Rückmeldung 17.11.2026 („das nachladen dauert noch immer zu lange, wenn man
+// ein paar monate in die vergangenheit scrollt“): Thunderbird leert bei jedem
+// Neuaufbau alle Tage und fragt die Kalender für den ganzen geladenen Bereich
+// neu ab; die neuen Puffer-Wochen blieben leer, bis die Abfrage zurück war (das
+// frühere Vorab-Abfragen warf die Ergebnisse weg – der Kalender selbst merkt
+// sich keine Vorkommen). Jetzt: Vorkommen je Kalender für ein Jahr vor und
+// nach dem geladenen Bereich im Speicher (im Leerlauf beim Betreten des
+// Kalenders, neu um die Ansicht, wenn weniger als ein halbes Jahr Vorrat
+// bleibt, je Kalender verworfen bei jeder Änderung); jeder Neuaufbau trägt
+// sie sofort ein, Thunderbirds eigene Abfrage bestätigt sie danach (Doppelte
+// übersprungen, nicht bestätigte entfernt)
+const MULTIWEEK_PRELOAD_WEEKS = 52;
+const MULTIWEEK_PRELOAD_MARGIN_WEEKS = 26;
 // Schritt 4/6: Monat als Zahl (Jahr * 12 + Monat) und sein Name wie in der
 // Überschrift von Apple Kalender („December 2026“)
 const monthKey = (year, month) => year * 12 + month;
@@ -72,7 +93,7 @@ function hookMultiweekScroll(mv, win, B) {
   const LINE = 18; // eine Mausrad-Raste: etwa eine Textzeile
   // pos: Verschiebung gegen den geladenen Bereich; moved: alles, was seit
   // dem Öffnen um ganze Wochen weitergerückt wurde (für das Standbild)
-  let pos = 0, moved = 0, idle = 0, anim = 0, frame = 0, rowCache = 0, shownAt = 0, mask = null;
+  let pos = 0, moved = 0, idle = 0, anim = 0, frame = 0, rowCache = 0, mask = null, wheelAt = -1e9;
   // vis: um so viele Wochen ist der sichtbare Bereich gegen den geladenen
   // (Mitte) schon weitergerückt, ohne Neuaufbau; later: Neuaufbau im Leerlauf
   let vis = 0, later = 0, shifting = false, pending = 0;
@@ -94,6 +115,48 @@ function hookMultiweekScroll(mv, win, B) {
   const rowH = () => rowCache || measure();
   const active = () => !!mv.__mcVisible && mv.isVisible?.();
   const table = () => mv.querySelector(".monthtable");
+  // Puffer-Wochen parken: Solange sich die Breite der Ansicht ändert (Seitenleiste oder Heute-Fenster gleitet,
+  // Trennlinie, Fenstergröße), bricht jeder Bildwechsel alle Tage neu um – auch die Puffer-Wochen über und unter dem
+  // sichtbaren Bereich (bei 5 sichtbaren Wochen 147 von 196 Tagen). Gemessen (Mac mini, 6 Termine je Tag, 120 Bilder
+  // je Sekunde, Seitenleiste ein-/ausblenden): 10 ms Arbeit je Bild statt 5 ms in der Monatsansicht, kein Bild kam
+  // rechtzeitig; ohne den Inhalt der Puffer-Tage 6 ms. Der Inhalt der Tage außerhalb des Bildes (eine Woche Rand)
+  // kommt deshalb solange aus dem Aufbau (mc-mw-park, spaces.css); die Tage selbst behalten Platz und Lage. Zurück
+  // vor jeder Bewegung des Rasters (Scrollen, Einrasten, Neuaufbau) und 300 ms nach der letzten Änderung der Breite
+  let parked = false, parkTimer = 0, lastWidth = 0, lastHeight = 0;
+  const unpark = () => {
+    win.clearTimeout(parkTimer);
+    parkTimer = 0;
+    if (!parked) {
+      return;
+    }
+    parked = false;
+    for (const box of mv.querySelectorAll("calendar-month-day-box[mc-mw-park]")) {
+      box.removeAttribute("mc-mw-park");
+    }
+  };
+  const park = () => {
+    if (!active() || !mv.hasAttribute("mc-mw-scroll") || anim || pending || shifting || mask) {
+      return;
+    }
+    win.clearTimeout(parkTimer);
+    parkTimer = win.setTimeout(unpark, 300);
+    if (parked) {
+      return;
+    }
+    const v = mv.getBoundingClientRect(), h = rowH();
+    if (!v.height) {
+      return;
+    }
+    parked = true;
+    // (erst alle messen, dann schreiben: ein Aufbau statt einer je Tag)
+    const out = [...mv.querySelectorAll("calendar-month-day-box")].filter(box => {
+      const r = box.getBoundingClientRect();
+      return r.bottom < v.top - h || r.top > v.bottom + h;
+    });
+    for (const box of out) {
+      box.setAttribute("mc-mw-park", "");
+    }
+  };
   // Monat oben (Schritt 4/6): der Monat des letzten Tags der obersten
   // sichtbaren Woche – die Woche mit dem 1. trägt den Monatsnamen über sich
   // und löst den vorigen Monat ab, sobald sie oben ankommt. Überschrift und
@@ -129,6 +192,7 @@ function hookMultiweekScroll(mv, win, B) {
   // ihm, ohne Arbeit je Bild. Nach jedem Aufbau neu, Einstellung aus: weg
   const months = () => {
     const t = table();
+    unpark();
     topRow = NaN;
     topKey = -1;
     rowBase = null;
@@ -191,10 +255,27 @@ function hookMultiweekScroll(mv, win, B) {
     // Termine der Wochen im Bild und der nächsten noch nicht eingetragen
     // (Warteschlange nach einem Neuaufbau): jetzt, vor dem Zeichnen
     if (rowBase && mv.__mcQueue) {
-      const r = B + Math.floor(pos / rowH());
-      const day = 864e5, base = rowBase.getTime();
-      mv.__mcFlush?.(base + 7 * (r - 1) * day, base + 7 * (r + (mv.weeksInView || 4) + 2) * day);
+      if (mask && mv.__mcMasked) {
+        // unter dem Standbild nur die Wochen, die schon unter ihm hervorkommen
+        // (es wandert mit); die übrigen kommen in Häppchen, bevor es geht
+        const h = rowH(), r = B + Math.floor(pos / h), f = pos - Math.floor(pos / h) * h;
+        const off = mask.__mcAt - (moved + pos), H = mask.__mcH || 0;
+        const day = 864e5, base = rowBase.getTime(), at = k => base + 7 * k * day;
+        if (off < 0) {
+          mv.__mcFlush?.(at(r + Math.floor((H + off + f) / h)), at(r + Math.floor((H + f) / h) + 1));
+        } else if (off > 0) {
+          mv.__mcFlush?.(at(r), at(r + Math.floor((off + f) / h) + 1));
+        }
+      } else {
+        mv.__mcFlush?.(...visibleRange());
+      }
     }
+  };
+  // sichtbare Wochen mit einer Woche Rand davor und zwei danach (ms)
+  const visibleRange = () => {
+    const r = B + Math.floor(pos / rowH());
+    const day = 864e5, base = rowBase.getTime();
+    return [base + 7 * (r - 1) * day, base + 7 * (r + (mv.weeksInView || 4) + 2) * day];
   };
   const apply = () => {
     const was = mv.hasAttribute("mc-mw-scroll");
@@ -228,8 +309,10 @@ function hookMultiweekScroll(mv, win, B) {
       ctx.scale(dpr, dpr);
       ctx.drawWindow(win, r.left, r.top, r.width, r.height, win.getComputedStyle(mv).backgroundColor || "rgb(255,255,255)");
       c.__mcAt = moved + pos;
+      c.__mcH = r.height;
       mv.append(c);
       mask = c;
+      mv.__mcMasked = Services.appinfo.OS != "WINNT";
     } catch (e) {
       log("multiweek mask error", String(e).slice(0, 120));
     }
@@ -251,12 +334,27 @@ function hookMultiweekScroll(mv, win, B) {
       }
       gone = true;
       win.clearTimeout(cap);
-      win.requestAnimationFrame(() => {
-        if (mask == m) {
-          mask.remove();
-          mask = null;
+      // erst, wenn die sichtbaren Wochen aus der Warteschlange eingetragen
+      // sind (Häppchen unter dem Standbild), höchstens 500 ms länger; was
+      // dann noch fehlt, sofort
+      const t0 = win.performance.now();
+      const step = () => {
+        if (mask != m) {
+          return;
         }
-      });
+        const range = rowBase && mv.__mcQueue ? visibleRange() : null;
+        if (range && mv.__mcMasked && mv.__mcPending?.(...range) && win.performance.now() - t0 < 500) {
+          win.requestAnimationFrame(step);
+          return;
+        }
+        mv.__mcMasked = false;
+        if (range) {
+          mv.__mcFlush?.(...range);
+        }
+        mask.remove();
+        mask = null;
+      };
+      win.requestAnimationFrame(step);
     };
     const cap = win.setTimeout(drop, 1500);
     try {
@@ -300,6 +398,7 @@ function hookMultiweekScroll(mv, win, B) {
       (win.cancelIdleCallback || win.clearTimeout).call(win, later);
       later = 0;
     }
+    unpark();
     shifting = true;
     try {
       cover();
@@ -347,6 +446,7 @@ function hookMultiweekScroll(mv, win, B) {
   // einrasten: weich zur nächstgelegenen Woche (mehr als halb im Bild → dorthin),
   // dann nur den sichtbaren Bereich nachziehen – ohne Neuaufbau
   const snap = () => {
+    unpark();
     const h = rowH();
     // Schwung: Geschwindigkeit der letzten Pixel-Bewegungen (Trackpad) trägt
     // die Ansicht weiter, das Ziel ist die nächste Wochengrenze davon
@@ -366,8 +466,16 @@ function hookMultiweekScroll(mv, win, B) {
       }
     }
     const start = pos, t0 = win.performance.now(), ms = motionMs(dur);
+    let first = true;
     const step = now => {
-      const k = ms ? Math.min(1, (now - t0) / ms) : 1;
+      // Zeitstempel des Bildes: unter Windows der des letzten Bildschirmtakts, er kann vor t0 liegen; ohne
+      // Untergrenze wäre k dann negativ und die Kurve liefe im ersten Bild ein Stück zurück (Zucken gegen die
+      // Richtung). Abstand des ersten Bildes zum Start für die Prüfung
+      if (first) {
+        first = false;
+        mv.__mcSnapLead = now - t0;
+      }
+      const k = ms ? Math.max(0, Math.min(1, (now - t0) / ms)) : 1;
       pos = start + (target - start) * curve(k);
       if (k < 1) {
         paint();
@@ -395,12 +503,10 @@ function hookMultiweekScroll(mv, win, B) {
     const v = recent.reduce((a, x) => a + x.dy, 0) / span;
     return Math.abs(v) >= 0.4 ? v : 0;
   };
-  const onWheel = event => {
-    if (!active() || event.ctrlKey || event.altKey || event.metaKey || !event.deltaY) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
+  // vor jeder Bewegung von Hand: laufendes Einrasten und geplanten Neuaufbau anhalten
+  const halt = () => {
+    wheelAt = win.performance.now();
+    unpark();
     if (anim) {
       win.cancelAnimationFrame(anim);
       anim = 0;
@@ -409,17 +515,17 @@ function hookMultiweekScroll(mv, win, B) {
       (win.cancelIdleCallback || win.clearTimeout).call(win, later);
       later = 0;
     }
-    const h = rowH();
+    win.clearTimeout(idle);
+  };
+  // das Raster um dy Pixel weiter (Mausrad, Trackpad, Finger)
+  const move = dy => {
     // Richtung für die Reihenfolge, in der Termine der Puffer-Wochen kommen
-    mv.__mcDir = Math.sign(event.deltaY);
-    // nur Pixel-Bewegungen (Trackpad) tragen Schwung, ein Mausrad nicht
-    samples = event.deltaMode === 0 ? [...samples.slice(-12), { t: event.timeStamp, dy: event.deltaY }] : [];
-    pos += event.deltaMode == event.DOM_DELTA_LINE ? event.deltaY * LINE
-      : event.deltaMode == event.DOM_DELTA_PAGE ? event.deltaY * h : event.deltaY;
+    mv.__mcDir = Math.sign(dy);
+    pos += dy;
     // Vorrat fast aufgebraucht (eine Woche Rest): jetzt schon weiterrücken –
     // Standbild in diesem Bild, Neuaufbau im nächsten (beides in einem Bild
     // ließ es länger als zwei Bildwechsel stehen)
-    if (Math.abs(pos) > (B - 1) * h && !pending) {
+    if (Math.abs(pos) > (B - 1) * rowH() && !pending) {
       cover();
       pending = win.requestAnimationFrame(() => {
         pending = 0;
@@ -427,34 +533,121 @@ function hookMultiweekScroll(mv, win, B) {
       });
     }
     schedule();
-    win.clearTimeout(idle);
+  };
+  const onWheel = event => {
+    if (!active() || event.ctrlKey || event.altKey || event.metaKey || !event.deltaY) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    // (ein Finger zieht gerade: er führt, bis er loslässt)
+    if (touch) {
+      return;
+    }
+    halt();
+    const h = rowH();
+    // nur Pixel-Bewegungen (Trackpad) tragen Schwung, ein Mausrad nicht
+    samples = event.deltaMode === 0 ? [...samples.slice(-12), { t: event.timeStamp, dy: event.deltaY }] : [];
+    move(event.deltaMode == event.DOM_DELTA_LINE ? event.deltaY * LINE
+      : event.deltaMode == event.DOM_DELTA_PAGE ? event.deltaY * h : event.deltaY);
     // mit Schwung früher einrasten bzw. loslaufen (die Wartezeit wäre sonst
     // eine Pause zwischen Wischer und Auslaufen)
     idle = win.setTimeout(snap, glideSpeed() ? 70 : 160);
   };
-  // Termine um die Ansicht vorab abfragen (beim Start von Thunderbird und
-  // beim Einblenden, höchstens alle 10 Minuten): ±26 Wochen um den geladenen
-  // Bereich bzw. um heute
-  const warm = (force = false) => {
-    if (!force && !active() || win.performance.now() - shownAt < 600000 && shownAt) {
+  // Finger auf einem Touchscreen (gemeldet 22.11.2026, Windows-Tablet: Wischen tat nichts). Die Ansicht hat keinen
+  // eigenen Rollbereich (das Raster wird verschoben), ein Finger erzeugt deshalb kein Mausrad-Ereignis; der Weg des
+  // Fingers kommt aus den Zeiger-Ereignissen (pointerType touch, touch-action: none in spaces.css hält sie am
+  // Laufen). Das Raster folgt dem Finger pixelgenau, erst nach TOUCH_SLOP Pixeln (darunter bleibt es ein Tippen:
+  // Tag wählen, Termin öffnen); Loslassen rastet ein, ein schneller Wischer läuft mit demselben Schwung aus wie am
+  // Trackpad. Ein Finger auf der auslaufenden Ansicht hält sie an. Maus und Stift bleiben, wie sie sind (ziehen
+  // Termine). touch: der führende Finger { id, y: letzte Lage, drag: zieht schon, at: Zeit der letzten Bewegung,
+  // stopped: hat die Ansicht mitten in einer Bewegung angehalten }
+  const TOUCH_SLOP = 6;
+  let touch = null;
+  const onTouchDown = event => {
+    if (event.pointerType != "touch" || !event.isPrimary || touch || !active()) {
       return;
     }
-    shownAt = win.performance.now();
-    try {
-      const { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
-      const s = mv.startDate?.clone() || cal.dtz.now(), e = mv.endDate?.clone() || cal.dtz.now();
-      s.day -= 7 * 26;
-      e.day += 7 * 26;
-      cal.view.getCompositeCalendar(win)
-        .getItemsAsArray(Ci.calICalendar.ITEM_FILTER_TYPE_EVENT | Ci.calICalendar.ITEM_FILTER_CLASS_OCCURRENCES, 0, s, e)
-        .catch(err => log("multiweek warm error", String(err).slice(0, 120)));
-    } catch (err) {
-      log("multiweek warm error", String(err).slice(0, 120));
+    // (läuft die Ansicht gerade aus, rastet ein oder wartet darauf: anhalten, beim Loslassen neu einrasten)
+    const h = rowH();
+    const stopped = !!anim || Math.abs(pos - Math.round(pos / h) * h) > 0.5;
+    touch = { id: event.pointerId, y: event.clientY, drag: false, at: event.timeStamp, stopped };
+    samples = [];
+    if (stopped) {
+      halt();
     }
   };
+  const onTouchMove = event => {
+    if (!touch || event.pointerId != touch.id) {
+      return;
+    }
+    let dy = touch.y - event.clientY;
+    if (!touch.drag) {
+      if (Math.abs(dy) < TOUCH_SLOP) {
+        return;
+      }
+      touch.drag = true;
+      // (ab hier gehen die Bewegungen an die Ansicht selbst: der berührte Termin kann beim Nachladen verschwinden)
+      try {
+        mv.setPointerCapture(touch.id);
+      } catch {}
+      // (der Weg bis zur Schwelle zählt nicht mit, sonst spränge das Raster beim Loslaufen)
+      dy -= Math.sign(dy) * TOUCH_SLOP;
+    }
+    touch.y = event.clientY;
+    touch.at = event.timeStamp;
+    if (!dy) {
+      return;
+    }
+    halt();
+    samples = [...samples.slice(-12), { t: event.timeStamp, dy }];
+    move(dy);
+  };
+  const onTouchEnd = event => {
+    if (!touch || event.pointerId != touch.id) {
+      return;
+    }
+    const { drag, at, stopped } = touch;
+    touch = null;
+    if (!drag && !stopped) {
+      return;
+    }
+    // (Finger stand vor dem Loslassen still, oder das System hat die Geste abgebrochen: kein Schwung)
+    if (event.type == "pointercancel" || event.timeStamp - at > 100) {
+      samples = [];
+    }
+    win.clearTimeout(idle);
+    snap();
+  };
+  // Vorkommen um die Ansicht in den Speicher (beim Start von Thunderbird und
+  // beim Einblenden; nichts zu tun, solange der Vorrat reicht – Rückmeldung
+  // 17.11.2026, vorher nur abgefragt und verworfen)
+  const warm = (force = false) => {
+    if (!force && !active()) {
+      return;
+    }
+    mv.__mcPreload?.();
+  };
   mv.addEventListener("wheel", onWheel, { capture: true, passive: false });
-  const ro = new win.ResizeObserver(() => {
+  const touchEvents = [["pointerdown", onTouchDown], ["pointermove", onTouchMove], ["pointerup", onTouchEnd], ["pointercancel", onTouchEnd]];
+  for (const [type, fn] of touchEvents) {
+    mv.addEventListener(type, fn, { capture: true, passive: true });
+  }
+  const ro = new win.ResizeObserver(entries => {
     if (active()) {
+      // (nur bei geänderter Breite: die Höhe ändert den Umbruch der Tage nicht mit jedem Bild)
+      const e = entries[entries.length - 1];
+      const width = Math.round((e?.borderBoxSize?.[0]?.inlineSize ?? e?.contentRect.width ?? 0) * 10) / 10;
+      const height = Math.round((e?.borderBoxSize?.[0]?.blockSize ?? e?.contentRect.height ?? 0) * 10) / 10;
+      // (andere Höhe: andere Wochen im Bild – neu auswählen)
+      if (parked && lastHeight && height && height != lastHeight) {
+        unpark();
+        park();
+      } else if (lastWidth && width && width != lastWidth) {
+        park();
+      }
+      lastWidth = width || lastWidth;
+      lastHeight = height || lastHeight;
       measure();
       paint();
       warm();
@@ -470,11 +663,23 @@ function hookMultiweekScroll(mv, win, B) {
   // genau an seiner Wochengrenze
   mv.__mcScrollReset = () => {
     if (!shifting) {
+      const off = pos || vis;
       pos = 0;
       vis = 0;
       if (later) {
         (win.cancelIdleCallback || win.clearTimeout).call(win, later);
         later = 0;
+      }
+      // laufendes Einrasten setzte pos sonst wieder auf sein Ziel
+      if (anim) {
+        win.cancelAnimationFrame(anim);
+        anim = 0;
+      }
+      // gleicher geladener Bereich (z. B. „Today“ nach Scrollen innerhalb des
+      // Vorrats): Thunderbird baut dann nicht neu auf, das Raster stünde ohne
+      // dieses Zeichnen weiter an der alten Stelle (Rückmeldung 30.11.2026)
+      if (off) {
+        paint();
       }
     }
   };
@@ -487,9 +692,17 @@ function hookMultiweekScroll(mv, win, B) {
     }
   };
   mv.__mcScrollPos = () => pos;
+  // gerade gescrollt (Rad, Einrasten, Schwung, Neuaufbau steht an): für den
+  // Vorrat, der dann wartet
+  mv.__mcScrollBusy = () => !!(anim || pending || touch?.drag) || win.performance.now() - wheelAt < 300;
+  // (für Bewegungen, die die Breite gleich ändern: schon vor dem ersten Bild, siehe toggleSpaceSidebar)
+  mv.__mcPark = park;
   apply();
   return () => {
     mv.removeEventListener("wheel", onWheel, { capture: true });
+    for (const [type, fn] of touchEvents) {
+      mv.removeEventListener(type, fn, { capture: true });
+    }
     ro.disconnect();
     win.clearTimeout(idle);
     win.clearTimeout(startWarm);
@@ -502,6 +715,8 @@ function hookMultiweekScroll(mv, win, B) {
       }
     }
     mask?.remove();
+    delete mv.__mcMasked;
+    unpark();
     const t = table();
     if (t) {
       for (const el of t.querySelectorAll(".mc-mw-monthlabel")) {
@@ -519,6 +734,8 @@ function hookMultiweekScroll(mv, win, B) {
     mv.style.removeProperty("--mc-mw-row");
     delete mv.__mcScrollApply;
     delete mv.__mcScrollPos;
+    delete mv.__mcSnapLead;
+    delete mv.__mcPark;
     delete mv.__mcScrollReset;
     delete mv.__mcScrollShifts;
     delete mv.__mcDir;
@@ -587,6 +804,134 @@ function hookMultiweekBuffer(mv, restorers) {
       view.mSelectedDayBox = null;
     }
   };
+  // Vorrat an Vorkommen (Rückmeldung 17.11.2026, MULTIWEEK_PRELOAD_WEEKS): je
+  // Kalender { s, e (µs), items: [{ a, b, item }] }, nur für Termine (ohne
+  // Aufgaben in der Ansicht wie bisher nur Thunderbirds Abfrage)
+  const { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
+  const EVENTS = Ci.calICalendar.ITEM_FILTER_TYPE_EVENT;
+  const WEEK_US = 7 * 864e8;
+  const store = new Map(), version = new Map();
+  let loading = null, idleLoad = 0, busyLoad = 0;
+  const shown = c => !!c && !c.getProperty("disabled") && !!c.getProperty("calendar-main-in-composite");
+  const covers = (st, lo, hi) => st && st.s <= lo && st.e >= hi;
+  // Kalender, deren Vorrat den geladenen Bereich nicht mehr um ein halbes Jahr
+  // überragt, für ein Jahr davor und danach neu abfragen (im Hintergrund)
+  const preload = () => {
+    if (loading || mv.itemType && mv.itemType != EVENTS) {
+      return loading;
+    }
+    // vor dem ersten Öffnen der Ansicht (Start von Thunderbird): um heute
+    const now = cal.dtz.now();
+    const start = mv.startDate || now, end = mv.endDate || now;
+    const lo = start.nativeTime, hi = end.nativeTime, margin = MULTIWEEK_PRELOAD_MARGIN_WEEKS * WEEK_US;
+    const need = cal.manager.getCalendars().filter(c => shown(c) && !covers(store.get(c.id), lo - margin, hi + margin));
+    if (!need.length) {
+      return null;
+    }
+    const s = start.clone(), e = end.clone();
+    s.day -= 7 * MULTIWEEK_PRELOAD_WEEKS;
+    e.day += 7 * MULTIWEEK_PRELOAD_WEEKS;
+    const t0 = win.performance.now();
+    loading = Promise.all(need.map(async c => {
+      const v = version.get(c.id) || 0;
+      try {
+        const list = await c.getItemsAsArray(EVENTS | Ci.calICalendar.ITEM_FILTER_CLASS_OCCURRENCES, 0, s, e);
+        // inzwischen geändert: verwerfen (der nächste Durchgang holt ihn neu)
+        if ((version.get(c.id) || 0) == v) {
+          store.set(c.id, { s: s.nativeTime, e: e.nativeTime, items: list.map(span).filter(Boolean) });
+        }
+      } catch (err) {
+        log("multiweek preload error", String(err).slice(0, 120));
+      }
+    })).then(() => {
+      log("multiweek preload", need.length, "calendars", Math.round(win.performance.now() - t0), "ms");
+      loading = null;
+      mv.__mcPreloads = (mv.__mcPreloads || 0) + 1;
+    });
+    return loading;
+  };
+  const preloadLater = () => {
+    if (!idleLoad && !busyLoad) {
+      const run = () => {
+        idleLoad = 0;
+        // nicht mitten im Scrollen: das Bild mit dem Ergebnis der Abfrage
+        // (zwei Jahre, Aufbereiten rund 12 ms, dazu Häppchen der
+        // Puffer-Wochen) dauerte rund 30 ms und wurde unter Last zu einem
+        // weiteren langen Bild; der Vorrat reicht noch ein halbes Jahr
+        // weiter, also erst, wenn das Scrollen kurz ruht
+        if (mv.__mcScrollBusy?.()) {
+          busyLoad = win.setTimeout(() => {
+            busyLoad = 0;
+            preloadLater();
+          }, 300);
+          return;
+        }
+        if (mv.__mcVisible && mv.isVisible?.()) {
+          preload();
+        }
+      };
+      idleLoad = win.requestIdleCallback ? win.requestIdleCallback(run, { timeout: 2000 }) : win.setTimeout(run, 500);
+    }
+  };
+  // jede Änderung an einem Kalender verwirft seinen Vorrat
+  const drop = id => {
+    version.set(id, (version.get(id) || 0) + 1);
+    store.delete(id);
+    preloadLater();
+  };
+  const observer = {
+    QueryInterface: ChromeUtils.generateQI(["calIObserver"]),
+    onStartBatch() {},
+    onEndBatch() {},
+    onLoad: c => c && drop(c.id),
+    onAddItem: item => item?.calendar && drop(item.calendar.id),
+    onModifyItem: item => item?.calendar && drop(item.calendar.id),
+    onDeleteItem: item => item?.calendar && drop(item.calendar.id),
+    onError() {},
+    onPropertyChanged: c => c && drop(c.id),
+    onPropertyDeleting: c => c && drop(c.id),
+  };
+  cal.manager.addCalendarObserver(observer);
+  // nach einem Neuaufbau (Thunderbird hat alle Tage geleert und fragt ab): die
+  // Vorkommen des geladenen Bereichs sofort aus dem Vorrat eintragen (sichtbare
+  // Wochen sofort, Puffer-Wochen in Häppchen wie sonst). Thunderbirds
+  // Ergebnisse dazu werden übersprungen, nicht bestätigte danach entfernt
+  const prefill = view => {
+    view.__mcPre = null;
+    if (!view.__mcVisible || view.itemType != EVENTS || !view.startDate || !view.endDate) {
+      return;
+    }
+    const lo = view.startDate.nativeTime, hi = view.endDate.nativeTime;
+    const seen = view.__mcSeen, map = new Map();
+    for (const c of cal.manager.getCalendars()) {
+      const st = store.get(c.id);
+      if (!shown(c) || !covers(st, lo, hi)) {
+        continue;
+      }
+      for (const x of st.items) {
+        if (x.a < hi && (x.b > lo || x.a >= lo) && !seen?.has(x.item.hashId)) {
+          map.set(x.item.hashId, x.item);
+        }
+      }
+    }
+    preloadLater();
+    if (!map.size) {
+      return;
+    }
+    view.addItems([...map.values()]);
+    const pre = view.__mcPre = { map, ok: new Set() };
+    view.__mcPrefills = (view.__mcPrefills || 0) + 1;
+    Promise.resolve(view.ready).then(() => {
+      if (view.__mcPre != pre) {
+        return;
+      }
+      view.__mcPre = null;
+      const stale = [...pre.map].filter(([id]) => !pre.ok.has(id)).map(([, item]) => item);
+      if (stale.length) {
+        view.removeItems(stale);
+      }
+    }, () => {});
+  };
   proto.relayout = function (...args) {
     dropStale(this);
     const r = orig.relayout.apply(this, args);
@@ -596,6 +941,27 @@ function hookMultiweekBuffer(mv, restorers) {
       this.__mcScrollApply?.();
     } catch (e) {
       log("multiweek buffer layout error", String(e).slice(0, 120));
+    }
+    // nach dem Aufruf (setDateRange setzt danach erst den sichtbaren Bereich,
+    // nach dem sich das Eintragen in Häppchen richtet), noch vor dem Zeichnen.
+    // Neuaufbau beim Scrollen (Standbild liegt darüber): erst im nächsten
+    // Bild – Neuaufbau (rund 22 ms) und Eintragen der sichtbaren Wochen
+    // (rund 25 ms) in einem Bild ergaben über 70 ms Bildzeit; unter dem
+    // Standbild sieht man den Unterschied nicht
+    const run = () => {
+      try {
+        prefill(this);
+      } catch (e) {
+        log("multiweek prefill error", String(e).slice(0, 120));
+      }
+    };
+    // (nicht unter Windows: dort zeigte das Bild nach dem Neuaufbau am Rand
+    // des Standbilds schon leere Tage, gemessen in der Windows-VM; die langen
+    // Bilder traten auf dem Mac auf)
+    if (this.querySelector(".mc-mw-mask") && Services.appinfo.OS != "WINNT") {
+      win.requestAnimationFrame(run);
+    } else {
+      Promise.resolve().then(run);
     }
     return r;
   };
@@ -692,7 +1058,8 @@ function hookMultiweekBuffer(mv, restorers) {
     q.frame = 0;
     const t0 = win.performance.now();
     try {
-      while (q.items.length && win.performance.now() - t0 < MULTIWEEK_SLICE_MS) {
+      const slice = view.__mcMasked ? MULTIWEEK_MASK_SLICE_MS : MULTIWEEK_SLICE_MS;
+      while (q.items.length && win.performance.now() - t0 < slice) {
         orig.addItems.call(view, q.items.splice(0, 8).map(x => x.item));
       }
     } catch (e) {
@@ -726,7 +1093,25 @@ function hookMultiweekBuffer(mv, restorers) {
     done(view, q);
   };
   mv.__mcFlush = (from, to) => flush(mv, from, to);
+  // warten noch Termine dieser Wochen (from bis to in ms)?
+  mv.__mcPending = (from, to) => {
+    const s = from * 1000 - DAY_US, e = to * 1000 + DAY_US;
+    return !!mv.__mcQueue?.items.some(x => x.a < e && x.b >= s);
+  };
   proto.addItems = function (items) {
+    // seit dem letzten Leeren eingetragen (Vorrat überspringt sie); schon aus
+    // dem Vorrat eingetragene von Thunderbirds Abfrage nur bestätigen
+    const seen = this.__mcSeen ||= new Set();
+    const pre = this.__mcPre;
+    if (pre) {
+      items = items.filter(item => !(pre.map.has(item.hashId) && pre.ok.add(item.hashId)));
+    }
+    for (const item of items) {
+      seen.add(item.hashId);
+    }
+    if (!items.length) {
+      return undefined;
+    }
     if (!this.__mcVisible || !this.rangeStartDate || !this.rangeEndDate || items.length < MULTIWEEK_DEFER_MIN) {
       return orig.addItems.call(this, items);
     }
@@ -747,18 +1132,41 @@ function hookMultiweekBuffer(mv, restorers) {
         rest.push(x);
       }
     }
+    const order = list => list.map(x => [dist(x), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    if (this.__mcMasked) {
+      // unter dem Standbild: auch die sichtbaren Wochen in Häppchen, vor allen
+      // anderen (MULTIWEEK_MASK_SLICE_MS)
+      const first = [], direct = [];
+      for (const item of now) {
+        const x = span(item);
+        x ? first.push(x) : direct.push(item);
+      }
+      if (direct.length) {
+        orig.addItems.call(this, direct);
+      }
+      const q = this.__mcQueue ||= { items: [], frame: 0 };
+      const old = [], vis = [];
+      for (const x of q.items) {
+        (x.a < hi && x.b >= lo ? vis : old).push(x);
+      }
+      q.items = order(vis.concat(first)).concat(order(old.concat(rest)));
+      done(this, q);
+      return undefined;
+    }
     orig.addItems.call(this, now);
     if (!rest.length) {
       return undefined;
     }
     // zu den wartenden (mehrere Kalender) und nach Entfernung ordnen
     const q = this.__mcQueue ||= { items: [], frame: 0 };
-    q.items = q.items.concat(rest).map(x => [dist(x), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    q.items = order(q.items.concat(rest));
     done(this, q);
     return undefined;
   };
   proto.clearItems = function (...args) {
     dropQueue(this);
+    this.__mcPre = null;
+    this.__mcSeen = null;
     return orig.clearItems.apply(this, args);
   };
   proto.doRemoveItem = function (item, ...args) {
@@ -766,12 +1174,22 @@ function hookMultiweekBuffer(mv, restorers) {
     if (q && item) {
       q.items = q.items.filter(x => x.item.hashId != item.hashId);
     }
+    if (item) {
+      this.__mcPre?.map.delete(item.hashId);
+      this.__mcSeen?.delete(item.hashId);
+    }
     return orig.doRemoveItem.call(this, item, ...args);
   };
   proto.removeItemsFromCalendar = function (calendarId, ...args) {
     const q = this.__mcQueue;
     if (q) {
       q.items = q.items.filter(x => x.item.calendar?.id != calendarId);
+    }
+    const pre = this.__mcPre;
+    for (const [id, item] of pre?.map || []) {
+      if (item.calendar?.id == calendarId) {
+        pre.map.delete(id);
+      }
     }
     return orig.removeItemsFromCalendar.call(this, calendarId, ...args);
   };
@@ -789,11 +1207,22 @@ function hookMultiweekBuffer(mv, restorers) {
       log("multiweek buffer rebuild error", String(e).slice(0, 120));
     }
   };
+  mv.__mcPreload = preload;
   const stopScroll = hookMultiweekScroll(mv, win, B);
   restorers?.push(() => {
     stopScroll();
     dropQueue(mv);
     delete mv.__mcFlush;
+    delete mv.__mcPending;
+    cal.manager.removeCalendarObserver(observer);
+    if (idleLoad) {
+      (win.cancelIdleCallback || win.clearTimeout).call(win, idleLoad);
+    }
+    win.clearTimeout(busyLoad);
+    store.clear();
+    for (const name of ["__mcPreload", "__mcScrollBusy", "__mcPre", "__mcSeen", "__mcPreloads", "__mcPrefills"]) {
+      delete mv[name];
+    }
     for (const [name, own, fn] of saved) {
       if (own) {
         proto[name] = fn;
@@ -1494,6 +1923,11 @@ function afterInputBoxValue(picker, fn) {
 // Termin. Danach gilt sie als erledigt wie mit „Dismiss“ im Fenster – sonst
 // käme sie beim nächsten Start als verpasst wieder. Den Ton spielt weiter
 // Thunderbird (calendar.alarms.playsound).
+// Scheitert dieses Speichern (der Server lehnt die Änderung ab), meldet Thunderbird das mit einem Fehlerfenster
+// „error writing to the calendar“ – hier käme es von selbst, ohne dass jemand etwas geändert hat. Solange das eigene
+// Speichern läuft, schließt quietWriteError() dieses Fenster für diesen Kalender gleich wieder; die Erinnerung
+// führt Thunderbird danach selbst als erledigt (Liste der ignorierten Erinnerungen). Fehler bei Änderungen des
+// Nutzers zeigt Thunderbird wie bisher.
 // alerts: Mitteilungsdienst (Tests setzen einen eigenen)
 const ALARM_SHOW_PREF = "calendar.alarms.show";
 const AlarmAlerts = {
@@ -1501,6 +1935,42 @@ const AlarmAlerts = {
   observer: null,
   service: null,
   showBefore: null,
+  // Namen der Kalender, in die gerade das eigene „erledigt“ geschrieben wird (Name → Anzahl)
+  writing: new Map(),
+  // wie „Dismiss“ im Erinnerungsfenster (wiederholte Termine: nur dieses Vorkommen)
+  dismiss(item, alarm) {
+    const name = item.calendar?.name || "";
+    const done = () => {
+      const n = (this.writing.get(name) || 1) - 1;
+      n > 0 ? this.writing.set(name, n) : this.writing.delete(name);
+    };
+    this.writing.set(name, (this.writing.get(name) || 0) + 1);
+    let job = null;
+    try {
+      job = this.service.dismissAlarm(item, alarm);
+    } catch (e) {
+      log("alarm dismiss error", String(e).slice(0, 120));
+    }
+    // Kalender mit Offline-Kopie melden den Fehler erst nach der Antwort: zwei Sekunden Nachlauf
+    Promise.resolve(job).catch(e => log("alarm dismiss error", String(e).slice(0, 120))).finally(() => setTimeout(done, 2000));
+  },
+  // Thunderbirds Fehlerfenster (calendar-error-prompt) zu einem Schreibfehler, den das eigene Speichern ausgelöst
+  // hat: nach dem Laden schließen (erst dann vergisst Thunderbird die Meldung wieder und zeigt die nächste gleiche)
+  quietWriteError(win) {
+    try {
+      const args = win.arguments?.[0]?.QueryInterface(Ci.nsIDialogParamBlock);
+      if (!args || args.GetString(1) != "MODIFICATION_FAILED" || ![...this.writing.keys()].some(n => n && args.GetString(0).includes(n))) {
+        return false;
+      }
+      log("alarm dismiss failed, error window closed", args.GetString(2).slice(0, 120));
+      const close = () => win.close();
+      win.document.readyState == "complete" ? close() : win.addEventListener("load", close, { once: true });
+      return true;
+    } catch (e) {
+      log("alarm error window", String(e).slice(0, 120));
+      return false;
+    }
+  },
   start() {
     if (this.observer) {
       return;
@@ -1594,8 +2064,7 @@ const AlarmAlerts = {
         Promise.resolve().then(() => this.showWindow(item, alarm));
         return;
       }
-      // wie „Dismiss“ im Erinnerungsfenster (wiederholte Termine: nur dieses Vorkommen)
-      this.service.dismissAlarm(item, alarm)?.catch?.(e => log("alarm dismiss error", String(e).slice(0, 120)));
+      this.dismiss(item, alarm);
     } catch (e) {
       log("alarm alert error", String(e).slice(0, 160));
     }
@@ -2080,16 +2549,28 @@ const EMOJI_RULES = [
   word: words.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join("|")})(?![\\p{L}\\p{N}])`, "iu") : null,
 }));
 const HAS_EMOJI = /\p{Extended_Pictographic}/u;
+// einfarbiges Symbol statt Emoji (GitHub #82): genau ein Symbolzeichen
+// (Unicode-Kategorie So, z. B. ★ ✓ ☎ ♪) oder ein Zeichen aus dem privaten
+// Bereich (Nerd-Font-Glyphen), höchstens mit Textdarstellungs-Selektor
+const SYMBOL_CHAR = "[\\p{So}\\u{E000}-\\u{F8FF}\\u{F0000}-\\u{FFFFD}]";
+const ONE_SYMBOL = new RegExp(`^${SYMBOL_CHAR}\\u{FE0E}?$`, "u");
+const LEADING_SYMBOL = new RegExp(`^${SYMBOL_CHAR}`, "u");
+// Zeichen, das in der Schrift des Titels steht statt in der Emoji-Schrift:
+// ein einzelnes Symbol ohne Emoji-Darstellung (☎ ja, ⚽ und ☎️ nein)
+function isTextSymbol(s) {
+  return ONE_SYMBOL.test(s || "") && !/\p{Emoji_Presentation}|\u{FE0F}/u.test(s);
+}
 const EMOJI_CUSTOM_PREF = "extensions.mailcards.emojiCustom";
 const emojiCache = new Map();
 // eigene Stichwörter aus den Einstellungen: je Zeile „Stichwort = Emoji“
+// oder „Stichwort = Symbol“
 let customEmoji = null;
 function customEmojiRules() {
   if (!customEmoji) {
     customEmoji = [];
     for (const line of Services.prefs.getStringPref(EMOJI_CUSTOM_PREF, "").split(/\r?\n/)) {
       const m = line.match(/^\s*(.+?)\s*[=:]\s*(\S+)\s*$/u);
-      if (m && HAS_EMOJI.test(m[2])) {
+      if (m && (HAS_EMOJI.test(m[2]) || ONE_SYMBOL.test(m[2]))) {
         customEmoji.push({ stem: m[1].toLocaleLowerCase(), emoji: m[2] });
       }
     }
@@ -2102,8 +2583,8 @@ function resetEmojiRules() {
 }
 function emojiFor(title) {
   const text = String(title || "").trim();
-  if (!text || HAS_EMOJI.test(text)) {
-    return ""; // schon ein Emoji im Titel – nichts zusätzlich
+  if (!text || HAS_EMOJI.test(text) || LEADING_SYMBOL.test(text)) {
+    return ""; // schon ein Emoji im Titel bzw. ein Symbol vorn – nichts zusätzlich
   }
   if (emojiCache.has(text)) {
     return emojiCache.get(text);
@@ -2153,6 +2634,7 @@ function parseNatural(text, now = new Date()) {
   const B = "(?<![\\p{L}\\p{N}])"; // Wortanfang
   const E = "(?![\\p{L}\\p{N}])"; // Wortende
   let day = null;
+  let want = null; // Monat und Tag eines geschriebenen Datums (zum Prüfen)
   let allDay = false;
   // ganztägig
   if (take(new RegExp(`${B}(ganztägig|ganztags|den ganzen tag|all[ -]?day)${E}`, "iu"))) {
@@ -2168,33 +2650,42 @@ function parseNatural(text, now = new Date()) {
     const plus = /^(morgen|tomorrow)$/i.test(m[1]) ? 1 : 0;
     day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + plus);
   }
+  // Jahr eines Datums ohne Jahr: dieses Jahr, ist Tag und Monat schon vorbei, das
+  // nächste. Erst danach das Datum bilden – sonst wird „29.2.“ im Jahr vor einem
+  // Schaltjahr zum 1. März und fällt durch die Prüfung unten
+  const nextYear = (month, date) =>
+    now.getFullYear() + (month < now.getMonth() || (month == now.getMonth() && date < now.getDate()) ? 1 : 0);
   // Datum 17.10.(2026) / 17/10
   if (!day && (m = take(new RegExp(`${B}(?:am\\s+|on\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?${E}`, "iu")))) {
-    let y = m[3] ? Number(m[3]) : now.getFullYear();
+    let y = m[3] ? Number(m[3]) : nextYear(Number(m[2]) - 1, Number(m[1]));
     if (y < 100) {
       y += 2000;
     }
     day = new Date(y, Number(m[2]) - 1, Number(m[1]));
-    if (!m[3] && day < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
-      day.setFullYear(y + 1); // ohne Jahr: nächstes Vorkommen
-    }
+    want = [Number(m[2]) - 1, Number(m[1])];
   }
   // 17. Oktober / Oct 17 / October 17th
   const monthNames = Object.keys(NL_MONTHS).sort((a, b) => b.length - a.length).join("|");
   if (!day && (m = take(new RegExp(`${B}(?:am\\s+|on\\s+)?(\\d{1,2})\\.?\\s*(${monthNames})\\.?(?:\\s+(\\d{4}))?${E}`, "iu")))) {
-    day = new Date(m[3] ? Number(m[3]) : now.getFullYear(), NL_MONTHS[m[2].toLowerCase()], Number(m[1]));
+    want = [NL_MONTHS[m[2].toLowerCase()], Number(m[1])];
+    day = new Date(m[3] ? Number(m[3]) : nextYear(...want), ...want);
   } else if (!day && (m = take(new RegExp(`${B}(${monthNames})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?${E}`, "iu")))) {
-    day = new Date(m[3] ? Number(m[3]) : now.getFullYear(), NL_MONTHS[m[1].toLowerCase()], Number(m[2]));
+    want = [NL_MONTHS[m[1].toLowerCase()], Number(m[2])];
+    day = new Date(m[3] ? Number(m[3]) : nextYear(...want), ...want);
   }
-  if (day && !m?.[3] && day < new Date(now.getFullYear(), now.getMonth(), now.getDate()) && !/heute|today/i.test(m?.[0] || "")) {
-    day.setFullYear(day.getFullYear() + 1);
-  }
-  // Wochentag (nächstes Vorkommen; „nächsten Montag“ = in der nächsten Woche)
+  // Wochentag: ohne Zusatz das nächste Vorkommen (am selben Wochentag in einer
+  // Woche); „nächsten Donnerstag“/„next Thursday“ ist der Tag in der Woche nach
+  // der laufenden, wie die Datumserkennung von macOS (Mittwoch: „next Thursday“
+  // = Donnerstag in 8 Tagen, nicht morgen). Wochenbeginn aus dem Kalender.
   if (!day && (m = take(new RegExp(`${B}(?:(am|on|nächsten|nächste[rn]?|next)\\s+)?(${dayNames})(?:\\s+morgens?)?${E}`, "iu")))) {
     const target = NL_WEEKDAYS[m[2].toLowerCase()];
-    let diff = (target - now.getDay() + 7) % 7;
-    if (diff == 0 || /^(nächst|next)/i.test(m[1] || "")) {
-      diff += diff == 0 ? 7 : 0;
+    let diff = (target - now.getDay() + 7) % 7 || 7;
+    if (/^(nächst|next)/i.test(m[1] || "")) {
+      let weekStart = 1;
+      try {
+        weekStart = Services.prefs.getIntPref("calendar.week.start", 1);
+      } catch {}
+      diff = 7 - (now.getDay() - weekStart + 7) % 7 + (target - weekStart + 7) % 7;
     }
     day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
   }
@@ -2243,6 +2734,11 @@ function parseNatural(text, now = new Date()) {
     startMin = toMinutes(m[1], m[2]);
   } else if ((m = take(new RegExp(`${B}(\\d{1,2})[:](\\d{2})${E}`, "iu")))) {
     startMin = toMinutes(m[1], m[2]);
+  }
+  // kein gültiges Datum („31.02.“, „0.5.“, „17.13.“): nichts erkannt – sonst
+  // rutschte es still in den Folgemonat (31.02. → 3. März)
+  if (want && (day.getMonth() != want[0] || day.getDate() != want[1])) {
+    return { title: text.trim() };
   }
   if (startMin != null && (startMin >= 24 * 60 || (endMin != null && endMin >= 24 * 60))) {
     return { title: text.trim() }; // keine gültige Uhrzeit – nichts erkannt
@@ -2421,6 +2917,8 @@ const CalSearch = {
       panel.querySelector(".mc-cal-search-list").replaceChildren();
       w.document.documentElement.removeAttribute("mc-cal-searching");
       this.unwatch(w);
+      // ohne Beobachter sieht ein noch laufendes Laden spätere Änderungen nicht: verwerfen
+      st.gen = (st.gen || 0) + 1;
       st.items = null;
       st.selected = null;
       return;
@@ -2435,28 +2933,41 @@ const CalSearch = {
     });
   },
 
-  // alle Termine (Wiederholungen erst beim Zeichnen aufgelöst) einmal je Suche
+  // alle Termine (Wiederholungen erst beim Zeichnen aufgelöst) einmal je Suche.
+  // st.gen zählt jede Änderung an den Kalendern: eine Abfrage, die vor der
+  // Änderung begann, kennt diese nicht – ihr Ergebnis wird verworfen und eine
+  // neue Abfrage gestartet (vorher gab load() das laufende alte Laden zurück)
   load(w) {
     const st = this.state(w);
     if (st.items) {
       return Promise.resolve();
     }
-    if (!st.loading) {
+    const gen = st.gen || 0;
+    if (!st.loading || st.loadingGen !== gen) {
       const { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
-      st.loading = cal.view.getCompositeCalendar(w)
+      const loading = cal.view.getCompositeCalendar(w)
         .getItemsAsArray(Ci.calICalendar.ITEM_FILTER_TYPE_EVENT, 0, null, null)
         .then(items => {
-          st.items = items;
+          if ((st.gen || 0) === gen) {
+            st.items = items || [];
+          }
         })
         .catch(e => {
           log("cal search load error", e);
-          st.items = [];
+          if ((st.gen || 0) === gen) {
+            st.items = [];
+          }
         })
         .finally(() => {
-          st.loading = null;
+          if (st.loading === loading) {
+            st.loading = null;
+          }
         });
+      st.loading = loading;
+      st.loadingGen = gen;
     }
-    return st.loading;
+    // veraltetes Ergebnis verworfen: auf die neue Abfrage warten, solange die Suche läuft
+    return st.loading.then(() => (!st.items && st.observer ? this.load(w) : undefined));
   },
 
   // Änderungen an Terminen während der Suche: neu laden und zeichnen
@@ -2474,6 +2985,7 @@ const CalSearch = {
         if (!term || !st.observer) {
           return;
         }
+        st.gen = (st.gen || 0) + 1;
         st.items = null;
         this.load(w).then(() => st.term == term && this.render(w, false));
       }, 200);
@@ -2528,20 +3040,25 @@ const CalSearch = {
       const local = start.isDate ? start : start.getInTimezone(tz);
       entries.push({ item, key: calDayKey(local.year, local.month, local.day), allDay: start.isDate, time: local.nativeTime, local });
     };
+    const hit = item => calSearchMatch(st.term, ["SUMMARY", "DESCRIPTION", "LOCATION", "URL"].map(p => item.getProperty(p)));
     for (const item of st.items || []) {
-      const fields = ["SUMMARY", "DESCRIPTION", "LOCATION", "URL"].map(p => item.getProperty(p));
-      if (!calSearchMatch(st.term, fields)) {
-        continue;
-      }
       if (item.recurrenceInfo) {
+        // Serie: jedes Vorkommen für sich – ein geändertes Vorkommen (eigener
+        // Titel, Ort …) trifft auch ohne die Serie bzw. fehlt trotz der Serie
         try {
-          for (const occ of item.recurrenceInfo.getOccurrences(from, to, 0)) {
-            add(occ);
+          const info = item.recurrenceInfo;
+          if (!hit(item) && !info.getExceptionIds().some(id => hit(info.getExceptionFor(id)))) {
+            continue;
+          }
+          for (const occ of info.getOccurrences(from, to, 0)) {
+            if (hit(occ)) {
+              add(occ);
+            }
           }
         } catch (e) {
           log("cal search occurrences error", e);
         }
-      } else {
+      } else if (hit(item)) {
         add(item);
       }
     }
@@ -2609,3 +3126,274 @@ const CalSearch = {
     panel.scrollTop = scrollToToday && todayNode ? todayNode.offsetTop - list.offsetTop : keep;
   },
 };
+
+// Kalender: Rückfrage bei einem Vorkommen einer Serie wie Apple Kalender auch mit
+// „Dieses und alle zukünftigen“ (Bearbeiten und Löschen von Terminen). Thunderbird
+// hat den Knopf in seiner Rückfrage (calendar-occurrence-prompt), blendet ihn aber
+// aus und führt die Antwort nicht aus (promptOccurrenceModification wirft). Hier:
+// Knopf einblenden, die Serie am Vorkommen teilen – die bisherige endet vor ihm,
+// ab ihm gilt eine neue Serie (neue UID) mit denselben Regeln; beim Löschen endet
+// die Serie nur vor dem Vorkommen. Ist das Vorkommen das erste, gilt „alle“.
+// Aufgaben haben ihre eigene Rückfrage (hookTaskInfo) und bleiben unberührt.
+
+// Ende (UNTIL) des vorderen Teils kurz vor dem Vorkommen rid: ganztägig der
+// Vortag, sonst eine Sekunde vorher
+function untilBefore(rid) {
+  const { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
+  const u = rid.clone();
+  u.addDuration(cal.createDuration(u.isDate ? "-P1D" : "-PT1S"));
+  return u;
+}
+
+// Serie parent am Vorkommen rid teilen. Rückgabe { head, tail }: head = Kopie der
+// Serie, die vor rid endet (Regeln mit Zahl oder späterem Ende enden vor rid,
+// spätere Zusatztermine und geänderte Vorkommen fallen weg); tail = neue Serie ab
+// rid (neue UID, Dauer wie die Serie, Regeln mit Zahl um die schon gewesenen
+// Vorkommen gekürzt, frühere Zusatz-/Ausnahmedaten und geänderte Vorkommen weg).
+// null, wenn vor rid kein Vorkommen liegt (dann ist „ab hier“ die ganze Serie)
+function splitSeries(parent, rid) {
+  const { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
+  const info = parent.recurrenceInfo;
+  const start = parent.startDate;
+  if (!info || !start || !rid) {
+    return null;
+  }
+  const at = rid.getInTimezone(start.timezone);
+  at.isDate = start.isDate;
+  if (!info.getOccurrenceDates(start, at, 0).some(d => d.compare(at) < 0)) {
+    return null;
+  }
+  const until = untilBefore(at);
+  const isRule = r => r instanceof Ci.calIRecurrenceRule;
+  const dropExceptions = (ri, keep) => {
+    for (const exid of ri.getExceptionIds()) {
+      if (!keep(exid.compare(at) < 0)) {
+        ri.removeExceptionFor(exid);
+      }
+    }
+  };
+
+  const head = parent.clone();
+  const hi = head.recurrenceInfo;
+  const headItems = [];
+  for (const r of hi.getRecurrenceItems()) {
+    const c = r.clone();
+    if (isRule(c)) {
+      // Regel mit Zahl nur kürzen, wenn sie noch Vorkommen ab rid hat – sonst würde
+      // UNTIL sie bis vor rid verlängern (z. B. COUNT=3 und ein späterer Zusatztermin)
+      const byCountReaches = () => r.getOccurrences(start, start, at, 0).filter(d => d.compare(at) < 0).length < c.count;
+      if (!c.isNegative && (c.isByCount ? byCountReaches() : !c.untilDate || c.untilDate.compare(until) > 0)) {
+        c.count = 0;
+        c.untilDate = until;
+      }
+    } else if (!c.isNegative && c.date.compare(at) >= 0) {
+      continue; // Zusatztermin ab dem Vorkommen gehört zum neuen Teil
+    }
+    headItems.push(c);
+  }
+  hi.setRecurrenceItems(headItems);
+  dropExceptions(hi, before => before);
+
+  const tail = parent.clone();
+  tail.id = cal.getUUID();
+  const ti = tail.recurrenceInfo;
+  // ohne Wiederholung umsetzen: sonst verschiebt Thunderbird Regeln, Ausnahmen und
+  // Ausnahmedaten um dieselbe Spanne mit (onStartDateChange)
+  const duration = parent.duration?.clone?.() ?? parent.endDate.subtractDate(start);
+  tail.recurrenceInfo = null;
+  tail.startDate = at.clone();
+  const end = at.clone();
+  end.addDuration(duration);
+  tail.endDate = end;
+  tail.recurrenceInfo = ti;
+  const tailItems = [];
+  for (const r of ti.getRecurrenceItems()) {
+    const c = r.clone();
+    if (isRule(c)) {
+      if (!c.isNegative && c.isByCount) {
+        const past = r.getOccurrences(start, start, at, 0).filter(d => d.compare(at) < 0).length;
+        if (c.count - past <= 0) {
+          continue;
+        }
+        c.count = c.count - past;
+      }
+    } else if (c.date.compare(at) < 0) {
+      continue;
+    }
+    tailItems.push(c);
+  }
+  ti.setRecurrenceItems(tailItems);
+  dropExceptions(ti, before => !before);
+  return { head, tail };
+}
+
+// Thunderbirds Rückfrage mit eingeblendetem „… und alle zukünftigen“; Antwort
+// 0 Abbrechen, 1 nur dieses, 2 dieses und alle zukünftigen, 3 alle
+function askOccurrenceFollowing(win, item, action) {
+  const rv = { value: 0, items: [item], action, mcFollowing: true };
+  const show = w => {
+    try {
+      if (w.arguments?.[0]?.mcFollowing) {
+        w.document.getElementById("accept-allfollowing-button")?.removeAttribute("hidden");
+      }
+    } catch (e) {
+      log("occurrence following button error", e);
+    }
+  };
+  const observer = {
+    observe(w, topic) {
+      // neues Fenster lädt zuerst about:blank – bis zur Rückfrage weiter horchen
+      if (topic == "domwindowopened") {
+        const onLoad = () => {
+          if (w.location.href.includes("calendar-occurrence-prompt")) {
+            w.removeEventListener("load", onLoad, true);
+            show(w);
+          }
+        };
+        w.addEventListener("load", onLoad, true);
+      }
+    },
+  };
+  Services.ww.registerNotification(observer);
+  try {
+    win.openDialog("chrome://calendar/content/calendar-occurrence-prompt.xhtml", "PromptOccurrenceModification",
+      "centerscreen,chrome,modal,titlebar", rv);
+  } finally {
+    Services.ww.unregisterNotification(observer);
+  }
+  return rv.value;
+}
+
+function hookFollowingOccurrences(win, restorers) {
+  const { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
+  const { CalModifyTransaction } = ChromeUtils.importESModule("resource:///modules/CalTransactionManager.sys.mjs");
+  const ctrl = win.calendarViewController;
+  const origModify = win.modifyEventWithDialog;
+  // einmal je Fenster (hookTaskOpen legt seine Hülle darüber oder darunter)
+  if (typeof origModify != "function" || win.__mcFollowing || !ctrl?.deleteOccurrences) {
+    return;
+  }
+  win.__mcFollowing = true;
+  // nur ein Vorkommen eines Termins einer beschreibbaren Serie; der neue
+  // Termin-Dialog von Thunderbird (Einstellung, aus) kennt keinen neuen Termin im
+  // Bearbeiten-Modus – dort bleibt alles wie bei Thunderbird. Einladungen anderer
+  // Organisatoren nie teilen (wie Apple Kalender): die neue Serie hätte eine UID, die der
+  // Organisator nicht kennt, und sein nächstes Update stellte die alte Serie wieder her
+  const occurrenceOf = item => {
+    try {
+      const one = Array.isArray(item) ? (item.length == 1 ? item[0] : null) : item;
+      const invitation = it => it.calendar instanceof Ci.calISchedulingSupport && it.calendar.isInvitation(it);
+      return one && one.isEvent() && one.parentItem && one.parentItem != one && one.recurrenceId &&
+        !invitation(one) && !invitation(one.parentItem) &&
+        cal.acl.isCalendarWritable(one.calendar) && cal.acl.userCanModifyItem(one.parentItem) &&
+        !Services.prefs.getBoolPref("calendar.event.createEditDialog.enabled", false) ? one : null;
+    } catch {
+      return null; // gewollt: kein Kalenderobjekt – Thunderbird entscheidet
+    }
+  };
+
+  // Einladung oder nicht änderbarer Termin: Thunderbird zeigt dafür ohnehin nur die
+  // Übersicht – ohne vorherige Rückfrage „dieses / alle Vorkommen“ (sonst stünde vor
+  // der Übersicht einer Serien-Einladung eine Frage, deren „folgende“ die fremde Serie
+  // teilen würde). Seit Doppelklick direkt bearbeitet (calendar.events.defaultActionEdit)
+  // kommen Einladungen hier an und sehen so weiter genau ihr bisheriges Fenster
+  const viewOnly = item => {
+    try {
+      const one = Array.isArray(item) ? (item.length == 1 ? item[0] : null) : item;
+      if (!one?.isEvent?.() || !one.calendar) {
+        return null;
+      }
+      const c = one.calendar;
+      const invitation = c.supportsScheduling && c.getSchedulingSupport().isInvitation(one);
+      return invitation || !cal.acl.isCalendarWritable(c) || !cal.acl.userCanModifyItem(one) ? one : null;
+    } catch {
+      return null; // gewollt: kein Kalenderobjekt – Thunderbird entscheidet
+    }
+  };
+
+  const modify = function (item, prompt, initialDate = null, counter, ...rest) {
+    const only = prompt !== false && !counter ? viewOnly(item) : null;
+    if (only && typeof win.openEventDialogForViewing == "function") {
+      return win.openEventDialogForViewing(only);
+    }
+    const occ = prompt !== false && !counter ? occurrenceOf(item) : null;
+    if (!occ) {
+      return origModify.call(this, item, prompt, initialDate, counter, ...rest);
+    }
+    if (cal.item.findWindow(occ) || cal.item.findWindow(occ.parentItem)) {
+      return origModify.call(this, item, prompt, initialDate, counter, ...rest);
+    }
+    const answer = askOccurrenceFollowing(win, occ, "edit");
+    if (answer == 1) {
+      return origModify.call(this, occ, false, initialDate);
+    }
+    const parent = occ.parentItem;
+    const split = answer == 2 ? splitSeries(parent, occ.recurrenceId) : null;
+    if (answer == 3 || (answer == 2 && !split)) {
+      return origModify.call(this, parent, false, initialDate);
+    }
+    if (!split) {
+      return undefined;
+    }
+    // Bearbeiten-Dialog für den neuen Teil; erst beim Speichern kommt der neue Teil
+    // dazu und erst danach endet die alte Serie vor dem Vorkommen (ein Schritt zum
+    // Rückgängigmachen) – scheitert das Anlegen (z. B. Server lehnt ab), bleibt die alte
+    // Serie unverändert; „Speichern“ ohne Schließen ein weiteres Mal ändert nur noch den neuen Teil
+    let added = false;
+    const onSave = (newItem, calendar, originalItem, listener, extResponse = null) => {
+      if (added) {
+        return win.doTransaction("modify", newItem, calendar, originalItem, listener, extResponse);
+      }
+      added = true;
+      win.startBatchTransaction();
+      const batch = win.gCalBatchTransaction;
+      let adding;
+      try {
+        adding = win.doTransaction("add", newItem, calendar, null, listener, extResponse);
+      } finally {
+        win.endBatchTransaction();
+      }
+      return adding.then(
+        () => batch.commit(new CalModifyTransaction(split.head, parent.calendar, parent, null)),
+        e => {
+          added = false;
+          throw e;
+        }
+      );
+    };
+    win.openEventDialog(split.tail, parent.calendar, "modify", onSave, initialDate);
+    return undefined;
+  };
+  win.modifyEventWithDialog = modify;
+
+  const origDelete = ctrl.deleteOccurrences;
+  ctrl.deleteOccurrences = function (items, useParent, noConfirm, ...rest) {
+    const occ = !useParent && !noConfirm ? occurrenceOf(items) : null;
+    if (!occ) {
+      return origDelete.call(this, items, useParent, noConfirm, ...rest);
+    }
+    if (!cal.window.promptDeleteItems([occ])) {
+      return undefined;
+    }
+    const answer = askOccurrenceFollowing(win, occ, "delete");
+    const parent = occ.parentItem;
+    const split = answer == 2 ? splitSeries(parent, occ.recurrenceId) : null;
+    if (answer == 1) {
+      return origDelete.call(this, [occ], false, true, ...rest);
+    }
+    if (answer == 3 || (answer == 2 && !split)) {
+      return origDelete.call(this, [occ], true, true, ...rest);
+    }
+    if (split) {
+      win.doTransaction("modify", split.head, parent.calendar, parent, null);
+    }
+    return undefined;
+  };
+  restorers.push(() => {
+    if (win.modifyEventWithDialog === modify) {
+      win.modifyEventWithDialog = origModify;
+    }
+    ctrl.deleteOccurrences = origDelete;
+    delete win.__mcFollowing;
+  });
+}

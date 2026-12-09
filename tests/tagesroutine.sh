@@ -1,40 +1,104 @@
 #!/bin/zsh
 export HALO_LAUF=tagesroutine
-# Tagesroutine auf neon (Auftrag stufe-6, 10.11.2026): Mo–Fr ab 09:00, Sa/So ab 10:00 (Maintainer 13.11.2026,
+# Tagesroutine auf neon (Auftrag stufe-6, 10.11.2026): Mo–Fr ab 09:00, Sa/So ab 09:00 (Maintainer 13.11.2026,
 # START_WOCHENENDE) arbeitet Claude Code die Aufgabenliste ab, bis spätestens 22:00. Gestartet vom LaunchAgent at.halo-spaces.tagesroutine
 # (Interpreter /bin/zsh: keine Bildschirmprüfungen mit Maus); die Datei wird wie nachtlauf.sh nach
 # ~/.config/halo-spaces/ kopiert, nicht aus dem Checkout benutzt.
 #   tagesroutine.sh [<Repo-Ordner>]
 #   tagesroutine.sh --trocken [<Repo>]   nur Sollkurve, Modellwahl und Entscheidung zeigen: kein Claude,
 #                                        keine Pause, kein Push, kein Board, nichts geschrieben
-# Regeln (Auftrag): je Eintrag committen, nie nach main pushen – es pusht nur der Nachtlauf. Fertiges
-# schiebt das Skript (nicht Claude) ohne Force auf den Prüfzweig pruef/tagesroutine-<datum> (nur Linux
-# und statisch auf GitHub, belegt neon nicht) und löscht ihn am Ende des Tages. Nichts veröffentlichen.
+# Regeln (Auftrag): je Eintrag committen, nie nach main pushen – es pusht nur der Nachtlauf. Seit 18.11.2026
+# (Maintainer: „hier folge ich deiner empfehlung“, ENTSCHEIDUNGEN.md) arbeitet Claude in einer eigenen Arbeitskopie
+# ~/halo-tagesroutine (HALO_TR_WT) auf dem Zweig pruef/tagesroutine-<datum> (neu von origin/main) und committet nur
+# dort; main in ~/halo-spaces bleibt frei von Commits der Tagesroutine (vorher blockierten sie Release unter Tage).
+# Fertiges schiebt das Skript (nicht Claude) ohne Force auf den gleichnamigen Prüfzweig auf GitHub (nur Linux und
+# statisch, belegt neon nicht). Nach main kommt der Zweig im Volldampf über den Wächter tests/zwischen-schleife.zsh
+# (grüner Stand), sonst nimmt ihn der Nachtlauf mit (Schritt 0 b: git merge nach main). Am Ende des Tages löscht das
+# Skript den Zweig auf GitHub nur, wenn er schon in origin/main steckt, und löst die Arbeitskopie vom Zweig
+# (detached), damit tests/aufraeumen.sh ihn nach der Übernahme löschen kann. Nichts veröffentlichen.
+#   Probe: HALO_TR_WT=<Ordner> tagesroutine.sh --arbeitskopie <Zweig> [<Repo>]   Arbeitskopie anlegen bzw. umschalten
+# Vor jeder Claude-Runde zieht das Skript origin/main in den Zweig nach (main_nachziehen: git merge --no-ff, nie Rebase,
+# der Zweig liegt schon auf GitHub; Fable-Agent im Auftrag des Maintainers, 21.11.2026). Anlass: der Zweig entstand
+# morgens von origin/main und lag abends 22 Commits zurück, seine CI-Läufe meldeten Flackern von Prüfungen, die auf
+# main schon behoben waren. Bei Ungespeichertem oder Konflikt bleibt der Zweig, wie er ist (Zeile im Protokoll).
+#   Probe: HALO_TR_WT=<Ordner> tagesroutine.sh --nachziehen <Zweig> [<Repo>]     origin/main in den Zweig übernehmen
+# Einzige Ausnahme (Maintainer 15.11.2026, ENTSCHEIDUNGEN.md): Release unter Tage nach fehlgeschlagenem Nachtlauf.
+#   Erste Plan-Runde bekommt rut_zeile (tests/release-nachtlauf-gescheitert.sh); bei „ja“ entscheidet der Director
+#   und veröffentlicht nur über tests/release-unter-tage.sh (erzwingt Uhrzeit, ein Release je Tag, belegt, grüne CI
+#   samt Windows über NUR_CI=1 release.sh). Ergebnis in <datum>-release-unter-tage.erg → Bericht, iPhone [info].
+# Tag-Release (Probe ab Do 3.12.2026, seit 10.12.2026 dauerhaft und täglich; Fable 30.11.2026 im Auftrag des Maintainers, docs/release.md „Tag-Release“
+#   Punkte 1–8; verdrahtet im Auftrag des director 1.12.2026): ab TAGREL_BEGINN (13:00) zwischen zwei Runden zuerst die
+#   Vorprüfung ohne Sprachmodell tests/release-unter-tage.sh --tag --vorab. Belegt (Mac mini, Ungespeichertes, Fetch): ohne
+#   Claude warten, alle TAGREL_ABSTAND Minuten erneut, neue Versuche bis TAGREL_LETZTER_VERSUCH (14:50, damit die Runde das
+#   Skript vor 15:00 aufruft); sonst fällt es aus. Passt der Stand (oder entscheidet der Director über weniger als drei
+#   Produkt-Commits), eine Tag-Release-Runde (Auftrag „Tag-Release“): Version, README-Commit, Notizen, dann
+#   tests/release-unter-tage.sh --tag (erzwingt alles erneut, Windows einmal wiederholt, Veröffentlichung bis 16:00).
+#   Endet der Lauf vorher, wartet das Skript ohne Claude auf 13:00 bzw. den nächsten Versuch. Ergebnis
+#   <datum>-tag-release.erg → Bericht „## Tag-Release“, iPhone [info]. Vor dem 3.12.2026 nichts.
+#   Probe: HALO_JETZT=<ISO> tagesroutine.sh --tag-release faellig <stand: -|warten|fertig> <bis Unix-Sek.> [<Repo>]
+#          tagesroutine.sh --tag-release deuten "<Zeile der Vorprüfung>" [<Repo>]
+# Zwischen-Releases im Volldampf (Maintainer 17.11.2026) macht nicht dieses Skript, sondern der eigenständige Wächter
+#   tests/zwischen-schleife.zsh (von Hand gestartet, eigener Worktree); hier nur sein Zustand in Trockenlauf und Bericht.
 # Kontingent vor jedem neuen Eintrag (tests/kontingent.sh), Sollkurve statt Tagesanteil:
 #   Soll = Stunden seit dem Reset (Di 00:00 UTC, Wiener Zeit 01:00 im Winter, 02:00 im Sommer) / 168 × 100 %, Abstand = Ist − Soll.
+#   Auch nach einem freien Reset (Anker, wochen_reset_erkennen in lauf-hilfen.zsh) gilt diese Kurve (Maintainer 23.11.2026:
+#   „immer von dienstag 01:00 auf dienstag 01:00“; ersetzt „Soll bis nächster Reset“ ab dem Anker vom 18.11.2026), der
+#   Anker steht nur noch als Information im Trockenlauf. Rechenstück wochen_soll aus lauf-hilfen.zsh (WOCHE_DEF_PY).
+#   Im Volldampf zeigt Soll die vergangene Zeit der Kalenderwoche (Maintainer 20.11.2026, kalender_woche in WOCHE_DEF_PY,
+#   resetsAt aus kontingent.json, auch nach einem freien Reset); es bremst dort nicht (Volldampf ist der Override).
 #   Abstand > SPAR_MAX → nichts Neues, bis zur vollen Stunde warten und neu entscheiden; 0 < Abstand ≤ SPAR_MAX → Sparmodus (Maintainer
-#   12.11.2026): Rate = (100 − Ist − RESERVE_NACHT) / Stunden bis zum Reset (nie negativ); seit START
+#   12.11.2026): Rate = (100 − Ist − RESERVE_NACHT) / Stunden bis zum Reset (nie negativ; montags Reserve 1 statt
+#   RESERVE_NACHT, Ziel 99 %, Maintainer 8.12.2026 Punkt 3); seit START
 #   angesparte Punkte (Rate × Stunden − heute im Sparmodus verbraucht) müssen die geschätzten Kosten je
 #   Eintrag decken (SPAR_KOSTEN_JE_EINTRAG, ab 3 Messungen deren Mittel), sonst bis zur vollen Stunde
-#   warten; nur SPAR_MODELL, nur Einträge, die es sicher schafft, höchstens SPAR_MAX_EINTRAEGE_TAG je Tag
+#   warten; nur SPAR_MODELL (Standard sonnet, bis 8.12.2026 haiku; Maintainer 8.12.2026 Punkt 4: „mit Sonnet statt Haiku
+#   bis zu fünf kleine App-Einträge am Tag“), nur vom director vorsortierte Einträge, höchstens SPAR_MAX_EINTRAEGE_TAG (5) je Tag
 #   bis 3 gemessen sind; Messungen in ~/halo-nacht/tagesroutine-spar.tsv (HALO_SPAR_DATEI).
+#   Design-Ausnahme (Maintainer „Ja“ 2.12.2026): steht das heutige Datum in ~/halo-nacht/design-ausnahme.txt
+#   (HALO_DESIGN_AUSNAHME; eine Zeile JJJJ-MM-TT, „#“ Kommentar), bearbeitet der Sparmodus Einträge „design“ mit
+#   MODELL_STARK (eine Plan-Runde, falls noch kein Plan); alle anderen Einträge bleiben im Sparmodus.
 #   < −WEIT_DARUNTER → alle mit Opus (Fable nur nach Regel); sonst komplexe Opus, Routine Sonnet.
+#   Im Volldampf zusätzlich der Fenster-Takt (18.11.2026, fenster_takt in lauf-hilfen.zsh, wie der Auslastungswächter):
+#   5-Stunden-Fenster über verstrichenem Anteil + FENSTER_RESERVE (25) → nichts Neues, bis der Takt aufholt (höchstens volle Stunde).
+#   Im Volldampf außerdem die Kontingent-Drossel (19.11.2026, seit 20.11.2026 Verbrauch gegen vergangene Zeit der Kalenderwoche,
+#   drossel_stufe in lauf-hilfen.zsh, Stufe gemeinsam mit dem Auslastungswächter): ab 0/5/15 Punkten über der Zeit Stufe 1 kein
+#   Fable; 2 nur jede zweite Runde; 3 nichts Neues bis zur vollen Stunde (roter Prüfzweig und Release unter Tage nie gebremst).
 #   5-Stunden-Fenster ≥ FUENF_STUNDEN_MAX → nichts Neues bis zum Fensterende, höchstens bis zur vollen
 #   Stunde (Pause über pausen.txt), dann neu entscheiden. Jedes Warten ohne Claude, nur bis LETZTER_BEGINN
 #   (danach beginnt kein Eintrag mehr; Maintainer 12.11.2026: warten statt enden, höchstens bis 22:00).
 # Plan abgearbeitet (Maintainer 13.11.2026, „Ja“ zum Vorschlag): kein Ende, sondern ohne Claude bis zur
 #   nächsten vollen Stunde warten (nichts_passend_weiter, nur vor LETZTER_BEGINN), Kontingent neu lesen und
 #   eine neue Plan-Runde (Plan <datum>-tagesroutine-plan-<n>.tsv, heute Bearbeitetes ausgeschlossen).
-#   Ende bei leerem Plan einer Plan-Runde oder nach 3 Plan-Runden hintereinander ohne erledigten Eintrag.
+#   Ein leerer Plan ist ebenfalls kein Ende (Berichtigung von neon 14.11.2026): warten wie oben, Bericht
+#   „Plan-Runde n: 0 Einträge, nächste Planung HH:00“. Ende nur nach LETZTER_BEGINN oder nach 3 Plan-Runden
+#   hintereinander mit Einträgen, aber ohne erledigten (leere Pläne zählen nicht; nach_plan).
+#   Nach einem leeren Plan wird die nächste Plan-Runde ohne Claude ausgelassen, solange sich nichts geändert hat
+#   (Fingerabdruck, plan_fingerabdruck; Logikprüfung 27.11.2026 Punkt 7), spätestens nach 4 Stunden wieder echt.
+# Sparmodus-Arbeit (Maintainer 2.12.2026, Entwurf orga ~/halo-orga/vorschlag-sparmodus.md, Bau Fr 4.12., scharf Mo 7.12. 09:00):
+#   an jeder Wartestelle ohne Claude (warten/spar_warten, nichts_passend, ausgelassene, leere bzw. abgearbeitete Plan-Runde)
+#   schreibt das Skript „Wartezeit ohne Claude bis HH:MM (<Grund>)“ ins Protokoll (der Wecker im Leitstand liest sie) und ruft
+#   bei SPAR_ARBEIT=an|trocken tests/sparmodus-arbeit.zsh <bis> <Grund> auf (kein Sprachmodell, kehrt sofort zurück);
+#   Bericht „## Sparmodus-Arbeit“ aus ~/halo-nacht/<datum>-sparmodus-arbeit.md. Standard SPAR_ARBEIT=aus.
+#   Vorrang-Liste des directors (~/halo-nacht/vorrang.txt, vorrang_eintraege in lauf-hilfen.zsh): Board-Zeilen gehen jeder
+#   Plan-Runde als „zuerst planen“ mit; Zeilen „spar: …“ liest nur die Sparmodus-Arbeit.
+# Häufung (Maintainer 14.11.2026, „der automatismus soll natürlich bei der tagesroutine und auch bei der
+#   nachtroutine automatisch eingesetzt werden“): vor jeder Plan-Runde (auch beim stündlichen Neuplanen)
+#   tests/haeufung.py; Gruppen und Zuschläge aus ~/halo-nacht/<datum>-haeufung.md sind für den Plan verbindlich.
+#   Dieselbe Datei hat den Abschnitt „Alter (Skript)“ (Alters-Zuschlag, Board-Eintrag „Ablauf: Alter der Einträge …“, 20.11.2026).
 # Tageslimit MAX_COMMITS_TAG zählt nur Commits dieses Laufs: Autorzeit innerhalb einer eigenen Claude-Runde
 #   (übersteht Rebase und Amend, fremde Commits außerhalb der Runden zählen nicht). Probe:
 #   HALO_RUNDEN_ZEIT="<von> <bis>;…" (Unix-Sekunden) tagesroutine.sh --zaehlen [<Repo>]
 # Volldampf (Maintainer 13.11.2026, docs/testrechner.md „Volldampf“, Datei ~/halo-nacht/volldampf.txt, Hilfen in
 #   lauf-hilfen.zsh): solange aktiv, bremsen Sollkurve und Sparmodus nicht (Modellwahl wie im Normalbetrieb),
-#   MAX_COMMITS_TAG gilt doppelt, Fable ohne Soll-Bedingung bei 5-Stunden-Fenster unter FABLE_5H_MAX_VOLLDAMPF und
+#   statt MAX_COMMITS_TAG gilt MAX_COMMITS_VOLLDAMPF (0 = keine Grenze, Maintainer 17.11.2026), Fable ohne Soll-Bedingung bei 5-Stunden-Fenster unter FABLE_5H_MAX_VOLLDAMPF und
 #   „Fable only“ höchstens FABLE_WOCHE_MAX (nicht lesbar: kein Halt, im Bericht vermerkt); das 5-Stunden-Fenster
-#   bremst wie sonst. Vor jeder Entscheidung beendet volldampf_wochenlimit_pruefen Volldampf dauerhaft, sobald die
-#   Woche VOLLDAMPF_WOCHE_ENDE erreicht. Bericht und „Kurz:“ nennen den Zustand. Probe: HALO_VOLLDAMPF_DATEI.
+#   bremst wie sonst. Vor jeder Entscheidung pausiert volldampf_wochenlimit_pruefen Volldampf, sobald die Woche
+#   VOLLDAMPF_WOCHE_ENDE erreicht (dann normale Regeln); nach dem erkannten freien Reset läuft er von selbst weiter
+#   (Maintainer 18.11.2026, vorher dauerhaftes Ende). Bericht und „Kurz:“ nennen den Zustand. Probe: HALO_VOLLDAMPF_DATEI.
+#   Beginn (Maintainer 16.11.2026: „nur solange volldampf läuft“): der LaunchAgent startet täglich um 08:45; mit
+#   Volldampf beginnt das Zeitfenster um START_VOLLDAMPF (nahtlos nach dem Nachtlauf, der bis 08:45 Fortsetzungen
+#   macht; die Tagesroutine wartet auf sein Ende, lauf.lock), ohne Volldampf wartet das Skript ohne Claude bis
+#   START bzw. START_WOCHENENDE (WARTE_START, höchstens 60 Minuten vor dem Beginn).
 # Schwellen: ~/.config/halo-spaces/tagesroutine.conf (HALO_TAGESROUTINE_CONF), sonst die neben dem Skript.
 # Zum Proben: HALO_JETZT=<ISO-Zeit mit Zone> ersetzt die Uhr; HALO_KONTINGENT_WOCHE / HALO_KONTINGENT_5H
 # (Prozent) ersetzen kontingent.sh, HALO_KONTINGENT_5H_ENDE=<ISO-Zeit> das Ende des 5-Stunden-Fensters.
@@ -44,13 +108,20 @@ emulate -L zsh
 setopt extendedglob
 export TZ=Europe/Vienna
 
-TROCKEN= ZAEHLEN= NICHTSPASSEND=
+TROCKEN= ZAEHLEN= NICHTSPASSEND= AK_PROBE=
+[[ $1 == --arbeitskopie ]] && { AK_PROBE=$2; shift 2 }
+[[ $1 == --nachziehen ]] && { NZ_PROBE=$2; shift 2 }
 [[ $1 == --nichts-passend ]] && { NICHTSPASSEND=1; shift }
+FP_PROBE= AUSLASSEN_PROBE=()
+[[ $1 == --fingerabdruck ]] && { FP_PROBE=1; shift }
+[[ $1 == --auslassen ]] && { AUSLASSEN_PROBE=("$2" "$3" "$4"); shift 4 }
+TR_PROBE=()
+[[ $1 == --tag-release ]] && { TR_PROBE=("$2" "$3" "$4"); [[ $2 == deuten ]] && shift 3 || shift 4 }
 [[ $1 == --trocken ]] && { TROCKEN=1; shift }
 [[ $1 == --zaehlen ]] && { ZAEHLEN=1; shift }
 REPO=${1:-$HOME/halo-spaces}
 HIER=${0:A:h}
-if [[ ! -d $REPO/.git ]]; then
+if [[ ! -e $REPO/.git ]]; then   # -e: in einem Worktree ist .git eine Datei
   print -u2 "FEHLER: kein halo.spaces-Checkout unter „$REPO“ (Aufruf: ${0:t} [--trocken] [<Repo-Ordner>]) – abgebrochen"
   exit 2
 fi
@@ -60,14 +131,16 @@ path=(~/.local/bin /opt/homebrew/bin /usr/local/bin /Library/Frameworks/Python.f
 # --- Schwellen: Standard, dann tagesroutine.conf ---
 typeset -A KONF
 KONF=(
-  WOCHENTAGE "1 2 3 4 5 6 7"  START 09:00  START_WOCHENENDE 09:00  LETZTER_BEGINN 20:30  ENDE 22:00
+  WOCHENTAGE "1 2 3 4 5 6 7"  START 09:00  START_WOCHENENDE 09:00  START_VOLLDAMPF 08:45  LETZTER_BEGINN 20:30  ENDE 22:00  LETZTER_BEGINN_VOLLDAMPF 23:30  ENDE_VOLLDAMPF 23:59
   RESET_WOCHENTAG 2  RESET_ZEIT 00:00
   WEIT_DARUNTER 8  IM_SOLL 3
-  SPAR_MAX 10  RESERVE_NACHT 15  SPAR_MAX_EINTRAEGE_TAG 1  SPAR_KOSTEN_JE_EINTRAG 1.0  SPAR_MODELL haiku
-  FUENF_STUNDEN_MAX 80  PAUSE_OHNE_ENDE 60
+  SPAR_MAX 10  RESERVE_NACHT 15  SPAR_MAX_EINTRAEGE_TAG 5  SPAR_KOSTEN_JE_EINTRAG 1.0  SPAR_MODELL sonnet
+  FUENF_STUNDEN_MAX 80  PAUSE_OHNE_ENDE 60  FENSTER_RESERVE ''
   MODELL_STARK opus  MODELL_ROUTINE sonnet  MODELL_FABLE fable  FABLE_5H_MAX 50  FABLE_JE_LAUF 1
-  MAX_COMMITS_TAG 20 BELEGT_WARTEN 60
-  FABLE_5H_MAX_VOLLDAMPF 60  FABLE_WOCHE_MAX 80  VOLLDAMPF_WOCHE_ENDE 98
+  MAX_COMMITS_TAG 40 BELEGT_WARTEN 60  MAX_COMMITS_VOLLDAMPF 0
+  FABLE_5H_MAX_VOLLDAMPF 100  FABLE_WOCHE_MAX 100  VOLLDAMPF_WOCHE_ENDE 98
+  TAGREL_BEGINN 13:00  TAGREL_LETZTER_VERSUCH 14:50  TAGREL_ABSTAND 15
+  SPAR_ARBEIT aus  SPAR_ARBEIT_MAC_STARTS_TAG 6
 )
 KONF_DATEI=${HALO_TAGESROUTINE_CONF:-$HOME/.config/halo-spaces/tagesroutine.conf}
 [[ -r $KONF_DATEI ]] || KONF_DATEI=$HIER/tagesroutine.conf
@@ -78,6 +151,7 @@ conf_laden() {   # nur SCHLÜSSEL=Wert, kein Code wird ausgeführt
     z=${z%%\#*}; z=${z##[[:space:]]##}; z=${z%%[[:space:]]##}
     [[ $z == (#b)([A-Z0-9_]##)=(*) ]] || continue
     k=$match[1] v=$match[2]
+    [[ $k == DROSSEL_* ]] && continue   # Schwellen der Kontingent-Drossel liest drossel_stufe selbst (lauf-hilfen.zsh)
     (( ${+KONF[$k]} )) || { print -u2 "tagesroutine.conf: unbekannter Schlüssel $k – übergangen"; continue }
     KONF[$k]=$v
   done < $KONF_DATEI
@@ -87,8 +161,22 @@ conf_laden
 # zeit, log, push, belegt, pause_*: gemeinsam mit den anderen Läufen
 HILFEN=$HIER/lauf-hilfen.zsh
 [[ -r $HILFEN ]] || HILFEN=$REPO/tests/lauf-hilfen.zsh
-VOLLDAMPF_WOCHE_ENDE=$KONF[VOLLDAMPF_WOCHE_ENDE]   # Volldampf endet ab diesem Wochenwert (lauf-hilfen.zsh)
+VOLLDAMPF_WOCHE_ENDE=$KONF[VOLLDAMPF_WOCHE_ENDE]   # Volldampf pausiert ab diesem Wochenwert bis zum freien Reset (lauf-hilfen.zsh)
 source $HILFEN
+[[ -n $KONF[FENSTER_RESERVE] ]] || KONF[FENSTER_RESERVE]=$FENSTER_RESERVE_STANDARD   # Fenster-Takt wie im Auslastungswächter (lauf-hilfen.zsh)
+# Nur mit Volldampf gelten die späteren Zeiten (Maintainer 17.11.2026: kein Zeitlimit abends außer Nachtlauf); ohne Volldampf die normalen.
+# Bei jeder Entscheidung neu gesetzt (volldampf_lesen), damit „aus“, Ablauf und Wochenlimit SOFORT wirken (Maintainer 17.11.2026:
+# „wir müssen dann sofort weiter aktiv im regulären modus laufen.“); vorher galt der Stand beim Start für den ganzen Tag.
+LB_NORMAL=$KONF[LETZTER_BEGINN] ENDE_NORMAL=$KONF[ENDE]
+grenzen_setzen() {   # [ja|nein] – Volldampf (ohne Argument: selbst lesen); setzt KONF[LETZTER_BEGINN], KONF[ENDE], LETZTER, HART
+  local vd=$1
+  [[ -n $vd ]] || { volldampf_aktiv >/dev/null 2>&1 && vd=ja || vd=nein }
+  if [[ $vd == ja ]]; then KONF[LETZTER_BEGINN]=$KONF[LETZTER_BEGINN_VOLLDAMPF]; KONF[ENDE]=$KONF[ENDE_VOLLDAMPF]
+  else KONF[LETZTER_BEGINN]=$LB_NORMAL; KONF[ENDE]=$ENDE_NORMAL; fi
+  if [[ -n $TAG ]] && (( $+functions[uhr] )); then LETZTER=$(uhr $KONF[LETZTER_BEGINN]); HART=$(uhr $KONF[ENDE]); fi
+  return 0
+}
+grenzen_setzen
 
 DIR=$HOME/halo-nacht
 BERICHTE=$HOME/halo-berichte
@@ -98,6 +186,69 @@ KONT_SKRIPT=$HIER/kontingent.sh
 [[ -r $KONT_SKRIPT ]] || KONT_SKRIPT=$REPO/tests/kontingent.sh
 AUFTRAG_DATEI=$REPO/tests/tagesroutine-auftrag.md
 [[ -r $AUFTRAG_DATEI ]] || AUFTRAG_DATEI=$HIER/tagesroutine-auftrag.md
+HAEUFUNG_SKRIPT=$HIER/haeufung.py   # Kopie neben dem Skript (mac-mini-setup.sh), sonst aus dem Checkout
+[[ -r $HAEUFUNG_SKRIPT ]] || HAEUFUNG_SKRIPT=$REPO/tests/haeufung.py
+# Release unter Tage nach fehlgeschlagenem Nachtlauf (Maintainer 15.11.2026, ENTSCHEIDUNGEN.md): nur in der ersten
+# Plan-Runde; Fakten ohne Sprachmodell, der Director entscheidet (Auftrag „Release unter Tage“)
+rut_zeile() {   # <datum> → eine Zeile für den Auftrag der ersten Plan-Runde
+  local g w
+  g=$(zsh $REPO/tests/release-nachtlauf-gescheitert.sh $1 2>/dev/null) || g=
+  [[ -n $g ]] || g="nein Prüfung gescheitert (tests/release-nachtlauf-gescheitert.sh)"
+  w=$(grep -m1 '^Release unter Tage: Wunsch ' ${HALO_BERICHTE:-$BERICHTE}/$1-nachtlauf.md 2>/dev/null)
+  if [[ $g == ja* ]]; then
+    print -r -- "${g} – du entscheidest jetzt (Abschnitt „Release unter Tage“ des Auftrags). Nachtlauf: ${w:-kein Wunsch im Bericht}"
+  else
+    print -r -- "${g} – nichts zu entscheiden"
+  fi
+}
+# Tag-Release (seit 10.12.2026 dauerhaft, Kopf der Datei). tagrel_faellig: reine Zeitlogik, gibt aus
+#   „nein <Grund>“ (heute nichts mehr), „spaeter <Unix-Sek.>“ (vor 13:00, normale Arbeit geht weiter),
+#   „warten <Unix-Sek.>“ (belegt, ohne Claude bis zum nächsten Versuch warten) oder „jetzt“ (Vorprüfung fällig).
+tagrel_faellig() {   # <jetzt Unix-Sek.> <datum> <stand: leer|-|warten|fertig> <nächster Versuch Unix-Sek.>
+  local b l
+  [[ $2 > 2026-12-02 ]] || { print -r -- "nein kein Probetag (Tag-Release erst ab 2026-12-03)"; return 0 }
+  [[ $3 == fertig ]] && { print -r -- "nein heute schon entschieden"; return 0 }
+  b=$(date -j -f '%F %H:%M:%S' "$2 $KONF[TAGREL_BEGINN]:00" +%s) l=$(date -j -f '%F %H:%M:%S' "$2 $KONF[TAGREL_LETZTER_VERSUCH]:00" +%s)
+  (( $1 < b )) && { print -r -- "spaeter $b"; return 0 }
+  (( $1 > l )) && { print -r -- "nein nach $KONF[TAGREL_LETZTER_VERSUCH] kein neuer Versuch (Beginn bis 15:00)"; return 0 }
+  [[ $3 == warten ]] && (( $1 < $4 )) && { print -r -- "warten $4"; return 0 }
+  print jetzt
+}
+# tagrel_deuten <letzte Zeile der Vorprüfung> → „runde“ (Tag-Release-Runde mit Claude), „warten <Grund>“ (später erneut)
+# oder „ende <Grund>“ (heute kein Tag-Release, ohne Claude)
+tagrel_deuten() {
+  case $1 in
+    (OK:*) print runde ;;
+    # weniger als drei Produkt-Commits: nur mit Fehler-Urteil des Directors (Punkt 4), das fällt die Runde; ohne einen nie
+    ("ABBRUCH: nur 0 Commits mit Produktcode"*) print -r -- "ende keine Commits mit Produktcode seit dem letzten Release" ;;
+    ("ABBRUCH: nur "<->" Commits mit Produktcode"*) print runde ;;
+    # main in ~/halo-spaces hinter origin/main: die Runde gleicht vorwärts ab (git merge --ff-only), dann prüft das Skript neu
+    ("ABBRUCH: origin/main ist nicht in main enthalten"*) print runde ;;
+    ("ABBRUCH: neon belegt"*|"ABBRUCH: git fetch gescheitert"*|"ABBRUCH: ungespeicherte Änderungen"*|"ABBRUCH: nicht auf Zweig main"*)
+      print -r -- "warten ${${1#ABBRUCH: }% – kein Tag-Release}" ;;
+    (ABBRUCH:*) print -r -- "ende ${${1#ABBRUCH: }% – kein Tag-Release}" ;;
+    (*) print -r -- "ende Vorprüfung ohne Ergebnis (${1[1,120]})" ;;
+  esac
+}
+# Zeile für Trockenlauf und Auftrag
+tagrel_text() {   # <jetzt Unix-Sek.> <datum>
+  local f=$(tagrel_faellig $1 $2 - 0)
+  case $f in
+    (nein\ kein*) print -r -- "inaktiv (${f#nein }; danach gilt wieder ein reguläres Release je Tag)" ;;
+    (spaeter\ *)  print -r -- "Probetag: Vorprüfung ab $KONF[TAGREL_BEGINN] zwischen den Runden (tests/release-unter-tage.sh --tag --vorab), belegt: alle $KONF[TAGREL_ABSTAND] Min. erneut bis $KONF[TAGREL_LETZTER_VERSUCH], dann Tag-Release-Runde; Veröffentlichung bis 16:00" ;;
+    (jetzt)        print -r -- "fällig: Vorprüfung jetzt (tests/release-unter-tage.sh --tag --vorab), belegt: alle $KONF[TAGREL_ABSTAND] Min. erneut bis $KONF[TAGREL_LETZTER_VERSUCH]" ;;
+    (*)            print -r -- "heute nicht mehr (${f#nein })" ;;
+  esac
+}
+# Häufung vor einer Plan-Runde: gibt die Zeile für den Auftrag aus (Erfolg oder Rückfall), scheitert nie
+haeufung_zeile() {
+  local aus
+  if aus=$(python3 $HAEUFUNG_SKRIPT --aus $DIR --datum $TAG 2>&1); then
+    print -r -- "${aus##*$'\n'} – Gruppen und Zuschläge verbindlich (Auftrag Schritt 2)"
+  else
+    print -r -- "FEHLER, Skript gescheitert (${${aus//$'\n'/ }[1,200]}) – selbst gruppieren und im Plan vermerken (Auftrag Schritt 2)"
+  fi
+}
 
 # --- Sollkurve und Entscheidung (rein rechnerisch, ohne Claude). Eingabe über K_*-Variablen,
 # Ausgabe Zeilen SCHLÜSSEL=Wert, die entscheiden() in E[...] übernimmt ---
@@ -121,15 +272,25 @@ if reset > ju:
     d -= dt.timedelta(days=7); reset = dt.datetime(d.year, d.month, d.day, rh, rm, tzinfo=UTC)
 d2 = d + dt.timedelta(days=7); naechster = dt.datetime(d2.year, d2.month, d2.day, rh, rm, tzinfo=UTC).astimezone(W)
 reset = reset.astimezone(W)
-std = (jetzt.astimezone(UTC) - reset.astimezone(UTC)).total_seconds() / 3600
-soll = min(100.0, std / 168 * 100)
+# Sollkurve aus lauf-hilfen.zsh (WOCHE_DEF_PY, eine Stelle): 168 h ab dem Reset, auch nach einem freien Reset (Maintainer
+# 23.11.2026); der Anker (wochenanker.txt) nur als Information
+std, soll, soll_art, _n, soll_bezug = wochen_soll(jetzt, 168, e.get("K_WOCHENANKER", ""), rt, rh, rm)
+anker = wochen_anker(jetzt, e.get("K_WOCHENANKER", ""), rt, rh, rm) if e.get("K_WOCHENANKER") else None
+# Volldampf (Maintainer 20.11.2026: „es sind doch bereits 48% vom wochen rythmus vergangen, welcher immer von dienstag 01:00
+# bis dienstag 01:00 geht“): Soll = vergangene Zeit der Kalenderwoche, ohne Anker (bremst im Volldampf nicht, nur Anzeige)
+if e.get("K_VOLLDAMPF") == "ja":
+    std, soll, _q, _n, soll_bezug = kalender_woche(jetzt, e.get("K_KONT_JSON", ""), rt, rh, rm); soll_art = "kalender"
 woche, h5 = zahl("K_WOCHE"), zahl("K_5H")
 weit, band = zahl("K_WEIT_DARUNTER", 8), zahl("K_IM_SOLL", 3)
 h5max, fmax = zahl("K_FUENF_STUNDEN_MAX", 80), zahl("K_FABLE_5H_MAX", 50)
 stark, routine = e["K_MODELL_STARK"], e["K_MODELL_ROUTINE"]
 spar_max, reserve = zahl("K_SPAR_MAX", 10), zahl("K_RESERVE_NACHT", 15)
 spar_tag, kosten0 = zahl("K_SPAR_MAX_EINTRAEGE_TAG", 1), zahl("K_SPAR_KOSTEN_JE_EINTRAG", 1.0)
-spar_m = e.get("K_SPAR_MODELL") or "haiku"
+spar_m = e.get("K_SPAR_MODELL") or "sonnet"
+# Montag (Maintainer 8.12.2026 Punkt 3, Satz h: „die Reserve von 15 Punkten entfällt am Montag nach dem Nachtlauf“): die
+# Tagesroutine beginnt erst nach dem Nachtlauf; montags zählt nur das Wochenziel 99 %, also Reserve 1 (100 − 99)
+if jetzt.isoweekday() == 1:
+    reserve = min(reserve, 1.0)
 def spar_rate(ist, std_bis_reset, reserve):
     """Punkte je Stunde: (Rest − Reserve) / Stunden bis zum Reset, nie negativ"""
     if std_bis_reset <= 0: return 0.0
@@ -137,7 +298,7 @@ def spar_rate(ist, std_bis_reset, reserve):
 # Sparmodus-Messungen (Tabulator: Datum Zeit Item Modell vor nach Kosten Minuten Ergebnis), nur lesen
 zeilen = []
 try:
-    with open(e.get("K_SPAR_DATEI", ""), encoding="utf-8") as f:
+    with open(e.get("K_SPAR_DATEI", ""), encoding="utf-8", errors="replace") as f:
         zeilen = [t for t in (z.rstrip("\n").split("\t") for z in f if z.strip() and not z.startswith("#")) if len(t) >= 9]
 except OSError:
     pass
@@ -154,14 +315,22 @@ def heute(s):
     h, m = hm(s); return jetzt.replace(hour=h, minute=m, second=0, microsecond=0)
 # Beginn: Sa/So START_WOCHENENDE (Maintainer 13.11.2026, zuerst 12:00, dann „um 10::00 starten“), sonst START
 start = heute(e.get("K_START_WOCHENENDE") or e["K_START"]) if jetzt.isoweekday() >= 6 else heute(e["K_START"])
+volldampf = e.get("K_VOLLDAMPF") == "ja"
+# Volldampf (Maintainer 16.11.2026: „nur solange volldampf läuft“): Beginn START_VOLLDAMPF, nahtlos nach dem Nachtlauf
+if volldampf and e.get("K_START_VOLLDAMPF"):
+    start = min(start, heute(e["K_START_VOLLDAMPF"]))
+# vor dem Beginn am Arbeitstag (LaunchAgent 08:45 ohne Volldampf): ohne Claude bis zum Beginn warten, höchstens 60 Min.
+warte_start = jetzt.isoweekday() in tage and jetzt < start and (start - jetzt) <= dt.timedelta(minutes=60)
 fenster = jetzt.isoweekday() in tage and start <= jetzt < heute(e["K_ENDE"])
 neu_zeit = fenster and jetzt < heute(e["K_LETZTER_BEGINN"])
 volle = (jetzt + dt.timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)   # nächste volle Stunde
 def wt(x): return "MoDiMiDoFrSaSo"[2 * x.isoweekday() - 2:2 * x.isoweekday()] + x.strftime(" %Y-%m-%d %H:%M")
 aus = {"JETZT": wt(jetzt), "TAG": jetzt.strftime("%Y-%m-%d"), "RESET": wt(reset), "NAECHSTER": wt(naechster),
-       "STUNDEN": "%.1f" % std, "START": start.strftime("%H:%M"), "SOLL": "%.1f" % soll, "FENSTER": "ja" if fenster else "nein",
-       "NEU_ZEIT": "ja" if neu_zeit else "nein", "PAUSE_BIS": "", "FABLE": "nein"}
-volldampf = e.get("K_VOLLDAMPF") == "ja"
+       "STUNDEN": "%.1f" % std, "START": start.strftime("%H:%M"), "SOLL": "%.1f" % soll, "SOLL_ART": soll_art,
+       "ANKER": wt(anker.astimezone(W)) if anker else "", "FENSTER": "ja" if fenster else "nein",
+       "NEU_ZEIT": "ja" if neu_zeit else "nein", "PAUSE_BIS": "", "FABLE": "nein",
+       "WARTE_START": start.isoformat(timespec="minutes") if warte_start else "",
+       "VOLLE": volle.isoformat(timespec="minutes")}   # nächste volle Stunde (Drossel Stufe 3, drossel_anwenden)
 fable_woche = zahl("K_FABLE_WOCHE")      # „Fable only“ in Prozent, nan = nicht lesbar
 if math.isnan(woche):
     aus.update(ABSTAND="?", STUFE="unbekannt", ENTSCHEIDUNG="nichts", M_KOMPLEX="-", M_ROUTINE="-",
@@ -176,8 +345,8 @@ else:
         # FABLE_WOCHE_MAX. Das 5-Stunden-Fenster bremst weiter (unten).
         aus.update(STUFE="Volldampf (Sollkurve bremst nicht)", ENTSCHEIDUNG="neu", M_KOMPLEX=stark, M_ROUTINE=routine,
                    GRUND="Volldampf aktiv – Sollkurve und Sparmodus ausgesetzt")
-        if not math.isnan(h5) and h5 < zahl("K_FABLE_5H_MAX_VOLLDAMPF", 60) and \
-           (math.isnan(fable_woche) or fable_woche <= zahl("K_FABLE_WOCHE_MAX", 80)):
+        if not math.isnan(h5) and h5 < zahl("K_FABLE_5H_MAX_VOLLDAMPF", 100) and \
+           (math.isnan(fable_woche) or fable_woche <= zahl("K_FABLE_WOCHE_MAX", 100)):
             aus["FABLE"] = "ja"
     elif a > spar_max:
         # Maintainer 12.11.2026 („die risikoärmere variante bitte“): nicht enden, sondern ohne Claude bis zur
@@ -224,6 +393,23 @@ else:
     else:
         aus.update(STUFE=("im Soll (±%g)" % band) if abs(a) <= band else "darunter", ENTSCHEIDUNG="neu",
                    M_KOMPLEX=stark, M_ROUTINE=routine, GRUND="im Soll" if abs(a) <= band else "unter dem Soll")
+    # Fenster-Takt nur im Volldampf (Maintainer 18.11.2026: „ich folge allen empfehlungen von dir.“, Empfehlung 3: derselbe
+    # Takt wie im Auslastungswächter, fenster_takt aus lauf-hilfen.zsh): nichts Neues, solange das 5-Stunden-Fenster
+    # schneller verbraucht ist als die verstrichene Zeit plus FENSTER_RESERVE; warten, bis der Takt aufholt, höchstens
+    # bis zur vollen Stunde. Fensterende unbekannt: kein Takt (dann bremst nur FUENF_STUNDEN_MAX).
+    if volldampf and not math.isnan(h5) and e.get("K_5H_ENDE"):
+        try:
+            fe_t = dt.datetime.fromisoformat(e["K_5H_ENDE"]).astimezone(W)
+        except ValueError:
+            fe_t = None
+        fres = zahl("K_FENSTER_RESERVE", 25)
+        takt = fenster_takt((fe_t - jetzt).total_seconds(), fres) if fe_t is not None else None
+        if takt is not None and h5 > takt:
+            frei = dt.datetime.fromtimestamp(fenster_takt_frei(fe_t.timestamp(), h5, fres), W)
+            bis = max(jetzt + dt.timedelta(minutes=1), min(frei, volle))
+            aus.update(ENTSCHEIDUNG="warten", M_KOMPLEX="-", M_ROUTINE="-", FABLE="nein", WARTEN_BIS=bis.isoformat(timespec="minutes"),
+                       GRUND="Fenster-Takt: 5-Stunden-Fenster %.0f %% über %d %% (verstrichene Zeit + %g Punkte Reserve), Fensterende %s – nichts Neues, nächster Versuch %s" % (
+                           h5, takt, fres, fe_t.strftime("%H:%M"), bis.strftime("%H:%M")))
     # zweite Bremse: 5-Stunden-Fenster. Warten (Pause über pausen.txt) bis zum Fensterende, höchstens bis
     # zur nächsten vollen Stunde, dann neu entscheiden (Maintainer 12.11.2026)
     if not math.isnan(h5) and h5 >= h5max:
@@ -238,6 +424,21 @@ else:
                    GRUND="5-Stunden-Fenster %.0f %% ≥ %g %% – nichts Neues, Fensterende %s%s, nächster Versuch %s" % (
                        h5, h5max, fe.strftime("%H:%M"), "" if ende else " (unbekannt, %g Min.)" % zahl("K_PAUSE_OHNE_ENDE", 60),
                        bis.strftime("%H:%M")))
+# Design-Ausnahme (Maintainer „Ja“ 2.12.2026, über director): nur im Sparmodus (0 < Abstand ≤ SPAR_MAX, Rate > 0, kein
+# 5-Stunden-Fenster, kein Volldampf) und nur an einem Datum aus design-ausnahme.txt (eine Zeile JJJJ-MM-TT, „#“ Kommentar):
+# Einträge der Art „design“ mit MODELL_STARK (D_KOMPLEX), alle anderen bleiben im Sparmodus (Schleife: design_ausnahme_pruefen)
+da = "nein"
+if not volldampf and aus.get("STUFE", "").startswith("Sparmodus") and aus.get("ENTSCHEIDUNG") in ("spar", "spar_warten", "nichts") \
+   and (fl(aus.get("SPAR_RATE", "0")) or 0.0) > 0:
+    try:
+        with open(e.get("K_DESIGN_AUSNAHME", ""), encoding="utf-8", errors="replace") as f:
+            if jetzt.strftime("%Y-%m-%d") in {z.split("#")[0].strip() for z in f}:
+                da = "ja"
+    except OSError:
+        pass
+aus["DESIGN_AUSNAHME"] = da
+if da == "ja":
+    aus["D_KOMPLEX"] = stark
 for k, v in aus.items():
     print("%s=%s" % (k, v))
 '
@@ -268,7 +469,10 @@ d = json.load(open(sys.argv[1]))["info"]; w = d.get("unifiedWindows", {})
 wo, h = w.get("seven_day", {}), w.get("five_hour", {})
 ende = dt.datetime.fromtimestamp(h["resetsAt"], ZoneInfo("Europe/Vienna")).isoformat(timespec="minutes") if h.get("resetsAt") else ""
 fable = [k for k in w if "fable" in k.lower()]
-print(round(100 * wo.get("utilization", d.get("utilization", 0))), round(100 * h.get("utilization", 0)), ende or "-",
+# Woche nur aus seven_day bzw. einem Wochen-Ereignis (sonst 5-Stunden-Wert oder 0, 18.11.2026): nicht lesbar = Fehler
+u = wo["utilization"] if "utilization" in wo else d["utilization"] if d.get("rateLimitType") == "seven_day" else None
+if u is None: sys.exit(1)
+print(round(100 * u), round(100 * h.get("utilization", 0)), ende or "-",
       ("%s=%d%%" % (fable[0], round(100 * w[fable[0]].get("utilization", 0)))) if fable else "-", d.get("stand", ""))
 ' $KONT_JSON 2>/dev/null) || return 1
   local t=(${=werte})
@@ -287,28 +491,87 @@ entscheiden() {
   while IFS='=' read -r k v; do E[$k]=$v; done < <(
     K_WOCHE=$K_WOCHE K_5H=$K_5H K_5H_ENDE=$K_5H_ENDE \
     K_RESET_WOCHENTAG=$KONF[RESET_WOCHENTAG] K_RESET_ZEIT=$KONF[RESET_ZEIT] K_WOCHENTAGE=$KONF[WOCHENTAGE] \
-    K_START=$KONF[START] K_START_WOCHENENDE=$KONF[START_WOCHENENDE] K_ENDE=$KONF[ENDE] K_LETZTER_BEGINN=$KONF[LETZTER_BEGINN] \
+    K_START=$KONF[START] K_START_WOCHENENDE=$KONF[START_WOCHENENDE] K_START_VOLLDAMPF=$KONF[START_VOLLDAMPF] K_ENDE=$KONF[ENDE] K_LETZTER_BEGINN=$KONF[LETZTER_BEGINN] \
     K_WEIT_DARUNTER=$KONF[WEIT_DARUNTER] K_IM_SOLL=$KONF[IM_SOLL] K_FUENF_STUNDEN_MAX=$KONF[FUENF_STUNDEN_MAX] \
     K_SPAR_MAX=$KONF[SPAR_MAX] K_RESERVE_NACHT=$KONF[RESERVE_NACHT] K_SPAR_MAX_EINTRAEGE_TAG=$KONF[SPAR_MAX_EINTRAEGE_TAG] \
     K_SPAR_KOSTEN_JE_EINTRAG=$KONF[SPAR_KOSTEN_JE_EINTRAG] K_SPAR_MODELL=$KONF[SPAR_MODELL] K_SPAR_DATEI=$SPAR_DATEI \
-    K_PAUSE_OHNE_ENDE=$KONF[PAUSE_OHNE_ENDE] K_FABLE_5H_MAX=$KONF[FABLE_5H_MAX] \
+    K_PAUSE_OHNE_ENDE=$KONF[PAUSE_OHNE_ENDE] K_FABLE_5H_MAX=$KONF[FABLE_5H_MAX] K_FENSTER_RESERVE=$KONF[FENSTER_RESERVE] \
     K_MODELL_STARK=$KONF[MODELL_STARK] K_MODELL_ROUTINE=$KONF[MODELL_ROUTINE] \
     K_VOLLDAMPF=$VD K_FABLE_5H_MAX_VOLLDAMPF=$KONF[FABLE_5H_MAX_VOLLDAMPF] K_FABLE_WOCHE_MAX=$KONF[FABLE_WOCHE_MAX] \
     K_FABLE_WOCHE=${${K_FABLE##*=}%\%} \
-    python3 -I -c $ENTSCHEID_PY)
+    K_DESIGN_AUSNAHME=${HALO_DESIGN_AUSNAHME:-$DIR/design-ausnahme.txt} \
+    K_WOCHENANKER=$(wochenanker_datei) K_KONT_JSON=${HALO_KONTINGENT_JSON:-$KONT_JSON} python3 -I -c "$WOCHE_DEF_PY$FENSTER_DEF_PY$ENTSCHEID_PY")
+  # Kontingent-Drossel (Maintainer 19.11.2026, drossel_stufe in lauf-hilfen.zsh, dieselbe Stufe wie der Auslastungswächter):
+  # seit 20.11.2026 Verbrauch gegen vergangene Zeit der Kalenderwoche (kontingent.json dieses Laufs);
+  # nur im Volldampf und mit gelesener Woche; ab Stufe 1 kein Fable (Plan und komplexe Einträge bleiben MODELL_STARK, Routine ist
+  # im Volldampf ohnehin MODELL_ROUTINE; Zweitlesung 19.11.2026: die frühere Umschaltung war wirkungslos). Stufe 2 und 3
+  # (jede zweite Runde, bis zur vollen Stunde) wirken erst in drossel_anwenden vor einem neuen Eintrag.
+  E[DROSSEL]= DROSSEL_STUFE=0
+  if [[ $VD == ja && -z $NUR_ZEIT && -n $K_WOCHE ]]; then
+    E[DROSSEL]=$(HALO_KONTINGENT_JSON=${HALO_KONTINGENT_JSON:-$KONT_JSON} drossel_stufe $K_WOCHE); DROSSEL_STUFE=${E[DROSSEL]%% *}; E[DROSSEL]=${E[DROSSEL]#* }
+    [[ $DROSSEL_STUFE == <1-3> && $E[ENTSCHEIDUNG] == neu ]] && E[FABLE]=nein
+  fi
   [[ -n $E[SOLL] ]]
 }
-# Volldampf (Maintainer 13.11.2026, docs/testrechner.md „Volldampf“): erst Wochenlimit prüfen (beendet
-# Volldampf dauerhaft, nicht im Trockenlauf), dann Zustand lesen. Setzt VD (ja/nein), VD_STATUS (Berichtszeile)
-# und MAX_COMMITS (im Volldampf das Doppelte von MAX_COMMITS_TAG).
+# Drossel Stufe 2 und 3 vor einem neuen Eintrag (nur bei Entscheidung „neu“; laufende Arbeit bleibt unberührt). Stufe 3: nichts
+# Neues bis zur vollen Stunde (derselbe Warteweg wie „deutlich über dem Soll“). Stufe 2: nur jede zweite Runde; die ausgesetzte
+# Runde wartet ohne Claude so lange, wie die letzte Claude-Runde dauerte (mindestens 10, höchstens 60 Minuten; Deutung der
+# umsetzenden Sitzung: halbiert die Zeit mit Claude). DROSSEL_AUSSETZEN setzt nur runde() nach einem echten Claude-Aufruf bei
+# Stufe 2 (Zweitlesung 19.11.2026: vorher auch ohne Runde, z. B. nach Warten oder übersprungenem Design-Eintrag).
+# Nie gebremst (Bremse 4a): die Reparatur des roten Prüfzweigs (pruef_rot meldet einen neuen roten Lauf) und die erste
+# Plan-Runde, wenn „Release unter Tage“ fällig ist (rut_zeile beginnt mit „ja“).
+DROSSEL_STUFE=0 DROSSEL_AUSSETZEN=
+drossel_anwenden() {
+  [[ $E[ENTSCHEIDUNG] == neu ]] || return 0
+  local bis min letzte r
+  if (( DROSSEL_STUFE >= 2 )); then
+    if [[ -n $PRUEF ]] && (( $+functions[pruef_rot] )); then
+      r=$(pruef_rot); [[ -n $r && $r != $ROT_GEMELDET ]] && { E[GRUND]+="; Drossel $E[DROSSEL] – nicht gebremst: roter Prüfzweig wird repariert"; return 0 }
+    fi
+    if (( ${PLANRUNDE:-0} == 0 )) && [[ -z $GEPLANT && $(rut_zeile ${TAG:-$E[TAG]} 2>/dev/null) == ja* ]]; then
+      E[GRUND]+="; Drossel $E[DROSSEL] – nicht gebremst: Release unter Tage fällig"; return 0
+    fi
+  fi
+  if (( DROSSEL_STUFE >= 3 )); then
+    E[ENTSCHEIDUNG]=warten E[WARTEN_BIS]=$E[VOLLE] E[M_KOMPLEX]=- E[M_ROUTINE]=- E[FABLE]=nein
+    E[GRUND]="Drossel $E[DROSSEL] – nächster Versuch ${${E[VOLLE]}[12,16]}"
+  elif (( DROSSEL_STUFE == 2 )); then
+    if [[ -n $DROSSEL_AUSSETZEN ]]; then
+      letzte=${RUNDEN_ZEIT[-1]:-}
+      [[ -n $letzte ]] && min=$(( (${letzte##* } - ${letzte%% *} + 59) / 60 )) || min=10
+      (( min < 10 )) && min=10; (( min > 60 )) && min=60
+      bis=$(python3 -I -c 'import os,sys,datetime as d;j=os.environ.get("HALO_JETZT");n=d.datetime.fromisoformat(j).astimezone() if j else d.datetime.now().astimezone();print((n+d.timedelta(minutes=int(sys.argv[1]))).isoformat(timespec="minutes"))' $min)
+      E[ENTSCHEIDUNG]=warten E[WARTEN_BIS]=$bis E[M_KOMPLEX]=- E[M_ROUTINE]=- E[FABLE]=nein
+      E[GRUND]="Drossel $E[DROSSEL] – diese Runde ausgesetzt ($min Min. wie die letzte Runde), nächster Versuch ${bis[12,16]}"
+      DROSSEL_AUSSETZEN=
+    fi
+  else
+    DROSSEL_AUSSETZEN=
+  fi
+  return 0
+}
+# Volldampf (Maintainer 13.11.2026, docs/testrechner.md „Volldampf“): erst freien Reset und Wochenlimit prüfen
+# (pausiert Volldampf bis zum freien Reset, nicht im Trockenlauf), dann Zustand lesen. Setzt VD (ja/nein), VD_STATUS (Berichtszeile)
+# und MAX_COMMITS (im Volldampf MAX_COMMITS_VOLLDAMPF, 0 = keine Grenze; Maintainer 17.11.2026).
 VD=nein VD_STATUS= VD_BERICHT= MAX_COMMITS=$KONF[MAX_COMMITS_TAG]
 volldampf_lesen() {
-  [[ -z $TROCKEN && -n $K_WOCHE ]] && volldampf_wochenlimit_pruefen $K_WOCHE
-  [[ -z $TROCKEN && -n $K_WOCHE ]] && volldampf_reset_erinnern $K_WOCHE   # einmal ab 90 % (eigener Commit)
+  # NUR_ZEIT: Platzhalter-Woche 0 (nur Tag und Zeitfenster) darf weder Wochenstand noch Anker noch Erinnerung schreiben –
+  # sonst galt der Sturz „Woche vorher → 0“ um 08:45 als freier Reset (falscher Anker, falsche Meldung; 18.11.2026)
+  [[ -z $TROCKEN && -z $NUR_ZEIT && -n $K_WOCHE ]] && volldampf_wochenlimit_pruefen $K_WOCHE
+  [[ -z $TROCKEN && -z $NUR_ZEIT && -n $K_WOCHE ]] && volldampf_reset_erinnern $K_WOCHE   # einmal ab 90 % (eigener Commit)
   if volldampf_aktiv >/dev/null; then VD=ja; else VD=nein; fi
   VD_STATUS=$(volldampf_status)
   VD_BERICHT=${VD_STATUS:#*angemeldet*}   # Bericht, Kurz-Zeile, Auftrag: nur aktiv bzw. beendet
-  [[ $VD == ja ]] && MAX_COMMITS=$(( KONF[MAX_COMMITS_TAG] * 2 )) || MAX_COMMITS=$KONF[MAX_COMMITS_TAG]
+  [[ $VD == ja ]] && MAX_COMMITS=$KONF[MAX_COMMITS_VOLLDAMPF] || MAX_COMMITS=$KONF[MAX_COMMITS_TAG]
+  grenzen_setzen $VD
+}
+tageslimit_text() { (( MAX_COMMITS > 0 )) && print -r -- "Tageslimit $MAX_COMMITS eigene Commits" || print -r -- "kein Tageslimit für Commits (Volldampf)" }
+# Wächter für Zwischen-Releases (tests/zwischen-schleife.zsh, Maintainer 17.11.2026): läuft er?
+zs_zustand() {
+  local l=${HALO_ZS_LOCK:-$HOME/halo-nacht/zwischen-schleife.lock}   # Probe: eigene Sperrdatei, damit der echte Wächter das Ergebnis nicht verändert
+  [[ -e $l ]] && kill -0 $(<$l) 2>/dev/null && { print -r -- "Wächter tests/zwischen-schleife.zsh läuft (PID $(<$l))"; return 0 }
+  [[ $VD == ja ]] && print -r -- "Wächter tests/zwischen-schleife.zsh läuft nicht (von Hand starten, docs/release.md „Volldampf“)" \
+    || print -r -- "aus (nur im Volldampf)"
 }
 entscheidung_text() {
   case $E[ENTSCHEIDUNG] in
@@ -320,32 +583,132 @@ entscheidung_text() {
   esac
 }
 kontingent_zeile() {   # eine Zeile für Protokoll und Bericht
-  print -r -- "${VD_BERICHT:+$VD_BERICHT; }Woche ${K_WOCHE:-?} % (Soll $E[SOLL] %, Abstand $E[ABSTAND] Punkte, $E[STUFE]), 5 Stunden ${K_5H:-?} %${K_5H_ENDE:+ bis ${K_5H_ENDE[12,16]}}${K_FABLE:+, Fable $K_FABLE} → $(entscheidung_text)${E[SPAR_RATE]:+; $(spar_zeile)}"
+  print -r -- "${VD_BERICHT:+$VD_BERICHT; }Woche ${K_WOCHE:-?} % ($(soll_text) %, Abstand $E[ABSTAND] Punkte, $E[STUFE]), 5 Stunden ${K_5H:-?} %${K_5H_ENDE:+ bis ${K_5H_ENDE[12,16]}}${K_FABLE:+, Fable $K_FABLE}${E[DROSSEL]:+; Drossel $E[DROSSEL]} → $(entscheidung_text)${E[SPAR_RATE]:+; $(spar_zeile)}"
+}
+soll_text() {
+  case $E[SOLL_ART] in
+    kalender) print -r -- "Soll Kalenderwoche $E[SOLL]" ;;
+    *)        print -r -- "Soll $E[SOLL]" ;;
+  esac
 }
 spar_zeile() {   # Messzeile des Sparmodus (Auftrag 12.11.2026)
   print -r -- "Sparmodus: Rate $E[SPAR_RATE] Punkte/h, Rest $E[SPAR_REST], Reserve $E[SPAR_RESERVE] (noch $E[SPAR_STD] h bis zum Reset; angespart $E[SPAR_ANGESPART], Kosten je Eintrag $E[SPAR_KOSTEN] ($E[SPAR_KOSTEN_QUELLE]), heute $E[SPAR_HEUTE] Einträge, Grenze $E[SPAR_GRENZE])"
 }
 
-# Commits dieses Laufs: auf main, Autorzeit (%at) innerhalb einer eigenen Runde (RUNDEN_ZEIT: „<von> <bis>“).
+# Commits dieses Laufs: auf dem Zweig COMMIT_ZWEIG (im echten Lauf der Prüfzweig, Probe: HALO_TR_ZWEIG, sonst main), Autorzeit (%at) innerhalb einer eigenen Runde (RUNDEN_ZEIT: „<von> <bis>“).
 # Früher START_KOPF..main: nach einem Rebase von main (12.11.2026, 10:29) war START_KOPF kein Vorfahr mehr,
 # alle neu geschriebenen Commits zählten mit („8 Commits heute erreicht“, ohne eigenen Commit).
 typeset -a RUNDEN_ZEIT
+COMMIT_ZWEIG=${HALO_TR_ZWEIG:-main}
 eigene_commits() {
   (( $#RUNDEN_ZEIT )) || return 0
   local at z iv
-  git -C $REPO log -n 500 main --format='%at %h %s' 2>/dev/null | while read -r at z; do
+  # --first-parent: was main_nachziehen aus main in den Zweig holt (zweiter Elternteil), ist kein eigener Commit
+  git -C $REPO log -n 500 --first-parent $COMMIT_ZWEIG --format='%at %h %s' 2>/dev/null | while read -r at z; do
     for iv in $RUNDEN_ZEIT; do
       (( at >= ${iv%% *} && at <= ${iv##* } )) && { print -r -- "- ${z[1,198]}"; break }
     done
   done
 }
 eigene_commits_zahl() { eigene_commits | grep -c . }
+# Arbeitskopie der Tagesroutine (Maintainer 18.11.2026, „hier folge ich deiner empfehlung“): <Ordner> als git worktree auf
+# <Zweig>; gibt es den Zweig noch nicht, neu von origin/main. Ungespeichertes eines abgebrochenen Vortags wird nie
+# verworfen, sondern mit git stash gesichert (Meldung in AK_INFO für den Bericht). Exitcode 1, wenn es nicht geht
+# (dann arbeitet die Tagesroutine nicht, nie ersatzweise auf main).
+AK_INFO=
+arbeitskopie_bereit() {   # <Ordner> <Zweig>
+  local wt=$1 zw=$2 alt
+  git -C $REPO fetch -q origin main 2>>$LOG || log "Arbeitskopie: git fetch gescheitert, origin/main evtl. alt"
+  git -C $REPO worktree prune 2>>$LOG
+  if [[ ! -e $wt/.git ]]; then
+    [[ -e $wt ]] && { AK_INFO="$wt ist keine Arbeitskopie (Ordner ohne .git)"; return 1 }
+    if git -C $REPO show-ref -q --verify refs/heads/$zw; then git -C $REPO worktree add -q $wt $zw 2>>$LOG
+    else git -C $REPO worktree add -q -b $zw $wt origin/main 2>>$LOG; fi \
+      || { AK_INFO="git worktree add $wt ($zw) gescheitert"; return 1 }
+    AK_INFO="$wt neu angelegt auf $zw"; return 0
+  fi
+  [[ $(git -C $wt branch --show-current 2>/dev/null) == $zw ]] && { AK_INFO="$wt auf $zw"; return 0 }
+  if [[ -n $(git -C $wt status --porcelain --untracked-files=no 2>/dev/null) ]]; then
+    alt=$(git -C $wt branch --show-current 2>/dev/null); alt=${alt:-$(git -C $wt rev-parse --short HEAD)}
+    git -C $wt stash push -q -m "Tagesroutine: Ungespeichertes von $alt vor $zw" 2>>$LOG \
+      || { AK_INFO="$wt: Ungespeichertes auf $alt, git stash gescheitert"; return 1 }
+    AK_INFO="Ungespeichertes von $alt mit git stash gesichert ($wt, git stash list); "
+  fi
+  if git -C $REPO show-ref -q --verify refs/heads/$zw; then git -C $wt switch -q $zw 2>>$LOG
+  else git -C $wt switch -q -c $zw origin/main 2>>$LOG; fi \
+    || { AK_INFO+="git switch $zw in $wt gescheitert"; return 1 }
+  AK_INFO+="$wt auf $zw"
+}
+# origin/main in den Zweig der Arbeitskopie nachziehen (vor jeder Claude-Runde, Kopf der Datei). Immer ein Merge mit
+# eigenem Commit (--no-ff): so bleiben die Commits von main zweiter Elternteil und zählen nicht als eigene. Nichts
+# tun bei: anderem Zweig, Ungespeichertem (auch ein laufender Merge), main schon enthalten. Konflikt: abbrechen
+# (git merge --abort), Zweig unverändert; ebenso bei jedem anderen Fehler des Merge. Setzt NZ_INFO; Exitcode 1 nur, wenn nicht nachgezogen werden konnte.
+NZ_INFO=
+main_nachziehen() {   # <Ordner> <Zweig>
+  local wt=$1 zw=$2 n
+  NZ_INFO=
+  [[ $(git -C $wt branch --show-current 2>/dev/null) == $zw ]] || { NZ_INFO="nicht nachgezogen: $wt nicht auf $zw"; return 1 }
+  git -C $wt fetch -q origin main 2>>$LOG || { NZ_INFO="nicht nachgezogen: git fetch gescheitert"; return 1 }
+  git -C $wt merge-base --is-ancestor origin/main HEAD 2>/dev/null && { NZ_INFO="main schon enthalten"; return 0 }
+  [[ -n $(git -C $wt status --porcelain --untracked-files=no 2>/dev/null) ]] \
+    && { NZ_INFO="nicht nachgezogen: Ungespeichertes in $wt"; return 1 }
+  n=$(git -C $wt rev-list --count HEAD..origin/main 2>/dev/null)
+  if git -C $wt merge -q --no-ff --no-edit -m "Tagesroutine: origin/main in $zw übernommen" origin/main >>$LOG 2>&1; then
+    NZ_INFO="${n:-?} Commit(s) von main übernommen ($(git -C $wt rev-parse --short origin/main))"; return 0
+  fi
+  local was="Merge gescheitert"
+  git -C $wt rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 && { was="Konflikt mit origin/main"; git -C $wt merge --abort 2>>$LOG }
+  NZ_INFO="nicht nachgezogen: $was ($(git -C $wt rev-parse --short origin/main)), Zweig unverändert"; return 1
+}
 # Nach einer Sparmodus-Runde „nichts_passend“ (Maintainer 12.11.2026, „einfachere variante umsetzen mit jeder
 # stunde“): kein Ende, sondern ohne Claude bis zur nächsten vollen Stunde warten und neu entscheiden; nur
 # solange die nächste volle Stunde vor dem letzten Beginn liegt. Ausgabe: „warten <Unix-Sekunden>“ oder „ende“.
 nichts_passend_weiter() {   # <jetzt> <letzter Beginn> (Unix-Sekunden)
   local bis=$(( $1 - $1 % 3600 + 3600 ))
   (( bis < $2 )) && print "warten $bis" || print ende
+}
+# Nach einer Plan-Runde ohne offenen Eintrag (leerer Plan oder Plan abgearbeitet; Maintainer 13.11.2026, „Ja“;
+# leerer Plan ab 14.11.2026 kein Ende mehr, Berichtigung von neon): Leerlauf-Schutz zählt nur Pläne MIT
+# Einträgen, von denen keiner erledigt wurde; leere Pläne lassen den Zähler stehen.
+# Ausgabe: „leerlauf <n>“ (3 Pläne ohne Ergebnis, Ende), „ende <n>“ (nächste volle Stunde nach dem letzten
+# Beginn) oder „warten <Unix-Sekunden> <n>“; <n> ist der neue Zählerstand.
+nach_plan() {   # <geplante Einträge> <davon erledigt> <Zähler bisher> <jetzt> <letzter Beginn>
+  local o=$3 w
+  if (( $1 > 0 )); then (( $2 > 0 )) && o=0 || o=$(( o + 1 )); fi
+  (( o >= 3 )) && { print "leerlauf $o"; return }
+  w=$(nichts_passend_weiter $4 $5)
+  [[ $w == ende ]] && print "ende $o" || print "$w $o"
+}
+# Leere Plan-Runde nicht stündlich wiederholen (Logikprüfung 27.11.2026, Punkt 7; Bericht #7, Fehler 3): nach einer
+# Plan-Runde mit 0 Einträgen merkt sich die Routine einen Fingerabdruck ihrer Eingaben. Ist er zur nächsten vollen
+# Stunde gleich, kein Claude-Aufruf, nur „Plan-Runde ausgelassen: nichts geändert“, und wieder bis zur nächsten vollen
+# Stunde warten. Spätestens 4 Stunden nach Beginn der letzten echten Plan-Runde wieder eine echte Runde (5 Minuten
+# Spiel, weil das Warten erst bis zu 2 Minuten nach der vollen Stunde endet). Die Regel vom 14.11. („leerer Plan ist
+# kein Ende“) bleibt: es wird nur nicht doppelt geplant.
+# plan_fingerabdruck: Häufung (~/halo-nacht/<datum>-haeufung.md ohne die Erzeugungszeit), Stand von origin/main (vorher
+# git fetch durch den Aufrufer), Inhalt des Schalters der Umbau-Woche (HALO_UMBAU_DATEI) und der Lockerung
+# (HALO_UMBAU_LOCKERUNG, wie tests/umbau-woche.py), Liste „heute erledigt“. Ausgabe: Prüfsumme (16 Zeichen).
+AUSLASSEN_MAX_S=$(( 4*3600 - 300 ))
+plan_fingerabdruck() {
+  local umbau=${HALO_UMBAU_DATEI:-$DIR/umbau-woche.txt}
+  local lockerung=${HALO_UMBAU_LOCKERUNG:-${umbau:h}/umbau-lockerung.txt}
+  {
+    print -r -- "Häufung:"
+    if [[ -r $DIR/$TAG-haeufung.md ]]; then
+      sed -E '/^Erzeugt /s/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}//' $DIR/$TAG-haeufung.md
+    else print -r -- "(fehlt)"; fi
+    print -r -- "origin/main: $(git -C $REPO rev-parse -q --verify refs/remotes/origin/main 2>/dev/null || print '(fehlt)')"
+    print -r -- "Umbau-Woche:"; cat $umbau 2>/dev/null || print -r -- "(fehlt)"
+    print -r -- "Lockerung:"; cat $lockerung 2>/dev/null || print -r -- "(fehlt)"
+    print -r -- "erledigt:"; cat $DIR/$TAG-tagesroutine-erledigt.txt 2>/dev/null || print -r -- "(fehlt)"
+  } | shasum -a 256 | cut -c1-16
+}
+# plan_auslassen <Fingerabdruck der letzten leeren Runde> <Fingerabdruck jetzt> <Beginn der letzten echten Runde> <jetzt>
+# (Unix-Sekunden) → „auslassen“, „runde geändert“ (auch: kein alter oder kein neuer Abdruck) oder „runde 4 Stunden“
+plan_auslassen() {
+  [[ -n $1 && -n $2 && $1 == $2 ]] || { print "runde geändert"; return }
+  (( $4 - $3 >= AUSLASSEN_MAX_S )) && { print "runde 4 Stunden"; return }
+  print auslassen
 }
 # Text für den Trockenlauf: was nach abgearbeitetem Plan geschähe (HALO_JETZT oder jetzt)
 nichts_passend_weiter_text() {
@@ -366,11 +729,93 @@ print(int(j.timestamp()), int(j.replace(hour=h,minute=m,second=0).timestamp()))'
     | { read j l; nichts_passend_weiter $j $l }
   exit 0
 fi
+# Proben zum Auslassen leerer Plan-Runden (tests/tagesroutine_test.zsh), ohne Claude, ohne Fetch, schreiben nichts:
+#   HALO_NACHT_DIR=<Ordner> HALO_TAG=<datum> [HALO_UMBAU_DATEI=… HALO_UMBAU_LOCKERUNG=…] tagesroutine.sh --fingerabdruck <Repo>
+#   [HALO_JETZT=<ISO>] tagesroutine.sh --auslassen <Abdruck alt> <Abdruck neu> <Beginn letzte Runde, Unix-Sek.> <Repo>
+if (( $#TR_PROBE )); then   # Proben zum Tag-Release (tests/tagesroutine_test.zsh), kein Claude, kein Netz, schreiben nichts
+  if [[ $TR_PROBE[1] == deuten ]]; then tagrel_deuten "$TR_PROBE[2]"; exit 0; fi
+  j=$(python3 -I -c 'import sys,datetime as d,zoneinfo as z;n=d.datetime.fromisoformat(sys.argv[1]).astimezone(z.ZoneInfo("Europe/Vienna")) if sys.argv[1] else d.datetime.now();print(int(n.timestamp()), n.strftime("%F"))' "${HALO_JETZT:-}")
+  tagrel_faellig ${j% *} ${j#* } "$TR_PROBE[2]" "$TR_PROBE[3]"; exit 0
+fi
+if [[ -n $FP_PROBE ]]; then
+  DIR=${HALO_NACHT_DIR:-$DIR} TAG=${HALO_TAG:-$(date +%F)}
+  plan_fingerabdruck; exit 0
+fi
+if (( $#AUSLASSEN_PROBE )); then
+  j=$(python3 -I -c 'import sys,datetime as d;print(int(d.datetime.fromisoformat(sys.argv[1]).timestamp()) if sys.argv[1] else int(d.datetime.now().timestamp()))' "${HALO_JETZT:-}")
+  plan_auslassen "$AUSLASSEN_PROBE[1]" "$AUSLASSEN_PROBE[2]" "$AUSLASSEN_PROBE[3]" $j; exit 0
+fi
+if [[ -n $AK_PROBE ]]; then
+  LOG=/dev/stderr
+  arbeitskopie_bereit ${HALO_TR_WT:?HALO_TR_WT fehlt} $AK_PROBE; rc=$?
+  print -r -- "Arbeitskopie: $AK_INFO"; exit $rc
+fi
+if [[ -n $NZ_PROBE ]]; then
+  LOG=/dev/stderr
+  main_nachziehen ${HALO_TR_WT:?HALO_TR_WT fehlt} $NZ_PROBE; rc=$?
+  print -r -- "Nachziehen: $NZ_INFO"; exit $rc
+fi
 if [[ -n $ZAEHLEN ]]; then
   RUNDEN_ZEIT=(${(s:;:)HALO_RUNDEN_ZEIT})
   print "Eigene Commits: $(eigene_commits_zahl)"; eigene_commits
   exit 0
 fi
+
+# Designer (Freigabe des Maintainers 14.11.2026, docs/design-vorgaben.md): Einträge der Art „design“ bearbeitet
+# die Runde als Director, der den Designer (tests/designer-auftrag.md) mit mindestens Opus beauftragt.
+# designer_modell <Modell für komplexe Einträge>: gibt das Modell aus oder nichts, wenn es unter Opus liegt
+# (dann wird der Eintrag heute nicht beauftragt, statt mit einem kleineren Modell zu gestalten).
+designer_modell() {
+  [[ ${1:l} == *(opus|fable)* ]] && print -r -- $1
+}
+# Design-Ausnahme (Maintainer „Ja“ 2.12.2026): design_zuerst <1|leer> filtert Planzeilen (id, Art, Titel) auf die Art „design“
+design_zuerst() {
+  if [[ -n $1 ]]; then awk -F'\t' '$2 == "design"'; else cat; fi
+}
+# Designfragen sofort aufs iPhone (Maintainer 14.11.2026: „wenn unklarheiten bezüglich design auftreten die ich
+# sofort entscheiden muss möchte ich die nachricht aufs iphone geschickt haben“). designfrage_melden <Art> <Titel>
+# <Ergebniszeile> [<Kennung>]: bei „vorschau …“ (immer) und bei „entscheidung …“ eines Design-Eintrags sofort eine
+# [handeln]-Meldung über push() (lauf-hilfen.zsh), Ausgabe „sofort“; sonst nichts (Meldung am Tagesende wie bisher).
+# Mit Kennung des Board-Eintrags (Maintainer über director 2.12.2026: „ja ich folge deiner empfehlung“) steht die Zeile
+# wie kennung_titel im Morgenbrief: „Designfrage: <Kennung> <Titel>: <Frage>“; ohne Kennung unverändert.
+designfrage_melden() {
+  local art=$1 titel=$2 z=$3 rest link frage text kopf="Designfrage „$2“" klog
+  klog=$kopf; [[ -n $4 ]] && klog="Designfrage: $4 $2"
+  case $z in
+    vorschau\ *)
+      rest=${z#vorschau }; rest=${rest#*[[:space:]]}          # <id> weg
+      link=${rest%%[[:space:]]*}; frage=${rest#$link}; frage=${frage# }
+      text="${frage:-siehe Eintrag} – Bilder: ${link:-fehlt}"
+      push_handeln "$kopf: $text" "$klog: $text"
+      print sofort ;;
+    entscheidung*)
+      [[ $art == design ]] || return 0
+      text=${${z#entscheidung}# }
+      push_handeln "$kopf: $text" "$klog: $text"
+      print sofort ;;
+  esac
+}
+
+# push_handeln <Text fürs iPhone> <Zeile für handeln.log>: [handeln]-Meldung über push() (lauf-hilfen.zsh); die Kennung
+# steht nur in handeln.log, nicht im Text der iPhone-Meldung (orga, 2.12.2026), push() schreibt dabei nichts nach handeln.log
+push_handeln() {
+  local hlog=${HALO_HANDELN_LOG:-$HOME/halo-nacht/handeln.log}
+  mkdir -p ${hlog:h} 2>/dev/null
+  print -r -- "$(zeit) tagesroutine $2" >> $hlog
+  HALO_HANDELN_LOG=/dev/null push "$1" tagesroutine handeln
+}
+
+# entscheidung_kennungen <Anzahl> <Kennung …>: „ (PVTI_a, PVTI_b)“ für die Sammelzeile in handeln.log, damit der Morgenbrief
+# sie gegen die Aufgabenliste prüfen kann (Maintainer über director 2.12.2026); ohne Kennungen nichts (Zeile wie bisher).
+# Jede Kennung nur einmal (Reihenfolge bleibt); zählt die Anzahl mehr Einträge als Kennungen, folgt „+k ohne Kennung“,
+# damit der Morgenbrief die Zeile nicht wegfallen lässt, solange ein Eintrag ohne Kennung offen ist (orga, 2.12.2026)
+entscheidung_kennungen() {
+  local n=$1; shift
+  local -aU ids; ids=("$@")
+  (( $#ids )) || return 0
+  (( n > $#ids )) && ids+=("+$(( n - $#ids )) ohne Kennung")
+  print -r -- " (${(j:, :)ids})"
+}
 
 # =================================== Trockenlauf ===================================
 if [[ -n $TROCKEN ]]; then
@@ -380,21 +825,32 @@ if [[ -n $TROCKEN ]]; then
   print "Tagesroutine – Trockenlauf (nichts geschrieben, kein Claude, kein Push)"
   print "Jetzt:        $E[JETZT] (Wiener Zeit${HALO_JETZT:+, HALO_JETZT})"
   print "Schwellen:    $KONF_DATEI"
-  print "Zeitfenster:  Tage $KONF[WOCHENTAGE] $KONF[START]–$KONF[ENDE] (Sa/So ab $KONF[START_WOCHENENDE]), heute ab $E[START]: $E[FENSTER]; neuer Eintrag (vor $KONF[LETZTER_BEGINN]): $E[NEU_ZEIT]"
-  print "Reset:        $E[RESET] → nächster $E[NAECHSTER]; verstrichen $E[STUNDEN] h von 168 h"
+  print "Zeitfenster:  Tage $KONF[WOCHENTAGE] $KONF[START]–$KONF[ENDE] (Sa/So ab $KONF[START_WOCHENENDE], mit Volldampf ab $KONF[START_VOLLDAMPF]), heute ab $E[START]: $E[FENSTER]; neuer Eintrag (vor $KONF[LETZTER_BEGINN]): $E[NEU_ZEIT]"
+  print "Reset:        $E[RESET] → nächster $E[NAECHSTER]; verstrichen $E[STUNDEN] h von 168 h${E[ANKER]:+; freier Reset $E[ANKER] (zählt für das Soll nicht)}"
   print "Kontingent:   $K_QUELLE"
-  print "Soll:         $E[SOLL] %   Ist Woche: ${K_WOCHE:-?} %   Abstand: $E[ABSTAND] Punkte → $E[STUFE]"
-  print "5 Stunden:    ${K_5H:-?} % (Grenze $KONF[FUENF_STUNDEN_MAX] %)${K_5H_ENDE:+, Fensterende $K_5H_ENDE}"
-  print "Volldampf:    ${VD_STATUS:-keine Zeile in ${HALO_VOLLDAMPF_DATEI:-~/halo-nacht/volldampf.txt}}; Tageslimit $MAX_COMMITS eigene Commits"
+  print "Soll:         $E[SOLL] %$( [[ $E[SOLL_ART] == kalender ]] && print -rn -- " (vergangene Zeit der Kalenderwoche)")   Ist Woche: ${K_WOCHE:-?} %   Abstand: $E[ABSTAND] Punkte → $E[STUFE]"
+  print "5 Stunden:    ${K_5H:-?} % (Grenze $KONF[FUENF_STUNDEN_MAX] %${${VD:#nein}:+, Fenster-Takt mit Reserve $KONF[FENSTER_RESERVE] Punkte})${K_5H_ENDE:+, Fensterende $K_5H_ENDE}"
+  print "Volldampf:    ${VD_STATUS:-keine Zeile in ${HALO_VOLLDAMPF_DATEI:-~/halo-nacht/volldampf.txt}}; $(tageslimit_text)"
+  print -r -- "Zwischen-Release: $(zs_zustand)"
+  print -r -- "Sparmodus-Arbeit: $KONF[SPAR_ARBEIT] (an jeder Wartestelle ohne Claude tests/sparmodus-arbeit.zsh; Mac mini höchstens $KONF[SPAR_ARBEIT_MAC_STARTS_TAG] Starts am Tag, keine Minutengrenze); Vorrang-Liste: $(vorrang_eintraege | grep -c .) Einträge, $(vorrang_spar | grep -c .) spar-Zeilen"
+  print -r -- "Tag-Release: $(tagrel_text $(python3 -I -c 'import sys,datetime as d;print(int(d.datetime.fromisoformat(sys.argv[1]).timestamp()) if sys.argv[1] else int(d.datetime.now().timestamp()))' "${HALO_JETZT:-}") $E[TAG])"
   print "Modellwahl:   komplexe Einträge: $E[M_KOMPLEX], Routine: $E[M_ROUTINE]; Fable: $( [[ $E[FABLE] == ja ]] && print "erlaubt ($KONF[MODELL_FABLE], nur nach Opus-Fehlschlag, nacheinander, höchstens $KONF[FABLE_JE_LAUF])" || print nein ); Fable-Woche: ${K_FABLE:-nicht lesbar}"
+  print "Designer:     Einträge „design“ $( m=$(designer_modell $E[M_KOMPLEX]) && print "mit $m (Director beauftragt den Designer, Designfragen sofort aufs iPhone)" || print "heute nicht (Modellstufe $E[M_KOMPLEX] unter Opus)" )"
+  print -r -- "Design-Ausnahme: $E[DESIGN_AUSNAHME]$( [[ $E[DESIGN_AUSNAHME] == ja ]] && print -rn -- " (${HALO_DESIGN_AUSNAHME:-~/halo-nacht/design-ausnahme.txt}: heute Einträge „design“ mit $E[D_KOMPLEX], übrige Einträge Sparmodus)")"
   [[ -n $E[SPAR_RATE] ]] && print -r -- "Sparen:       $(spar_zeile); Modell $E[SPAR_MODELL]; Messungen $SPAR_DATEI"
+  [[ $VD == ja ]] && print -r -- "Drossel:      ${E[DROSSEL]:-Woche nicht lesbar, keine Drossel}$( (( DROSSEL_STUFE == 2 )) && print -r -- " (diese Runde läuft, die nächste wird ausgesetzt)")"
+  drossel_anwenden
   print "Entscheidung: $(entscheidung_text) – $E[GRUND]"
   if [[ -n $E[PAUSE_BIS] ]]; then
     print "Pause:        würde in ${HALO_PAUSEN_DATEI:-~/halo-nacht/pausen.txt} schreiben (Trockenlauf: NICHT geschrieben):"
     print "              tagesroutine $E[PAUSE_BIS] 5-Stunden-Fenster ${K_5H} % ≥ $KONF[FUENF_STUNDEN_MAX] %, keine neuen Einträge"
   fi
   if g=$(pause_aktiv tagesroutine); then print "Pause aktiv:  $g"; else print "Pause aktiv:  nein"; fi
-  if [[ $E[FENSTER] != ja ]]; then
+  [[ $E[FENSTER] == ja && $E[DESIGN_AUSNAHME] == ja ]] && \
+    print -r -- "Würde:        Design-Ausnahme: einmal Plan-Runde mit $E[D_KOMPLEX] (ohne Plan), dann nur Einträge „design“ mit $E[D_KOMPLEX]; sonst wie folgt"
+  if [[ $E[FENSTER] != ja && -n $E[WARTE_START] ]]; then
+    print "Würde:        ohne Claude warten bis ${${E[WARTE_START]}[12,16]} (Beginn ohne Volldampf), dann neu entscheiden"
+  elif [[ $E[FENSTER] != ja ]]; then
     print "Würde:        nichts tun (außerhalb des Zeitfensters), kein Bericht"
   elif [[ $E[ENTSCHEIDUNG] == nichts ]]; then
     print "Würde:        Bericht „nichts Neues“, Lauf beenden"
@@ -402,30 +858,42 @@ if [[ -n $TROCKEN ]]; then
     print "Würde:        kein Claude, ${E[PAUSE_BIS]:+Pause schreiben, }warten bis ${${E[WARTEN_BIS]}[12,16]} (höchstens bis $KONF[LETZTER_BEGINN], sonst Lauf beenden), dann Kontingent neu lesen und neu entscheiden"
   elif [[ $E[ENTSCHEIDUNG] == spar ]]; then
     print "Würde:        eine Sparmodus-Runde mit claude -p --model $E[SPAR_MODELL] (kein Plan-Lauf): Einstufung, höchstens ein passender Eintrag,"
-    print "              Messung vor/nach in $SPAR_DATEI; Fertiges ohne Force auf pruef/tagesroutine-${E[TAG]//-/}"
+    print "              Messung vor/nach in $SPAR_DATEI; Arbeitskopie ${HALO_TR_WT:-~/halo-tagesroutine}, Zweig und Prüfzweig pruef/tagesroutine-${E[TAG]//-/}"
   else
+    print -r -- "Release:      erste Plan-Runde, Release unter Tage: $(rut_zeile $E[TAG])"
+    print "Häufung:      vor jeder Plan-Runde python3 $HAEUFUNG_SKRIPT → ~/halo-nacht/$E[TAG]-haeufung.md (verbindlich im Plan)"
     print "Würde:        Plan-Runde mit $E[M_KOMPLEX], dann je Eintrag Kontingent prüfen und claude -p --model <komplex: $E[M_KOMPLEX] | Routine: $E[M_ROUTINE]>;"
-    print "              Fertiges ohne Force auf pruef/tagesroutine-${E[TAG]//-/}, Zweig am Ende löschen; Bericht ~/halo-berichte/$E[TAG]-tagesroutine.md"
+    print "              Arbeitskopie ${HALO_TR_WT:-~/halo-tagesroutine} auf Zweig pruef/tagesroutine-${E[TAG]//-/} (nie main), Fertiges ohne Force"
+    print "              auf den gleichnamigen Prüfzweig, nach main über Zwischen-Release oder Nachtlauf; Bericht ~/halo-berichte/$E[TAG]-tagesroutine.md"
     print "              Plan abgearbeitet: $(nichts_passend_weiter_text);"
-    print "              Ende bei leerem Plan einer Plan-Runde oder nach 3 Plan-Runden hintereinander ohne erledigten Eintrag"
+    print "              leerer Plan genauso (warten, neu planen, kein Ende); danach Plan-Runde ausgelassen, solange der Fingerabdruck"
+    print "              (Häufung, origin/main, Umbau-Woche, Lockerung, heute erledigt) gleich ist, spätestens nach 4 h wieder echt;"
+    print "              Ende nur nach $KONF[LETZTER_BEGINN] oder nach 3 Plan-Runden hintereinander mit Einträgen, aber ohne erledigten"
   fi
   exit 0
 fi
 
 # =================================== echter Lauf ===================================
 mkdir -p $DIR $BERICHTE
-HALO_KONTINGENT_WOCHE=0 entscheiden >/dev/null 2>&1 || true   # nur TAG und Zeitfenster, ohne kontingent.sh
+NUR_ZEIT=1 HALO_KONTINGENT_WOCHE=0 entscheiden >/dev/null 2>&1 || true   # nur TAG und Zeitfenster, ohne kontingent.sh
 TAG=${E[TAG]:-$(date +%F)}
 LOG=$DIR/$TAG-tagesroutine.log
 BERICHT=$BERICHTE/$TAG-tagesroutine.md
 PLAN=$DIR/$TAG-tagesroutine-plan.tsv
 LOCK=$DIR/tagesroutine.lock
 PRUEF=pruef/tagesroutine-${TAG//-/}
+WT=${HALO_TR_WT:-$HOME/halo-tagesroutine}   # Arbeitskopie (Maintainer 18.11.2026), Claude committet nur dort
+COMMIT_ZWEIG=$PRUEF
 uhr() { date -j -f '%F %H:%M' "$TAG $1" +%s }
 LETZTER=$(uhr $KONF[LETZTER_BEGINN])
 HART=$(uhr $KONF[ENDE])
-ENDGRUND= ERLEDIGT=0 ZURUECK=0 ENTSCHEIDUNG_NOETIG=0 FABLE_LAEUFE=0 N=0 SPAR_MESSUNG=
+VERWAIST_N=0   # verwaiste Test-Thunderbird, die verwaiste_tb_beenden heute beendet hat
+typeset -a ENTSCHEIDUNG_IDS   # Kennungen der Einträge mit „entscheidung“ für die Sammelzeile
+ENDGRUND= ERLEDIGT=0 ZURUECK=0 ENTSCHEIDUNG_NOETIG=0 FABLE_LAEUFE=0 N=0 SPAR_MESSUNG= DESIGNFRAGEN=
+RUT_INFO= RUT_ERG=   # Release unter Tage (Maintainer 15.11.2026)
+TR_STAND= TR_BIS=0 TR_INFO= TR_VERSUCHE=0 TR_RC=0   # Tag-Release (Probe 3.–9.12.2026): Stand leer|warten|fertig, nächster Versuch
 PLANRUNDE=0 OHNE_ERGEBNIS=0 ERLEDIGT_VOR_PLAN=0 PLAN_RUNDEN=   # Neuplanen nach abgearbeitetem Plan (13.11.2026)
+FP_LEER= FP_ZEIT= FP_NEU= FP_RUNDE= FP_START=   # Auslassen leerer Plan-Runden (plan_fingerabdruck, plan_auslassen)
 typeset -a MODELLE_GENUTZT ABSCHNITTE
 
 # Bericht: Kopf + Abschnitte der Runden + Ende; immer geschrieben
@@ -442,11 +910,30 @@ bericht_schreiben() {
     print
     print -r -- "- Anfang: ${K_ANFANG:-nicht gelesen}"
     print -r -- "- Ende: ${K_ENDE:-nicht gelesen}"
-    [[ -n $VD_BERICHT ]] && print -r -- "- $VD_BERICHT; Tageslimit $MAX_COMMITS eigene Commits"
+    [[ -n $VD_BERICHT ]] && print -r -- "- $VD_BERICHT; $(tageslimit_text)"
     print -r -- "- Fable-Wochenzähler: ${K_FABLE:-Fable only nicht lesbar, Stopp nur über die Zahl der Agenten (kein Fable-Wert im rate_limit_event von kontingent.sh)}"
     print -r -- "- Fable-Läufe heute: $FABLE_LAEUFE"
     [[ -n $SPAR_MESSUNG ]] && print -r -- "- Sparmodus-Runden heute:" && print -r -- "$SPAR_MESSUNG"
     print
+    if [[ -n $RUT_INFO ]]; then
+      print "## Release unter Tage"
+      print
+      print -r -- "- $RUT_INFO (Begründung im Abschnitt „Plan“)"
+      print
+    fi
+    if [[ -n $TR_INFO ]]; then
+      print "## Tag-Release"
+      print
+      print -r -- "$TR_INFO"
+      print
+    fi
+    if [[ -s $SA_MD ]]; then
+      print "## Sparmodus-Arbeit"
+      print
+      print -r -- "$(<$SA_MD)"
+      print
+    fi
+    [[ $VD == ja ]] && print -r -- "- Zwischen-Release: $(zs_zustand), Protokoll ~/halo-nacht/$TAG-zwischen-schleife.log" && print
     if [[ -n $PLAN_RUNDEN ]]; then
       print "## Plan-Runden"
       print
@@ -458,20 +945,29 @@ bericht_schreiben() {
     (( $#MODELLE_GENUTZT )) && print -rl -- "- "${^MODELLE_GENUTZT} || print -r -- "- keine Claude-Runde"
     for f in $ABSCHNITTE; do [[ -s $f ]] && { print; cat $f }; done
     print
-    print "## Commits heute (nicht gepusht, der Nachtlauf nimmt sie mit)"
+    print "## Commits heute (Zweig $PRUEF, Arbeitskopie $WT; nach main über Zwischen-Release oder Nachtlauf)"
     print
     eigene_commits | grep . || print -r -- "- keine"
     print
     print "## Prüfzweig"
     print
     print -r -- "- ${PRUEF_INFO:-nicht benutzt}"
+    print -r -- "- Arbeitskopie: ${AK_INFO:-nicht vorbereitet}"
     print
     print "## Ende"
     print
     print -r -- "- ${ENDGRUND:-unbekannt} ($(date +%H:%M))"
+    print -r -- "- Verwaiste Testprozesse beendet: $VERWAIST_N"
   } > $BERICHT
 }
 
+# LaunchAgent 08:45, ohne Volldampf Beginn 09:00 (Maintainer 16.11.2026): ohne Claude bis zum Beginn warten
+if [[ $E[FENSTER] != ja && -n $E[WARTE_START] ]]; then
+  log "vor dem Beginn ${${E[WARTE_START]}[12,16]} (kein Volldampf) – warte ohne Claude"
+  bis=$(python3 -I -c 'import sys,datetime as d;print(int(d.datetime.fromisoformat(sys.argv[1]).timestamp()))' $E[WARTE_START])
+  while (( $(date +%s) < bis )); do sleep 20; done
+  NUR_ZEIT=1 HALO_KONTINGENT_WOCHE=0 entscheiden >/dev/null 2>&1 || true
+fi
 if [[ $E[FENSTER] != ja ]]; then
   log "außerhalb des Zeitfensters ($KONF[WOCHENTAGE] $KONF[START]–$KONF[ENDE], Sa/So ab $KONF[START_WOCHENENDE]) – kein Lauf"
   exit 0
@@ -486,37 +982,55 @@ print $$ > $LOCK
 WACHE=
 trap 'rm -f $LOCK; [[ -n $WACHE ]] && kill $WACHE 2>/dev/null' EXIT
 
-# Nachtlauf noch nicht fertig (endet spätestens 09:00)? Bis 30 Minuten warten.
-for i in {1..6}; do
+# Nachtlauf noch nicht fertig (claude endet spätestens 09:00; mit Volldampf beginnen wir schon 08:45)? Bis 30 Minuten
+# warten, minütlich prüfen, damit der Übergang nahtlos ist; danach wartet belegt_tag weiter (nie zwei Läufe zugleich).
+for i in {1..30}; do
   [[ -e $DIR/lauf.lock ]] && kill -0 $(<$DIR/lauf.lock) 2>/dev/null || break
-  log "warte: Nachtlauf läuft noch"; sleep 300
+  (( i == 1 )) && log "warte: Nachtlauf läuft noch"; sleep 60
 done
+
+# Arbeitskopie auf dem Zweig des Tages (Maintainer 18.11.2026); ohne sie keine Runde, nie ersatzweise main
+if ! arbeitskopie_bereit $WT $PRUEF; then
+  log "Arbeitskopie nicht bereit: $AK_INFO – kein Lauf"
+  ENDGRUND="Arbeitskopie nicht bereit ($AK_INFO)"; bericht_schreiben "nicht begonnen"
+  push "Tagesroutine $TAG: nicht begonnen, Arbeitskopie nicht bereit ($AK_INFO)" tagesroutine
+  exit 1
+fi
+log "Arbeitskopie: $AK_INFO"
 
 # eine Claude-Runde mit Wache bis ENDE; Sitzungs-ID ins Protokoll (aktive_sitzung() übergeht eigene Läufe)
 runde() {   # <Modell> <Prompt> <Ausgabe>
+  # vor der Runde main nachziehen (vor t0: der Merge-Commit liegt in keiner Runde und zählt nicht als eigener)
+  main_nachziehen $WT $PRUEF; log "Prüfzweig: $NZ_INFO"
   local sid=$(uuidgen | tr A-Z a-z) t0=$(date +%s)
   log "Runde mit $1, Sitzung $sid"
-  ( while (( $(date +%s) < HART )); do sleep 60; done; pkill -f -- "--session-id $sid" ) &
+  # harte Grenze jede Minute neu: nach „Volldampf aus“ gilt sofort ENDE ohne Volldampf (22:00)
+  ( while (( $(date +%s) < $(grenzen_setzen; print $HART) )); do sleep 60; done; pkill -f -- "--session-id $sid" ) &
   WACHE=$!
-  claude -p --model $1 --session-id $sid --permission-mode auto "$2" > $3 2>&1
+  ( cd $WT && claude -p --model $1 --session-id $sid --permission-mode auto "$2" ) > $3 2>&1
   local rc=$?
   RUNDEN_ZEIT+=("$t0 $(date +%s)")   # für eigene_commits (Tageslimit, Bericht)
+  (( DROSSEL_STUFE == 2 )) && DROSSEL_AUSSETZEN=1   # Drossel Stufe 2: nach einer echten Runde die nächste aussetzen
   kill $WACHE 2>/dev/null; WACHE=
   log "Runde beendet (Exitcode $rc): $(tail -c 300 $3 | tr '\n' ' ')"
   grep -qiE "usage limit|hit your limit|limit reached|rate limit" $3 && return 9
   return $rc
 }
 kopf() {
+  # Umbau-Woche (Freigabe 20.11.2026, tests/umbau-woche.sh, läuft aus dem Checkout): Zeile nur, solange sie gilt
+  UMBAU_ZEILE=$(zsh $REPO/tests/umbau-woche.sh status 2>/dev/null); [[ $? == [04] ]] || UMBAU_ZEILE=
   print -r -- "Heute: $TAG. Protokoll: $LOG. Plan: $PLAN. Jetzt: $(date +%H:%M); kein neuer Eintrag nach $KONF[LETZTER_BEGINN], harte Grenze $KONF[ENDE].
-Kontingent (Skript): $(kontingent_zeile)
+Kontingent (Skript): $(kontingent_zeile)${UMBAU_ZEILE:+
+Umbau-Woche: $UMBAU_ZEILE (nur P4 und spürbare Nutzer-Bugs, Abschnitt „Umbau-Woche“ des Auftrags)}
+Arbeitsordner: $WT (Zweig $PRUEF) – nur hier arbeiten und committen, nie in $REPO auf main; Release unter Tage und Tag-Release nur in $REPO auf main.
 
 $(<$AUFTRAG_DATEI)"
 }
-# Prüfzweig ohne Force: lokaler main-Stand dorthin (nur Fertiges; Claude pusht nie selbst)
+# Prüfzweig ohne Force: Stand des Zweigs der Arbeitskopie dorthin (nur Fertiges; Claude pusht nie selbst)
 PRUEF_INFO= ROT_GEMELDET=
 pruef_pushen() {
-  if git -C $REPO push -q origin main:refs/heads/$PRUEF 2>>$LOG; then
-    PRUEF_INFO="$PRUEF zuletzt $(git -C $REPO rev-parse --short main) ($(date +%H:%M))"
+  if git -C $WT push -q origin refs/heads/${PRUEF}:refs/heads/${PRUEF} 2>>$LOG; then
+    PRUEF_INFO="$PRUEF zuletzt $(git -C $WT rev-parse --short $PRUEF) ($(date +%H:%M))"
     log "Prüfzweig: $PRUEF_INFO"
   else
     log "Prüfzweig: Push abgelehnt (kein Force) – Stand nicht geprüft"
@@ -527,22 +1041,115 @@ pruef_rot() {   # gibt „<Lauf-ID> <Commit>“ aus, wenn der letzte abgeschloss
     --jq '.[0] | select(.status == "completed" and .conclusion == "failure") | "\(.databaseId) \(.headSha[:7])"' 2>/dev/null
 }
 
+# Tag-Release (Probe 3.–9.12.2026, Kopf der Datei): ein Versuch = Vorprüfung ohne Claude, bei Erfolg eine Tag-Release-Runde
+tagrel_info() { TR_INFO+="${TR_INFO:+
+}- $(date +%H:%M) $*"; log "Tag-Release: $*" }
+tagrel_versuch() {
+  local v d z erg=$DIR/$TAG-tag-release.erg md=$DIR/$TAG-tag-release.md
+  TR_VERSUCHE=$((TR_VERSUCHE + 1)) TR_RC=0
+  v=$(zsh $REPO/tests/release-unter-tage.sh --tag --vorab 2>&1 | tail -1)
+  d=$(tagrel_deuten "$v")
+  case $d in
+    (warten*)
+      TR_STAND=warten TR_BIS=$(( $(date +%s) + KONF[TAGREL_ABSTAND] * 60 ))
+      tagrel_info "Vorprüfung $TR_VERSUCHE: ${d#warten } – nächster Versuch $(date -r $TR_BIS +%H:%M) (neue Versuche bis $KONF[TAGREL_LETZTER_VERSUCH])"
+      return 0 ;;
+    (ende*) TR_STAND=fertig; tagrel_info "Vorprüfung $TR_VERSUCHE: kein Tag-Release – ${d#ende }"; return 0 ;;
+  esac
+  tagrel_info "Vorprüfung $TR_VERSUCHE: ${v[1,200]} – Tag-Release-Runde"
+  TR_STAND=fertig
+  rm -f $erg
+  (( ${ABSCHNITTE[(Ie)$md]} )) || ABSCHNITTE+=($md)
+  # Modell immer opus (docs/alltagsmodus.md „Modelle je Stelle und Sitzung“: Releases im Nachtlauf und Abnahme nach dem
+  # Release „Opus, nie darunter“), nicht E[M_KOMPLEX] der letzten Entscheidung: das wäre im Sparmodus haiku und beim
+  # Warten (Sollkurve, 5-Stunden-Fenster) „-“; ob das Kontingent ein Tag-Release erlaubt, prüft schon die Vorprüfung
+  MODELLE_GENUTZT+=("Tag-Release-Runde $TR_VERSUCHE: opus")
+  runde opus "$(kopf)
+
+JETZT: Tag-Release-Runde (Abschnitt „Tag-Release“ des Auftrags). Keinen Eintrag der Liste bearbeiten. Vorprüfung (Skript, $(date +%H:%M)): $v
+Das Skript tests/release-unter-tage.sh --tag muss vor 15:00 aufgerufen werden. Ergebnisdatei Tag-Release: $erg. Berichtsabschnitt: $md." \
+    $DIR/$TAG-tag-release-$TR_VERSUCHE.txt
+  TR_RC=$?
+  z=$(head -1 $erg 2>/dev/null)
+  case $z in
+    (belegt*)
+      TR_STAND=warten TR_BIS=$(( $(date +%s) + KONF[TAGREL_ABSTAND] * 60 ))
+      tagrel_info "Runde: $z – nächster Versuch $(date -r $TR_BIS +%H:%M)" ;;
+    (release\ *)
+      tagrel_info "Runde: $z"
+      push "Tagesroutine $TAG: Tag-Release ${${z#release }%% *} veröffentlicht – Bericht ~/halo-berichte/$TAG-tagesroutine.md" tagesroutine ;;
+    ('') tagrel_info "Runde ohne Ergebnisdatei (Exitcode $TR_RC) – kein Tag-Release" ;;
+    (*) tagrel_info "Runde: $z" ;;
+  esac
+  return 0
+}
+# tagrel_schritt [nach_ende] – 0 nichts zu tun (normale Arbeit), 1 gewartet oder versucht, 2 heute nichts mehr, 9 Limit.
+# Im Lauf wartet nur ein belegter Versuch (ohne Claude, Punkt 3); vor 13:00 geht die normale Arbeit weiter, nach dem
+# Ende des Laufs (nach_ende) wartet das Skript auch auf 13:00
+tagrel_schritt() {
+  local f=$(tagrel_faellig $(date +%s) $TAG "$TR_STAND" $TR_BIS) bis
+  case $f in
+    (jetzt) tagrel_versuch; (( TR_RC == 9 )) && return 9; return 1 ;;
+    (warten\ *|spaeter\ *)
+      [[ $f == spaeter* && -z $1 ]] && return 0
+      bis=${f#* }
+      log "Tag-Release: warte ohne Claude bis $(date -r $bis +%H:%M)${1:+ (Lauf zu Ende: $ENDGRUND)}"
+      while (( $(date +%s) < bis )); do sleep 60; done
+      return 1 ;;
+    (nein\ nach*)
+      [[ $TR_STAND != fertig ]] && { TR_STAND=fertig; tagrel_info "fällt heute aus: ${f#nein } (Vorprüfungen bis dahin: $TR_VERSUCHE)" }
+      return 2 ;;
+    (*) return 2 ;;
+  esac
+}
+
 # offene Zeilen des aktuellen Plans: ohne Kommentare, Leerzeilen und heute schon Bearbeitetes
+# Design-Ausnahme nach entscheiden (E[DESIGN_AUSNAHME]=ja nur im Sparmodus an einem freigegebenen Datum): offener
+# Design-Eintrag im Plan, oder noch kein Plan und heute noch keine Ausnahme-Plan-Runde → Entscheidung „neu“ mit D_KOMPLEX,
+# NUR_DESIGN=1 (nur Einträge „design“); sonst bleibt alles beim Sparmodus
+NUR_DESIGN= DA_GEPLANT=
+design_ausnahme_pruefen() {
+  NUR_DESIGN=
+  if [[ $E[DESIGN_AUSNAHME] != ja ]]; then log "Design-Ausnahme: nein"; return 0; fi
+  if [[ -n $GEPLANT ]]; then
+    [[ -n $(offene_planzeilen | design_zuerst 1 | head -1) ]] || { log "Design-Ausnahme: ja – kein offener Eintrag „design“ im Plan, weiter Sparmodus"; return 0 }
+  elif [[ -n $DA_GEPLANT ]]; then
+    log "Design-Ausnahme: ja – Plan-Runde der Ausnahme heute schon gelaufen, weiter Sparmodus"; return 0
+  fi
+  NUR_DESIGN=1 E[ENTSCHEIDUNG]=neu E[M_KOMPLEX]=$E[D_KOMPLEX] E[M_ROUTINE]=$E[D_KOMPLEX]
+  log "Design-Ausnahme: ja – Einträge „design“ mit $E[D_KOMPLEX], übrige Einträge Sparmodus"
+}
 offene_planzeilen() {
   grep -v -e '^#' -e '^[[:space:]]*$' $PLAN 2>/dev/null \
     | grep -vFf <(cut -f1 $DIR/$TAG-tagesroutine-erledigt.txt 2>/dev/null; print -- '@@')
 }
 
+
+# Sparmodus-Arbeit an einer Wartestelle (Kopf der Datei): Zeile für den Wecker, dann ggf. tests/sparmodus-arbeit.zsh
+SA_MD=
+spar_arbeit() {   # <bis Unix-Sek.> <Grund>
+  local sa=$HIER/sparmodus-arbeit.zsh
+  [[ -r $sa ]] || sa=$REPO/tests/sparmodus-arbeit.zsh
+  log "Wartezeit ohne Claude bis $(date -r $1 +%H:%M) ($2)"
+  [[ $KONF[SPAR_ARBEIT] == (an|trocken) ]] || return 0
+  SA_MD=$DIR/$TAG-sparmodus-arbeit.md
+  SPAR_ARBEIT=$KONF[SPAR_ARBEIT] SPAR_ARBEIT_MAC_STARTS_TAG=$KONF[SPAR_ARBEIT_MAC_STARTS_TAG] \
+    LOG=$LOG zsh $sa $1 $2 $REPO >/dev/null 2>>$LOG || log "Sparmodus-Arbeit: Exitcode $?"
+  return 0
+}
+
 # belegt() plus die Routinen mit Sperrdatei (Nachtlauf, Wochen- und Doku-Prüfung, Rundgang): am Wochenende
-# laufen Doku-Prüfung (Sa 08:00) bzw. Wochenprüfung (So 08:00) evtl. noch, wenn die Tagesroutine um 10:00 beginnt
+# laufen Doku-Prüfung (Sa 08:00) bzw. Wochenprüfung (So 08:00) evtl. noch, wenn die Tagesroutine um 09:00 beginnt
 # (Doku-Prüfung 7.11.2026 bis 09:57); der Rundgang (Sa 10:00, derzeit pausiert) wartet bis 14:00. Sie sehen
 # unsere Claude-Runden nicht als belegt (aktive_sitzung() übergeht eigene Läufe), daher warten wir.
+# Ungespeichertes in ~/halo-spaces hält die Tagesroutine nicht mehr auf (BELEGT_OHNE_REPO, Umbau P2 K3, Satz P2 des
+# Maintainers 25.11.2026): sie arbeitet seit 18.11.2026 in ~/halo-tagesroutine; CI, Testläufe, andere Sitzungen zählen weiter.
 belegt_tag() {
   local l
   for l in lauf:Nachtlauf woche:Wochenprüfung doku:Doku-Prüfung rundgang:Design-Rundgang; do
     [[ -e $DIR/${l%%:*}.lock ]] && kill -0 $(<$DIR/${l%%:*}.lock) 2>/dev/null && { print "${l#*:} läuft oder wartet"; return 0 }
   done
-  belegt
+  BELEGT_OHNE_REPO=1 belegt
 }
 
 # --- Kontingent am Anfang ---
@@ -553,17 +1160,29 @@ GEPLANT=
 while true; do
   if (( $(date +%s) >= LETZTER )); then ENDGRUND="$KONF[LETZTER_BEGINN] erreicht, kein neuer Eintrag"; break; fi
   if g=$(pause_aktiv tagesroutine); then ENDGRUND="Pause $g"; break; fi
+  # verwaiste Test-Thunderbird zuerst beenden (lauf-hilfen.zsh, Maintainer 25.11.2026), sonst hielten sie die Routine als
+  # „Thunderbird mit Marionette“ auf
+  VW_ZEILE=$(verwaiste_tb_beenden); [[ ${VW_ZEILE##*: } == <-> ]] && VERWAIST_N=$(( VERWAIST_N + ${VW_ZEILE##*: } ))
   # Mac belegt (CI, Testlauf, andere Sitzung, ungespeicherte Änderungen, Routine)? Warten, dann neu versuchen
   w=0
   while GRUND=$(belegt_tag) && (( w < KONF[BELEGT_WARTEN] && $(date +%s) < LETZTER )); do
-    log "warte: $GRUND"; sleep 300; w=$((w + 5))
+    log "warte: $GRUND"
+    # in jeder Warterunde, die an Thunderbird mit Marionette bzw. einem belegten Port hängt, verwaiste Test-Thunderbird
+    # beenden (Umbau P2 K2, Satz P2 des Maintainers 25.11.2026); tut nichts, solange ein Testlauf oder die CI läuft
+    if [[ $GRUND == (Thunderbird\ mit\ Marionette*|Marionette-Port*) ]]; then
+      VW_ZEILE=$(verwaiste_tb_beenden); [[ ${VW_ZEILE##*: } == <-> ]] && VERWAIST_N=$(( VERWAIST_N + ${VW_ZEILE##*: } ))
+    fi
+    sleep 300; w=$((w + 5))
   done
   if GRUND=$(belegt_tag); then log "belegt nach $w Min.: $GRUND – später erneut"; continue; fi
-  if (( $(eigene_commits_zahl) >= MAX_COMMITS )); then   # im Volldampf das Doppelte (volldampf_lesen)
+  # Tag-Release (Probe 3.–9.12.2026): ab 13:00 vor jeder neuen Runde; belegt → ohne Claude warten bis zum nächsten Versuch
+  tagrel_schritt; case $? in (1) continue ;; (9) ENDGRUND="Limit in der Tag-Release-Runde"; break ;; esac
+  if (( MAX_COMMITS > 0 && $(eigene_commits_zahl) >= MAX_COMMITS )); then   # im Volldampf MAX_COMMITS_VOLLDAMPF (0 = keine)
     ENDGRUND="$MAX_COMMITS eigene Commits heute erreicht"; break   # Ende, kein Warten
   fi
   # Kontingent vor jedem neuen Eintrag
-  entscheiden; log "Kontingent: $(kontingent_zeile)"
+  entscheiden; drossel_anwenden; log "Kontingent: $(kontingent_zeile)"
+  design_ausnahme_pruefen
   # --- Kontingentgrenzen (über dem Soll > SPAR_MAX, 5-Stunden-Fenster, Sparmodus noch nicht angespart):
   # ohne Claude warten (bis zur vollen Stunde bzw. zum Fensterende), dann neu entscheiden; nur bis LETZTER_BEGINN ---
   if [[ $E[ENTSCHEIDUNG] == (warten|spar_warten) ]]; then
@@ -575,11 +1194,12 @@ while true; do
       pause_setzen tagesroutine $E[PAUSE_BIS] "5-Stunden-Fenster ${K_5H} % ≥ $KONF[FUENF_STUNDEN_MAX] %, keine neuen Einträge" 2>>$LOG
       log "Pause bis $E[PAUSE_BIS] (pausen.txt)"
     fi
+    spar_arbeit $bis $E[ENTSCHEIDUNG]
     while (( $(date +%s) < bis )); do sleep 120; done
     continue
   fi
   if [[ $E[ENTSCHEIDUNG] == nichts ]]; then ENDGRUND=$E[GRUND]; break; fi
-  # --- Sparmodus: genau eine Runde mit dem niedrigsten Modell (Einstufung, höchstens ein Eintrag) ---
+  # --- Sparmodus: genau eine Runde mit SPAR_MODELL (Sonnet, Maintainer 8.12.2026; vorsortierte Einträge, höchstens ein Eintrag) ---
   if [[ $E[ENTSCHEIDUNG] == spar ]]; then
     N=$((N + 1)) ERG=$DIR/$TAG-tagesroutine-$N.erg
     SZ=$(spar_zeile) VOR=$K_WOCHE T0=$(date +%s)
@@ -588,7 +1208,7 @@ while true; do
     log "$SZ – Runde mit $E[SPAR_MODELL]"
     runde $E[SPAR_MODELL] "$(kopf)
 
-JETZT: Sparmodus-Runde (Abschnitt „Sparmodus“ des Auftrags). Modell dieser Runde: $E[SPAR_MODELL] (niedrigstes Modell). $SZ.
+JETZT: Sparmodus-Runde (Abschnitt „Sparmodus“ des Auftrags). Modell dieser Runde: $E[SPAR_MODELL] (Sparmodus-Modell; nur vom director vorsortierte kleine App-Einträge aus der Vorrang-Liste). $SZ.
 Heute schon bearbeitet (nicht noch einmal nehmen): $(cut -f1 $DIR/$TAG-tagesroutine-erledigt.txt 2>/dev/null | tr '\n' ' ').
 Ergebnisdatei: $ERG (Zeile 1 Ergebnis, Zeile 2 „eintrag <Item-ID> <Titel>“, siehe Auftrag). Berichtsabschnitt: $DIR/$TAG-tagesroutine-$N.md." \
       $DIR/$TAG-tagesroutine-$N.txt
@@ -607,7 +1227,7 @@ Ergebnisdatei: $ERG (Zeile 1 Ergebnis, Zeile 2 „eintrag <Item-ID> <Titel>“, 
     [[ -n $EID ]] && print -r -- "$EID	$ERGZ" >> $DIR/$TAG-tagesroutine-erledigt.txt
     case $ERGW in
       erledigt)       ERLEDIGT=$((ERLEDIGT + 1)); pruef_pushen ;;
-      entscheidung)   ENTSCHEIDUNG_NOETIG=$((ENTSCHEIDUNG_NOETIG + 1)) ;;
+      entscheidung)   ENTSCHEIDUNG_NOETIG=$((ENTSCHEIDUNG_NOETIG + 1)); [[ -n $EID ]] && ENTSCHEIDUNG_IDS+=($EID) ;;
       nichts_passend)
         # kein Ende: ohne Claude bis zur nächsten vollen Stunde warten, Kontingent neu lesen, neu entscheiden
         w=$(nichts_passend_weiter $(date +%s) $LETZTER)
@@ -615,6 +1235,7 @@ Ergebnisdatei: $ERG (Zeile 1 Ergebnis, Zeile 2 „eintrag <Item-ID> <Titel>“, 
         bis=${w#warten }
         log "Sparmodus: nichts Passendes für $E[SPAR_MODELL]; warte bis $(date -r $bis +%H:%M) ohne Claude, dann neu entscheiden"
         (( rc == 9 )) && { ENDGRUND="Limit erreicht"; break }
+        spar_arbeit $bis nichts_passend
         while (( $(date +%s) < bis )); do sleep 120; done
         continue ;;
       *)              ZURUECK=$((ZURUECK + 1)) ;;
@@ -624,11 +1245,48 @@ Ergebnisdatei: $ERG (Zeile 1 Ergebnis, Zeile 2 „eintrag <Item-ID> <Titel>“, 
   fi
 
   if [[ -z $GEPLANT ]]; then
+    # Häufung vor jeder Plan-Runde (auch vor einer ausgelassenen: sie gehört zum Fingerabdruck)
+    HAEUFUNG=$(haeufung_zeile)
+    log "Häufung: $HAEUFUNG"
+    # Fingerabdruck der Eingaben (plan_fingerabdruck); scheitert Häufung oder Fetch, keiner (dann immer echte Runde)
+    FP_NEU=
+    if [[ $HAEUFUNG != FEHLER* ]]; then
+      if git -C $REPO fetch -q origin main 2>>$LOG; then FP_NEU=$(plan_fingerabdruck)
+      else log "Fingerabdruck: git fetch gescheitert – echte Plan-Runde"; fi
+    fi
+    if [[ -n $FP_LEER ]]; then
+      a=$(plan_auslassen "$FP_LEER" "$FP_NEU" $FP_ZEIT $(date +%s))
+      if [[ $a == auslassen ]]; then
+        # leere Plan-Runde nicht wiederholen: wie nach einem leeren Plan bis zur nächsten vollen Stunde warten
+        w=(${=$(nach_plan 0 0 $OHNE_ERGEBNIS $(date +%s) $LETZTER)})
+        OHNE_ERGEBNIS=$w[-1]
+        if [[ $w[1] == ende ]]; then
+          log "Plan-Runde ausgelassen: nichts geändert"
+          PLAN_RUNDEN+="
+  - Plan-Runde ausgelassen $(date +%H:%M): nichts geändert, nächste volle Stunde nach $KONF[LETZTER_BEGINN]"
+          ENDGRUND="Plan-Runde ausgelassen: nichts geändert, nächste volle Stunde nach $KONF[LETZTER_BEGINN] – kein neuer Plan"; break
+        fi
+        bis=$w[2]
+        log "Plan-Runde ausgelassen: nichts geändert"
+        PLAN_RUNDEN+="
+  - Plan-Runde ausgelassen $(date +%H:%M): nichts geändert, nächste Planung $(date -r $bis +%H:%M)"
+        spar_arbeit $bis ausgelassen
+        while (( $(date +%s) < bis )); do sleep 120; done
+        continue    # Zeitgrenze, Pause, belegt, Tageslimit und Kontingent prüft der Schleifenanfang
+      fi
+      log "Fingerabdruck: ${a#runde } – echte Plan-Runde"
+    fi
+    FP_RUNDE=$FP_NEU FP_START=$(date +%s)
     # Plan-Runde: Commits durchsehen, Liste laden, Plan schreiben (komplexe zuerst). Ab der zweiten Runde
     # (vorheriger Plan abgearbeitet, Maintainer 13.11.2026) eigene Dateien und heute Bearbeitetes ausgeschlossen
+    [[ -n $NUR_DESIGN ]] && DA_GEPLANT=1
     PLANRUNDE=$((PLANRUNDE + 1))
     if (( PLANRUNDE == 1 )); then
       PLANMD=$DIR/$TAG-tagesroutine-plan.md UEB="## Plan" NEUPLAN= PTXT=$DIR/$TAG-tagesroutine-plan.txt
+      RUT_ERG=$DIR/$TAG-release-unter-tage.erg
+      NEUPLAN="Release unter Tage (Skript): $(rut_zeile $TAG). Ergebnisdatei Release unter Tage: $RUT_ERG.
+"
+      log "Release unter Tage: ${NEUPLAN%%$'\n'*}"
     else
       PLAN=$DIR/$TAG-tagesroutine-plan-$PLANRUNDE.tsv PLANMD=$DIR/$TAG-tagesroutine-plan-$PLANRUNDE.md
       PTXT=$DIR/$TAG-tagesroutine-plan-$PLANRUNDE.txt UEB="## Plan-Runde $PLANRUNDE ($(date +%H:%M))"
@@ -636,52 +1294,84 @@ Ergebnisdatei: $ERG (Zeile 1 Ergebnis, Zeile 2 „eintrag <Item-ID> <Titel>“, 
 "
     fi
     ABSCHNITTE+=($PLANMD)
+    VORRANG=$(vorrang_eintraege | head -20)
     MODELLE_GENUTZT+=("Plan-Runde $PLANRUNDE: $E[M_KOMPLEX]")
     T0=$(date +%H:%M)
     runde $E[M_KOMPLEX] "$(kopf)
 
-JETZT: Plan-Runde (Schritte 1–2 des Auftrags). ${NEUPLAN}Schreibe den Plan nach $PLAN und den Abschnitt „$UEB“ nach $PLANMD. Keinen Eintrag bearbeiten." \
+JETZT: Plan-Runde (Schritte 1–2 des Auftrags). ${NEUPLAN}Häufung (Skript): $HAEUFUNG${VORRANG:+
+Vorrang des directors (~/halo-nacht/vorrang.txt, zuerst planen, sofern heute noch nicht bearbeitet und nicht „Wartet auf OK“): ${VORRANG//$'\n'/; }}
+Schreibe den Plan nach $PLAN und den Abschnitt „$UEB“ nach $PLANMD. Keinen Eintrag bearbeiten." \
       $PTXT
     rc=$?
     GEPLANT=1 ERLEDIGT_VOR_PLAN=$ERLEDIGT
+    if (( PLANRUNDE == 1 )) && [[ -s $RUT_ERG ]]; then
+      RUT_INFO=$(head -1 $RUT_ERG); log "Release unter Tage: $RUT_INFO"
+      [[ $RUT_INFO == release\ * ]] && push "Tagesroutine $TAG: Release unter Tage ${${RUT_INFO#release }%% *} veröffentlicht (Nachtlauf ohne Release) – Bericht ~/halo-berichte/$TAG-tagesroutine.md" tagesroutine
+    fi
     (( rc == 9 )) && { PLAN_RUNDEN+="${PLAN_RUNDEN:+
 }- Plan-Runde $PLANRUNDE ($T0, $E[M_KOMPLEX]): Limit erreicht"; ENDGRUND="Limit in der Plan-Runde"; break }
     NEU=$(offene_planzeilen | grep -c .)
     PLAN_RUNDEN+="${PLAN_RUNDEN:+
 }- Plan-Runde $PLANRUNDE ($T0, $E[M_KOMPLEX]): $NEU Einträge geplant (${PLAN:t})"
+    # Fingerabdruck nur nach einem leeren Plan merken (plan_auslassen); nach einem Plan mit Einträgen vergessen
+    if (( NEU == 0 )); then FP_LEER=$FP_RUNDE FP_ZEIT=$FP_START; else FP_LEER= FP_ZEIT=; fi
     if (( NEU == 0 )); then
-      (( PLANRUNDE == 1 )) && ENDGRUND="kein Plan (keine geeignete Aufgabe oder Plan-Runde gescheitert)" \
-        || ENDGRUND="kein Plan in Plan-Runde $PLANRUNDE (keine geeignete Aufgabe mehr oder Plan-Runde gescheitert)"
-      break
+      # Leerer Plan ist kein Ende (Berichtigung von neon 14.11.2026 zur Entscheidung 13.11.2026): wie nach
+      # „Plan abgearbeitet“ ohne Claude bis zur nächsten vollen Stunde warten, dann neu planen (nur vor
+      # LETZTER_BEGINN). Leere Pläne zählen nicht zum Leerlauf-Schutz.
+      w=(${=$(nach_plan 0 0 $OHNE_ERGEBNIS $(date +%s) $LETZTER)})
+      OHNE_ERGEBNIS=$w[-1]
+      if [[ $w[1] == ende ]]; then
+        PLAN_RUNDEN+=", nächste volle Stunde nach $KONF[LETZTER_BEGINN]"
+        ENDGRUND="Plan-Runde $PLANRUNDE: 0 Einträge, nächste volle Stunde nach $KONF[LETZTER_BEGINN] – kein neuer Plan"; break
+      fi
+      bis=$w[2]
+      log "Plan-Runde $PLANRUNDE: 0 Einträge, nächste Planung $(date -r $bis +%H:%M)"
+      PLAN_RUNDEN+="
+  - Plan-Runde $PLANRUNDE: 0 Einträge, nächste Planung $(date -r $bis +%H:%M)"
+      spar_arbeit $bis leerer_plan
+      while (( $(date +%s) < bis )); do sleep 120; done
+      GEPLANT=
+      continue    # Zeitgrenze, Pause, belegt, Tageslimit und Kontingent prüft der Schleifenanfang
     fi
     continue      # Kontingent vor dem ersten Eintrag erneut prüfen
   fi
 
   # nächster offener Eintrag aus dem Plan (Spalten: id, komplex|routine, Titel)
-  ZEILE=$(offene_planzeilen | head -1)
+  ZEILE=$(offene_planzeilen | design_zuerst $NUR_DESIGN | head -1)
   if [[ -z $ZEILE ]]; then
     # Plan abgearbeitet (Maintainer 13.11.2026, „Ja“): kein Ende, sondern wie nach „nichts_passend“ ohne Claude
     # bis zur nächsten vollen Stunde warten, dann Kontingent neu lesen und neu planen (nur vor LETZTER_BEGINN).
-    # Schutz vor Leerlauf: nach 3 Plan-Runden hintereinander ohne erledigten Eintrag Ende.
-    (( ERLEDIGT > ERLEDIGT_VOR_PLAN )) && OHNE_ERGEBNIS=0 || OHNE_ERGEBNIS=$((OHNE_ERGEBNIS + 1))
+    # Schutz vor Leerlauf: nach 3 Plan-Runden hintereinander mit Einträgen, aber ohne erledigten, Ende.
+    w=(${=$(nach_plan 1 $((ERLEDIGT - ERLEDIGT_VOR_PLAN)) $OHNE_ERGEBNIS $(date +%s) $LETZTER)})
+    OHNE_ERGEBNIS=$w[-1]
     PLAN_RUNDEN+="
   - abgearbeitet $(date +%H:%M): $((ERLEDIGT - ERLEDIGT_VOR_PLAN)) erledigt"
-    if (( OHNE_ERGEBNIS >= 3 )); then
+    if [[ $w[1] == leerlauf ]]; then
       ENDGRUND="Plan abgearbeitet, 3 Plan-Runden hintereinander ohne erledigten Eintrag – kein neuer Plan"; break
     fi
-    w=$(nichts_passend_weiter $(date +%s) $LETZTER)
-    if [[ $w == ende ]]; then
+    if [[ $w[1] == ende ]]; then
       ENDGRUND="Plan abgearbeitet, nächste volle Stunde nach $KONF[LETZTER_BEGINN] – kein neuer Plan"; break
     fi
-    bis=${w#warten }
+    bis=$w[2]
     log "Plan abgearbeitet: warte bis $(date -r $bis +%H:%M), dann neu planen"
     PLAN_RUNDEN+=", warte bis $(date -r $bis +%H:%M), dann neu planen"
+    spar_arbeit $bis abgearbeitet
     while (( $(date +%s) < bis )); do sleep 120; done
     GEPLANT=
     continue      # Zeitgrenze, Pause, belegt, Tageslimit und Kontingent prüft der Schleifenanfang
   fi
   ID=${ZEILE%%$'\t'*} REST=${ZEILE#*$'\t'}; ART=${REST%%$'\t'*} TITEL=${REST#*$'\t'}
-  [[ $ART == komplex ]] && MODELL=$E[M_KOMPLEX] || MODELL=$E[M_ROUTINE]
+  [[ $ART == (komplex|design) ]] && MODELL=$E[M_KOMPLEX] || MODELL=$E[M_ROUTINE]
+  if [[ $ART == design ]] && ! MODELL=$(designer_modell $E[M_KOMPLEX]); then
+    log "Designer: $ID „$TITEL“ heute nicht beauftragt – Modellstufe $E[M_KOMPLEX] unter Opus"
+    print -r -- "$ID	übersprungen Designer braucht mindestens Opus (heute $E[M_KOMPLEX])" >> $DIR/$TAG-tagesroutine-erledigt.txt
+    continue
+  fi
+  DESIGNER=
+  [[ $ART == design ]] && DESIGNER="
+Design-Eintrag: Du bist der Director und beauftragst den Designer als Unteragent (Agent-Werkzeug, Modell $MODELL, nie kleiner) mit dem Inhalt von $REPO/tests/designer-auftrag.md und dem Kopf aus Abschnitt „Designer“ des Auftrags; Ergebnisdatei des Designers $DIR/$TAG-designer-$ID.erg, Berichtsabschnitt $DIR/$TAG-designer-$ID.md."
   N=$((N + 1)) ERG=$DIR/$TAG-tagesroutine-$N.erg
   ROT=$(pruef_rot); [[ -n $ROT && $ROT != $ROT_GEMELDET ]] || ROT=
   ABSCHNITTE+=($DIR/$TAG-tagesroutine-$N.md)
@@ -690,17 +1380,28 @@ JETZT: Plan-Runde (Schritte 1–2 des Auftrags). ${NEUPLAN}Schreibe den Plan nac
 
 JETZT: genau einen Eintrag bearbeiten (Schritt 3 des Auftrags): $ID ($ART) „$TITEL“. Modell dieser Runde: $MODELL.
 ${ROT:+Zuerst: Prüfzweig $PRUEF ist rot (Lauf ${ROT%% *}, Commit ${ROT##* }) – Ursache beheben oder den Commit mit git revert zurücknehmen (Regel 4).}
-Ergebnisdatei: $ERG (eine Zeile, siehe Auftrag). Berichtsabschnitt: $DIR/$TAG-tagesroutine-$N.md." $DIR/$TAG-tagesroutine-$N.txt
+Ergebnisdatei: $ERG (eine Zeile, siehe Auftrag). Berichtsabschnitt: $DIR/$TAG-tagesroutine-$N.md.$DESIGNER" $DIR/$TAG-tagesroutine-$N.txt
   rc=$?
   [[ -n $ROT ]] && ROT_GEMELDET=$ROT
   print -r -- "$ID	$(head -1 $ERG 2>/dev/null)" >> $DIR/$TAG-tagesroutine-erledigt.txt
+  # Designfragen sofort melden, die Routine arbeitet danach mit dem nächsten Eintrag weiter
+  if [[ $(designfrage_melden $ART "$TITEL" "$(head -1 $ERG 2>/dev/null)" $ID) == sofort ]]; then
+    DESIGNFRAGEN=$(( ${DESIGNFRAGEN:-0} + 1 )); log "Designfrage zu $ID sofort aufs iPhone gemeldet"
+    (( rc == 9 )) && { ENDGRUND="Limit erreicht"; break }
+    continue
+  fi
   case $(head -1 $ERG 2>/dev/null) in
     erledigt*)    ERLEDIGT=$((ERLEDIGT + 1)); pruef_pushen ;;
-    entscheidung*) ENTSCHEIDUNG_NOETIG=$((ENTSCHEIDUNG_NOETIG + 1)) ;;
+    entscheidung*) ENTSCHEIDUNG_NOETIG=$((ENTSCHEIDUNG_NOETIG + 1)); [[ -n $ID ]] && ENTSCHEIDUNG_IDS+=($ID) ;;
     fable*)
       # Fable-Regel: nur weit unter dem Soll, 5-Stunden-Fenster unter FABLE_5H_MAX, nacheinander, höchstens FABLE_JE_LAUF;
       # im Volldampf ohne Soll-Bedingung, 5-Stunden-Fenster unter FABLE_5H_MAX_VOLLDAMPF, „Fable only“ höchstens FABLE_WOCHE_MAX
       entscheiden
+      # Umbau-Woche (Sammelfrage S0 b, Maintainer 22.11.2026: „mit allen empfehlungen einverstanden“): kein Fable aus der
+      # Tagesroutine, außer nach „Rot bleibt rot“ (rote oder flackernde Prüfung); ohne Woche ändert sich nichts
+      if [[ $E[FABLE] == ja ]] && ! zsh $REPO/tests/umbau-woche.sh fable "$TITEL" $ID 2>/dev/null; then
+        E[FABLE]=nein; log "Umbau-Woche: kein Fable für $ID (S0 b, nur nach „Rot bleibt rot“)"
+      fi
       if [[ $E[FABLE] == ja ]] && (( FABLE_LAEUFE < KONF[FABLE_JE_LAUF] )) && (( $(date +%s) < LETZTER )); then
         FABLE_LAEUFE=$((FABLE_LAEUFE + 1)) N=$((N + 1))
         ABSCHNITTE+=($DIR/$TAG-tagesroutine-$N.md)
@@ -721,20 +1422,48 @@ JETZT: Fable-Runde (Fable-Regel des Auftrags) für $ID „$TITEL“: Opus hat ih
   (( rc == 9 )) && { ENDGRUND="Limit erreicht"; break }
 done
 
-# --- Abschluss: Prüfzweig auswerten und löschen, Kontingent, Bericht, eine Zeile aufs iPhone ---
+# Tag-Release nach einem frühen Ende (Tageslimit, nichts Neues, Leerlauf …): ohne Claude auf 13:00 bzw. den nächsten
+# Versuch warten, damit die Prüfung um 13:00 nicht ausfällt; nicht bei Pause oder Limit
+if [[ $ENDGRUND != (Pause*|Limit*) ]]; then
+  while ! pause_aktiv tagesroutine >/dev/null; do tagrel_schritt nach_ende; (( $? == 1 )) || break; done
+fi
+
+# --- Abschluss: Prüfzweig auswerten, Kontingent, Bericht, eine Zeile aufs iPhone ---
+# Den Prüfzweig auf GitHub nur löschen, wenn er schon in origin/main steckt (Zwischen-Release); sonst bleibt er, bis
+# der Nachtlauf ihn übernommen hat (Schritt 0 b), tests/aufraeumen.sh löscht ihn danach.
 if git -C $REPO ls-remote --exit-code -q origin refs/heads/$PRUEF >/dev/null 2>&1; then
   ST=$(gh run list -R sruf79/halo-spaces -b $PRUEF -L 1 --json databaseId,headSha,status,conclusion \
         --jq '.[0] | "Lauf \(.databaseId) \(.headSha[:7]): \(.status) \(.conclusion)"' 2>/dev/null)
-  git -C $REPO push -q origin --delete $PRUEF 2>>$LOG && PRUEF_INFO+="; letzter $ST; Zweig gelöscht" \
-    || PRUEF_INFO+="; letzter $ST; Löschen fehlgeschlagen"
+  git -C $REPO fetch -q origin main 2>>$LOG
+  if git -C $REPO merge-base --is-ancestor refs/heads/$PRUEF origin/main 2>/dev/null; then
+    git -C $REPO push -q origin --delete $PRUEF 2>>$LOG && PRUEF_INFO+="; letzter $ST; in main enthalten, Zweig gelöscht" \
+      || PRUEF_INFO+="; letzter $ST; Löschen fehlgeschlagen"
+  else
+    PRUEF_INFO+="; letzter $ST; Zweig bleibt, der Nachtlauf übernimmt ihn nach main"
+  fi
+fi
+# Arbeitskopie vom Zweig lösen (nur wenn sauber), damit aufraeumen.sh ihn nach der Übernahme löschen kann
+if [[ -z $(git -C $WT status --porcelain --untracked-files=no 2>/dev/null) ]]; then
+  git -C $WT switch -q --detach 2>>$LOG && AK_INFO+="; am Ende vom Zweig gelöst"
+else
+  AK_INFO+="; am Ende Ungespeichertes in $WT (nächster Lauf sichert es mit git stash)"
 fi
 entscheiden; K_ENDE=$(kontingent_zeile)
 log "Kontingent Ende: $K_ENDE"
 log "Ende: $ENDGRUND"
 bericht_schreiben "$ERLEDIGT erledigt"
 if (( ENTSCHEIDUNG_NOETIG )); then
-  push "Tagesroutine $TAG: $ENTSCHEIDUNG_NOETIG Einträge brauchen eine Entscheidung – Bericht ~/halo-berichte/$TAG-tagesroutine.md" tagesroutine handeln
+  push_handeln "Tagesroutine $TAG: $ENTSCHEIDUNG_NOETIG Einträge brauchen eine Entscheidung${DESIGNFRAGEN:+ (dazu $DESIGNFRAGEN Designfragen, schon gemeldet)} – Bericht ~/halo-berichte/$TAG-tagesroutine.md" \
+    "Tagesroutine $TAG: $ENTSCHEIDUNG_NOETIG Einträge brauchen eine Entscheidung$(entscheidung_kennungen $ENTSCHEIDUNG_NOETIG $ENTSCHEIDUNG_IDS)${DESIGNFRAGEN:+ (dazu $DESIGNFRAGEN Designfragen, schon gemeldet)} – Bericht ~/halo-berichte/$TAG-tagesroutine.md"
 else
-  push "Tagesroutine $TAG: $ERLEDIGT erledigt, $ZURUECK zurück, Ende: $ENDGRUND – Bericht ~/halo-berichte/$TAG-tagesroutine.md" tagesroutine
+  push "Tagesroutine $TAG: $ERLEDIGT erledigt, $ZURUECK zurück${DESIGNFRAGEN:+, $DESIGNFRAGEN Designfragen (schon gemeldet)}, Ende: $ENDGRUND – Bericht ~/halo-berichte/$TAG-tagesroutine.md" tagesroutine
+fi
+# Abendlauf des Tageszweigs (Plan Prüfzeit Nr. 4, Fable 4.12.2026 im Auftrag des Maintainers; docs/testrechner.md):
+# einmal nach dem Ende Mac hell und Windows zur Spitze des Tageszweigs, nur vor 22:30, ohne Runner.Worker und mit
+# Thunderbird-Änderungen auf dem Zweig; wartet höchstens bis 00:00, Rot geht in die Übergabe, Zeilen in den Bericht
+if [[ -z $TROCKEN && -r $REPO/tests/abendlauf.zsh ]]; then
+  ABEND=$(zsh $REPO/tests/abendlauf.zsh $PRUEF $TAG 2>>$LOG)
+  log "Abendlauf: ${ABEND:-keine Ausgabe}"
+  [[ -n $ABEND ]] && print -r -- $'\n## Abendlauf des Tageszweigs\n\n'"$ABEND" >> $BERICHT
 fi
 exit 0
